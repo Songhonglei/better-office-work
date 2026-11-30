@@ -6,7 +6,7 @@ description: >
   裁掉公众号水印，生成「上图下文」3:4 卡片，默认只推送到小红书草稿箱（只有用户明确要求才直接发布）。
   已处理过的文章自动跳过，绝不重发。
   触发词：公众号转小红书、文章生成笔记、生成小红书图文、mp2xhs、把这篇公众号做成卡片。
-version: 1.4.0
+version: 1.4.1
 bins: [node, python3, ego-browser]
 python: [Pillow, PIL]
 depends_on_skills: [xhs-image-note-release]
@@ -100,8 +100,10 @@ python3 $SK/scripts/pipeline.py check --out ./<slug> --cards ./<slug>/cards.json
 # ⑤ 渲染 → 推草稿箱（默认，不对外发布）
 python3 $SK/scripts/pipeline.py render --cards ./<slug>/cards.json --out ./<slug>/cards --typeface modern
 bash $SK/scripts/publish.sh --dir ./<slug>/cards --title "<≤20字>" \
-     --body-file ./<slug>/body.txt --topics "历史冷知识,三星堆"   # 直接发布才加 --publish
-python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<标题>" --status drafted --cards 7 --images 6
+     --body-file ./<slug>/body.txt --topics "历史冷知识,三星堆" \
+     --url "<文章URL>"   # 传了 --url，状态库里已 published 会直接拦下
+python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" --status drafted --cards 7 --images 6 \
+     --xhs-title "<小红书标题>"   # 两个标题不同时必须给，防重发守卫靠它匹配
 ```
 
 ### 脚本清单
@@ -250,7 +252,7 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<标题>" --status d
 
 ### 2. 发过的不重发
 
-状态库：`state/published.json`。`pick` 时按 **URL 或规范化标题** 双重排除，命中即 `blocked`。
+状态库：`state/published.json`（**运行时生成**，首次 `mark` 自动创建，仓库不带这个文件）。`pick` 时按 **URL 或规范化标题** 双重排除，命中即 `blocked`。
 
 `mark` 必须真正执行，否则下次会重复：
 - 推了草稿 → `--status drafted`
@@ -258,6 +260,10 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<标题>" --status d
 - 主动跳过 → `--status skipped`
 
 查看清单：`python3 $SK/scripts/pipeline.py status`
+
+发布侧还有一道闸（2026-11-25 加）：调 `publish.sh` 时传 `--url`，或标题能对上状态库，命中 `published` 会直接 `exit 1`；命中 `drafted` 只提示不拦。确要重发加 `--force`。
+
+**判断「发没发」只认云端，不认草稿箱**：笔记管理列表查得到、公开页能打开且页码 `1/N` 正常，才算发出去了。草稿箱是浏览器本地 IndexedDB，里面有残稿不代表没发布——2026-11-25 就是把失败残稿当成"没发出去"，补发后账号里多了一条同标题重复笔记。
 
 ### 3. 默认发草稿，发布要用户明确点头
 

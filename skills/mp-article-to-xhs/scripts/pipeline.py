@@ -318,6 +318,9 @@ def cmd_mark(args):
         state["records"].append(rec)
     rec["cards"] = args.cards or rec.get("cards", 0)
     rec["images"] = args.images or rec.get("images", 0)
+    # 小红书标题和公众号原标题经常不同，记下来，publish.sh 的防重发守卫靠它匹配
+    if getattr(args, "xhs_title", ""):
+        rec["xhs_title"] = args.xhs_title.strip()
     save_state(state)
     print(f"已登记: {args.title} -> {args.status}")
 
@@ -545,6 +548,7 @@ def main():
     p.add_argument("--title", required=True)
     p.add_argument("--status", required=True, choices=["drafted", "published", "skipped"])
     p.add_argument("--note", default="")
+    p.add_argument("--xhs-title", default="", help="小红书笔记标题（与公众号标题不同时填，防重发守卫按它匹配）")
     p.add_argument("--cards", type=int, default=0)
     p.add_argument("--images", type=int, default=0)
     p.set_defaults(func=cmd_mark)
