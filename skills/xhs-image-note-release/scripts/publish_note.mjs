@@ -745,6 +745,8 @@ await wait(0.4)
 if (MODE === 'stage') {
   await step('stage-hold', async () => {
     log('STAGE MODE：内容已准备好，页面保持不动，等待人工检查后点发布')
+    log('⚠️ stage 只在本回合有效：node 进程一退出，ego 就结束 task，space 转交用户并可能被回收。')
+    log('   跨回合请改用 MODE=draft（存浏览器本地草稿，可续）或 MODE=publish（一次跑完）。')
     log('  type   : ' + params.mediaType)
     log('  files  : ' + filePaths.length)
     log('  title  : ' + title)

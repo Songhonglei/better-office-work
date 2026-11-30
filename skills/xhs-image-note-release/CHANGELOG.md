@@ -15,6 +15,14 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versions
 > 下面历史条目里有不少 root cause 推演（如 v1.6.2 为什么批量 `setFileInputFiles` 不行）。
 > 那些是当时的排查记录，**对应的现行操作口径都已写入上面三个 reference**；两者冲突时以 reference 为准。
 
+### v2.0.8 (2026-11-30)
+
+**修正 `stage` 的生命周期描述：它只在单回合内有效。**
+
+- **Fix（文档与代码一致性）**：SKILL.md 原写 `stage`「不提交、也不释放 space」，隐含「页面能跨回合保留」。实测 ego-browser 0.6.3：`useOrCreateTaskSpace` 起的 task 随 node 进程退出而结束，space 转 user 所有；`claimTaskSpace` 只能救一次，随后仍会被回收——第二轮直接报 `This task space is no longer assigned to the agent`，已填的标题/正文/图片全丢。
+- SKILL.md §2 表格与 `references/flow-internals.md` 改为「跨回合要审用 `draft`」，并在 stage 输出加两行警告。
+- **未改上传判定**：v2.0.1 已修好「图片编辑 N/18」跨行解析 + 头像排除。若仍遇到「8 张传完报 `E_IMAGE_UPLOAD_TIMEOUT`」，先核对**安装版本**（当时那台机器装的是 v2.0.0），别急着重跑脚本。
+
 ### v2.0.7 (2026-11-10)
 
 **撤销 v2.0.6 的封面误改 + UGLIC 深度检查修复。**

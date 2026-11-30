@@ -11,7 +11,7 @@ description: >
   前置依赖：ego-browser (ego-lite) 运行中，小红书已登录。
 slug: xhs-image-note-release
 displayName: 小红书笔记发布（图文/视频）
-version: 2.0.7
+version: 2.0.8
 bins: [node, python3]
 ---
 
@@ -96,9 +96,9 @@ bins: [node, python3]
 |---|---|---|
 | `publish`（默认） | 调 `_onPublish()` 真发 | URL 含 `published=true` |
 | `draft` | 调 `_onSave()` 存本地草稿箱 | 草稿箱计数 +1 或 IndexedDB 读到该标题 |
-| `stage` | 填完就停，不提交、**也不释放 space** | 内容已就位（需人工点发布）|
+| `stage` | 填完就停，不提交；**space 只在本回合可用**（进程退出后 task 结束、转交用户） | 内容已就位（需同一回合内人工点发布）|
 
-用户说「存草稿 / 推到草稿箱 / 自己点发布」→ `draft`；说「发小红书 / 发布」→ `publish`；说「先给我看看」→ `stage`。
+用户说「存草稿 / 推到草稿箱 / 自己点发布」→ `draft`；说「发小红书 / 发布」→ `publish`；说「先给我看看」→ `stage`（跨回合要审，别用 stage，直接 `draft`）。
 
 ### 1. 打开创作平台
 
@@ -308,6 +308,7 @@ python3 "$CG" --theme cinematic --background ./bg.png --lines "文案" --account
 20. **自定义封面必须真实 hover**：`.cover-edit-entry` 平时 `0×0`，只有 CDP `mouseMoved` 能触发；「完成」按钮在视口外要先 `scrollIntoView`；首屏 `.pk-cover-guide-tooltip` 会遮挡，先 `display:none`。→ §3
 21. **草稿箱入口在右上角**（2026-11-02 改版）：左侧栏已没有「草稿箱(N)」，`.header-draft` 挪到 `upload-container` 的 header（约 `x=980, y=81`）。用户要看草稿，让他自己点。
 22. **图片上传完成判定有三个信号**：①「图片编辑 N/18」用**跨行**正则 `/图片编辑[\s:：]{0,6}(\d{1,2})\s*\/\s*(\d{1,2})/`（标签和数字渲染在两行，按行解析会得到空串）；② 数编辑区里 `textContent === '编辑'` 的叶子节点；③ CDN 图数但**排除 `avatar`**（否则头像、UI 图会被算进去）。任一 ≥ 张数即通过。失败块里若 `detail.editCount` 已是 `N/18` 且 ≥ expected，说明图其实传好了、只是判据没跟上改版，**按 space 接管手动收尾，别重跑**。
+23. **`stage` 不能跨回合用**（2026-11-25 实测）：脚本用 `useOrCreateTaskSpace` 起任务，`ego-browser nodejs` 进程一退出 ego 就结束该 task，space 转成 user 所有；下一回合 `claimTaskSpace` 能救一次，随后仍会被回收——实测第二轮直接报 `This task space is no longer assigned to the agent`，填好的标题/正文/图片全丢。要「先审后发」用 `draft`（IndexedDB 持久化，跨回合仍在），别指望 `stage` 保页面。另：space 被回收后新起的 space **不一定继承登录态**，别把「重开就能接着填」当默认前提。
 
 ## Resources
 

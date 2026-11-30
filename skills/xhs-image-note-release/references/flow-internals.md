@@ -24,7 +24,7 @@
 **收尾模式（MODE）**：
 - `publish`（默认）：调用 `_onPublish()` 直接发布，等待跳转 `note-manage` 确认。
 - `draft`：调用 `_onSave()` 存草稿箱，校验左侧「草稿箱(N)」计数 +1（草稿箱按钮文本是「暂存离开」，不是「存草稿」）。
-- `stage`：填完标题/正文/话题后停在页面，**不提交、也不关闭 task space**；收尾要手动 `ego-browser nodejs -e "await completeTaskSpace(<id>,{keep:false})"`，否则每跑一次就多一个常驻空间。
+- `stage`：填完标题/正文/话题后停在页面，**不提交**。注意 ego 的 task 生命周期：`ego-browser nodejs` 进程退出即结束 task，space 转交用户并可能被回收，所以 stage **只在本回合内可用**；跨回合要审改用 `draft`。同一回合内收尾仍要手动 `completeTaskSpace(<id>,{keep:false})`，否则会多一个常驻空间。
 用户说「存草稿 / 推到草稿箱 / 自己点发布」时走 `draft` 模式；说「发小红书 / 发布」走 `publish`。
 
 ## 图文 vs 视频的差异
