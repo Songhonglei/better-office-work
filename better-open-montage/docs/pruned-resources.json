@@ -1,11 +1,16 @@
 {
   "source_commit": "fecb9a1e3cc23ef84de30b272059457a427f16f8",
-  "reason": "Excluded upstream non-workflow resources and client/repository configuration",
+  "reason": "Excluded upstream non-workflow resources, client config and approved optional examples",
   "resources": [
     {
       "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/01.png",
       "upstream_blob": "b823d78745789e9762d3639bf7991955ab841b5d",
       "bytes": 46668
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/02.avif",
+      "upstream_blob": "77e4c36a2e01a27a3f5d481a1b92a699fc429ed6",
+      "bytes": 2613
     },
     {
       "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/03.png",
@@ -53,6 +58,26 @@
       "bytes": 16701555
     },
     {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/brands/github.avif",
+      "upstream_blob": "5fb6a314e2d47c513b26c540962ad5774b18c911",
+      "bytes": 1763
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/brands/nvidia.avif",
+      "upstream_blob": "da164c33043dbf8adadb6589bb8aa44e8432e660",
+      "bytes": 1807
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/brands/visa.avif",
+      "upstream_blob": "780af7cab09b0daf183849ee3b3952fbca2dde0a",
+      "bytes": 1578
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/brands/zoominfo.avif",
+      "upstream_blob": "0344f5dd3f0f275697d5329ad4f1ad15278acbe1",
+      "bytes": 1791
+    },
+    {
       "path": ".agents/skills/hyperframes-animation/examples/assets/hyperframes-showcase-hypecard.mp4",
       "upstream_blob": "12f46d90e6f5b7764f7133dc66394fdef703ef16",
       "bytes": 20792681
@@ -61,6 +86,71 @@
       "path": ".agents/skills/hyperframes-animation/examples/assets/logo-hyperframes.png",
       "upstream_blob": "38e97fe9b6d5e067d4a8a19e61d35d30ea2ee7bd",
       "bytes": 1404783
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/brand-reveal-assemble-zoom.html",
+      "upstream_blob": "31950a9e6cf36fbe50879a7601032693a91deb21",
+      "bytes": 12285
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/comparison-split-cards.html",
+      "upstream_blob": "d60e753aea56df33cc8664c1757898c96f92ae41",
+      "bytes": 21754
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/concept-demo-decode-pan.html",
+      "upstream_blob": "af4efcf614a120aeb8d135de1061797cfc8064ad",
+      "bytes": 18382
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/cta-morph-press.html",
+      "upstream_blob": "3896aa43a38c26c07a56256246d7ab5cc9655ca3",
+      "bytes": 15192
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/cta-orbit-collapse.html",
+      "upstream_blob": "ad5d77e935a07758022666e6a35003b3856015a8",
+      "bytes": 50646
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/demo-page-scroll-spotlight.html",
+      "upstream_blob": "4557db48dc5eba07e85627d337ade88db88c564a",
+      "bytes": 25019
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/hook-counter-burst.html",
+      "upstream_blob": "7d2ae6f62d3ef15a35ccf6428b30b47b6ee4347c",
+      "bytes": 23004
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/messaging-multi-phrase.html",
+      "upstream_blob": "b641d96e83131746ebbcd619079f3762318e03fd",
+      "bytes": 12223
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/metric-video-text-pivot.html",
+      "upstream_blob": "01fb553342f4078754d9ec130e2f7e06288a1da5",
+      "bytes": 25640
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/problem-mockup-overwhelm.html",
+      "upstream_blob": "a5f7800456103173abc6a537104c89ec30e316f7",
+      "bytes": 44482
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/proof-logo-chain.html",
+      "upstream_blob": "52df7b20b5055c8cd65422ae46ec859141d05a97",
+      "bytes": 28911
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/takeover-ticker-displace.html",
+      "upstream_blob": "6c1a23baa04d54ce305f0e6ea73e1e4d1e17b3aa",
+      "bytes": 10947
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/workflow-approve-press.html",
+      "upstream_blob": "a5de4d62ab7356bbb269bb8455b66074f43553b1",
+      "bytes": 20674
     },
     {
       "path": ".agents/skills/hyperframes-media/assets/sfx/chime.mp3",
@@ -156,6 +246,436 @@
       "path": ".agents/skills/hyperframes-media/assets/sfx/whoosh.mp3",
       "upstream_blob": "e23e513d273009fbf48e8bcd44f65953e38bc3b0",
       "bytes": 18390
+    },
+    {
+      "path": ".agents/skills/hyperframes-registry/examples/add-block.md",
+      "upstream_blob": "95bee6ff87928db0f6b3d39008e4f0913600ea79",
+      "bytes": 1232
+    },
+    {
+      "path": ".agents/skills/hyperframes-registry/examples/add-component.md",
+      "upstream_blob": "1371289ddfa21b27ec461947686c840f02e3d956",
+      "bytes": 1473
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/3d_visualization.py",
+      "upstream_blob": "22a65bbbe79bf8b66c2d2b9e6db8157b5aedf4c7",
+      "bytes": 10016
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/attention/__init__.py",
+      "upstream_blob": "14a667fe2f4c4ee1939cab0c57aa5dfad9e85c2d",
+      "bytes": 75
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/attention/helpers.py",
+      "upstream_blob": "fd2bb6cfe8617c52351450dc30b5ad23b25c34e1",
+      "bytes": 14489
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/attention/scenes.py",
+      "upstream_blob": "7950dddfcdc256b6c88d415cf840a353a861d768",
+      "bytes": 27073
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/basic_animations.py",
+      "upstream_blob": "e4e1dc7fdecd2248d136996a77961ac7b210b828",
+      "bytes": 5818
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/graph_plotting.py",
+      "upstream_blob": "5d583e3877790314a99b8fdafac20e04861b9979",
+      "bytes": 10318
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/lorenz_attractor.py",
+      "upstream_blob": "800ec4c890d9b29af3f2bde5076335f242df9413",
+      "bytes": 5056
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/math_visualization.py",
+      "upstream_blob": "65cf83d0100afe9bdc048367b03a09841954f429",
+      "bytes": 8589
+    },
+    {
+      "path": ".agents/skills/manimce-best-practices/examples/updater_patterns.py",
+      "upstream_blob": "9b2cf35a960433fa76b27d92e9cd1204b5516407",
+      "bytes": 10005
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/attention_arcs_animation.py",
+      "upstream_blob": "5c09fc40f9d4994172030b368d1a8b27c2e9e9dd",
+      "bytes": 8306
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/attention_pattern_dots.py",
+      "upstream_blob": "312ffc0adb39a1daf794aea316f742d1c105c63e",
+      "bytes": 4412
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/attention_scenes.py",
+      "upstream_blob": "4a832a26eeedf5a55579bbb88024dd9d87fc05e8",
+      "bytes": 34737
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/attention_softmax_masking.py",
+      "upstream_blob": "e39b6f500e9780a66ea3b49f31d4ce0718a96c8b",
+      "bytes": 3767
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/autoregressive_flow.py",
+      "upstream_blob": "a2a302fa419432d87d816dcd1c5155e670d549dc",
+      "bytes": 7209
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/basic_multihead.py",
+      "upstream_blob": "b99cbc6830baf48190802fb4371a572032028f72",
+      "bytes": 5136
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/bloch_sphere_3d.py",
+      "upstream_blob": "a0e2637234c6557ccc53c1e915e858f4ba5d93e9",
+      "bytes": 7102
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/block_collision_basic.py",
+      "upstream_blob": "7b76bb772bc155f74c432423841f183a0dba5bf2",
+      "bytes": 5578
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/blocks_3d.py",
+      "upstream_blob": "8d01dad4769eb98962a3901f266f534ab7c434e1",
+      "bytes": 7364
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/collision_phase_space.py",
+      "upstream_blob": "c9ce4b82ed52b4967381697e9201031cee4978f5",
+      "bytes": 10252
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/complex_s_plane.py",
+      "upstream_blob": "8a3b8465c2fb963871b2e6fe22683232b165fc4a",
+      "bytes": 9995
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/cost_function.py",
+      "upstream_blob": "1fbcb1d86425aa1d6212a4fb6400aee8a04c4d66",
+      "bytes": 4012
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/cube_projection_3d.py",
+      "upstream_blob": "ceb1fde083e0377fc8787567c053e4917685d908",
+      "bytes": 6473
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/damped_solutions_splane.py",
+      "upstream_blob": "63400dc41dcb1cd5ddcb9931c3505a35d7003a01",
+      "bytes": 9465
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/dot_product_visualization.py",
+      "upstream_blob": "018e829b067e45054edba3437fb7075e0c3d1b6e",
+      "bytes": 5624
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/double_slit_interference.py",
+      "upstream_blob": "203f811021845522926b5e868153abb4c3101c49",
+      "bytes": 11352
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/eigenvalue_equations.py",
+      "upstream_blob": "e72ca73162b4d939359cb5a2e1662bc7465ed7cb",
+      "bytes": 7382
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/eigenvector_flow_field.py",
+      "upstream_blob": "1efbf4d15383c1db579f686bc20f41873bea9a43",
+      "bytes": 6662
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/eigenvector_matrix_transformation.py",
+      "upstream_blob": "997d6672e53e062671ddc59516e7f15915bb283b",
+      "bytes": 6308
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/elastic_collision_vectors.py",
+      "upstream_blob": "0f0127521d40276c4e2b1072e48130d774349efb",
+      "bytes": 10702
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/embedding_matrix.py",
+      "upstream_blob": "56fb104ad0fa1900f7ab3d6a1ce779cbd6040faf",
+      "bytes": 5655
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/equation_transforms.py",
+      "upstream_blob": "567fb7fd709f4aca9c0d731b712a9eb3e3973609",
+      "bytes": 10228
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/exponential_derivative.py",
+      "upstream_blob": "e7c76a579f75623a5d2a56b53debf7d28837ad28",
+      "bytes": 8372
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/fibonacci_eigenvalues.py",
+      "upstream_blob": "5e64f0b61f5ecd65d505ff506464eec213333428",
+      "bytes": 6037
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/gradient_descent_basic.py",
+      "upstream_blob": "4eeccb5f19d3d9eed9ea08fded9d85970294ffcf",
+      "bytes": 6923
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/hexagon_cube_correspondence.py",
+      "upstream_blob": "6e5356f34c6b8f979cc3e76ae66a76536de3f955",
+      "bytes": 2855
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/integration_visualization.py",
+      "upstream_blob": "a2df0b483534f1dc0184e27d640e070bad0ed0c1",
+      "bytes": 7097
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/laplace_integral.py",
+      "upstream_blob": "84935c88652e500c8842a44f21dc710af71caa00",
+      "bytes": 9510
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/light_polarization.py",
+      "upstream_blob": "311e9f9ab5fae6ba21816ea79f138cbc9d1d78ea",
+      "bytes": 11465
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/linear_regression.py",
+      "upstream_blob": "826bc75abeafe4feceff058e6c88f5557c3e50de",
+      "bytes": 3921
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/llm_prediction_pipeline.py",
+      "upstream_blob": "40cb867baf64f694f8b5762297bf53bd7e86268c",
+      "bytes": 9568
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/lorenz_attractor.py",
+      "upstream_blob": "96a042749189f66913ab69b60c314bbe2b03d6fd",
+      "bytes": 5432
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/lozenge_tiling.py",
+      "upstream_blob": "ccaefd190d05611a5cf8b63e6d93e5adcf9598b1",
+      "bytes": 3252
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/max_random_process.py",
+      "upstream_blob": "2a3aae92c87300aa2a8f5f169716ddc10cc26e8d",
+      "bytes": 5981
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_forward_pass.py",
+      "upstream_blob": "6ed20c4cf0285d077624bc41779cefd09654dd33",
+      "bytes": 8882
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_network_icon.py",
+      "upstream_blob": "fdbb2ea081adedbbc6864728d672cd87e5ceb48a",
+      "bytes": 3309
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_neuron_activation.py",
+      "upstream_blob": "78663fe45023d54da8e726948f2e93fe0aaa2975",
+      "bytes": 7837
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_neurons_flow.py",
+      "upstream_blob": "c50c04cfbb72d31d8c514a88bb4dcc949b3630d4",
+      "bytes": 10331
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_relu_visualization.py",
+      "upstream_blob": "aa833f91e58ae6010e2b29b3f79f61aa39983ef3",
+      "bytes": 5419
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_vector_space.py",
+      "upstream_blob": "5a35fd3891faab923eacb512212138225e0c7ed8",
+      "bytes": 8758
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/mlp_weight_matrix.py",
+      "upstream_blob": "ddcad7f41489d1814aa5448ab670097830087982",
+      "bytes": 8690
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/multi_head_attention.py",
+      "upstream_blob": "4e564f906591a9590a43d70d75f9cb59a136d7d0",
+      "bytes": 8537
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/network_block_flow.py",
+      "upstream_blob": "44a041f8205087cd4084b921a263ebca7062e15b",
+      "bytes": 8629
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/neural_network_basic.py",
+      "upstream_blob": "28bf41fe7d62175143c93382290b7ae774c22426",
+      "bytes": 4413
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/parallax_starfield.py",
+      "upstream_blob": "581dbce972a8568d603a5d48712ac447f150890f",
+      "bytes": 6473
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/probability_distribution.py",
+      "upstream_blob": "5d37ad3948874acdbf18fc231f18e1906f4c01ac",
+      "bytes": 12444
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/probability_output.py",
+      "upstream_blob": "4c3cb1534d837ac9e7762cb1f089752a81123cd9",
+      "bytes": 12364
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/quantum_gates.py",
+      "upstream_blob": "64a5cd204b8283b9b469629f7f7c8392ad7abe05",
+      "bytes": 8870
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/qubit_state_vector.py",
+      "upstream_blob": "fd48eb8d6a75847949deccb42c66e2e2a2566614",
+      "bytes": 6193
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/query_key_dot_products.py",
+      "upstream_blob": "c60d2112a7e4a228ea5d837e355e33bfc3b1442b",
+      "bytes": 4289
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/query_key_space_mapping.py",
+      "upstream_blob": "52dc777626954057859fe34cc5ed31b5af679749",
+      "bytes": 6428
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/radial_wave_visualization.py",
+      "upstream_blob": "fc2153a959d39daff6d60300d123269afb99c109",
+      "bytes": 7830
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/rotating_exponentials.py",
+      "upstream_blob": "b81b4f12b6db60129fd5cf30625079f2320505a0",
+      "bytes": 9540
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/semantic_similarity.py",
+      "upstream_blob": "16e1c5b6049c32de3023e7f595e0a68c57cd6dc5",
+      "bytes": 5944
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/simple_test.py",
+      "upstream_blob": "ecd796dab2cf24d4a22f9a9297a0314bf1473381",
+      "bytes": 1890
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/softmax_visualization.py",
+      "upstream_blob": "28790f9a5463257164ce89d3f493192d78819d95",
+      "bytes": 4962
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/solve_damped_ode.py",
+      "upstream_blob": "f6dfa3292893457a31bae68e4a5ae367421bc34f",
+      "bytes": 9291
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/spring_mass_system.py",
+      "upstream_blob": "c06bdf9fd799e16846da38a981d5f4f796e6da76",
+      "bytes": 9859
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/sqrt_random_process.py",
+      "upstream_blob": "2225d0e2d171edfd568582955d85f8a221997d9a",
+      "bytes": 4959
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/superposition_effect.py",
+      "upstream_blob": "0477bff24efe82e6d884fecf9b59be4cfdc1c6ad",
+      "bytes": 9220
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/three_d_surfaces.py",
+      "upstream_blob": "80211373232542a10fb94b25e2678ccd288e8546",
+      "bytes": 6597
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/three_d_vector_space.py",
+      "upstream_blob": "834648d64611d34529c8cc689c442b0c52e851dc",
+      "bytes": 3418
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/token_embeddings_flow.py",
+      "upstream_blob": "fa4fa1e988db4b09cc2fce7ca6b7082e8f633cd7",
+      "bytes": 6046
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/token_probability_distribution.py",
+      "upstream_blob": "2f187b9bbbae59e69fca5cf85ce86e31bf8bb849",
+      "bytes": 6622
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/token_sampling.py",
+      "upstream_blob": "4182a147cf8a216f4de666684a69408b81c72505",
+      "bytes": 6203
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/token_to_embedding.py",
+      "upstream_blob": "848700b2df742a56895c74f586f0a00721e9cc7b",
+      "bytes": 8300
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/tokenization_demo.py",
+      "upstream_blob": "27aaa66ad8148e851518ab35f53004c23f6cfe1b",
+      "bytes": 6101
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/transit_animation.py",
+      "upstream_blob": "2a92ecbbe255d6e84a6df5c0e52e7707e98b32e1",
+      "bytes": 6390
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/value_matrix_transform.py",
+      "upstream_blob": "39aa55c0e06087401dbc0a1389947afe3001cea2",
+      "bytes": 7162
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/vector_fields.py",
+      "upstream_blob": "64a0360e4ccb7c2a78337004792bc831be2c023d",
+      "bytes": 7658
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/wave_amplitude_visualization.py",
+      "upstream_blob": "a8acd99114ff0b8f8dcc673a5e0dc28ed62dc363",
+      "bytes": 13136
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/weight_matrix_product.py",
+      "upstream_blob": "94f0723633c9d1d90293de545102c8e7f0292520",
+      "bytes": 5861
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/weights_vs_data.py",
+      "upstream_blob": "4ba0f617d37d55f6b0e3c6eeb94693a8c393f6a5",
+      "bytes": 6633
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/word_vector_analogy.py",
+      "upstream_blob": "e977d7fd905cb43ecb3591ad24b111a9b401b23f",
+      "bytes": 5716
+    },
+    {
+      "path": ".agents/skills/manimgl-best-practices/examples/zone_plate_hologram.py",
+      "upstream_blob": "88af6ac9a1599741fc50c89761abfd4b74299eee",
+      "bytes": 11755
     },
     {
       "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/asphalt-031.png",
@@ -486,6 +1006,256 @@
       "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood.png",
       "upstream_blob": "b61caa385050b669b25c7a555ed8957feba8de34",
       "bytes": 42206
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/.gitignore",
+      "upstream_blob": "89d8102e436a750c6c2fa436ff0eae9c1cf21a11",
+      "bytes": 16
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/run.sh",
+      "upstream_blob": "50920be7a7ba17a779304fd7c89f6ebb39214172",
+      "bytes": 8421
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/.gitignore",
+      "upstream_blob": "d45877158704c5d5ba94f6ab4cb3011aa3c376b8",
+      "bytes": 128
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/README.md",
+      "upstream_blob": "7b496809c034fcbab4dc310d43f3c294a0bb8f83",
+      "bytes": 2221
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/expected.json",
+      "upstream_blob": "bccec0a59945094cbf795e15fd8c6848dc37df3d",
+      "bytes": 1772
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/hf-src/index.html",
+      "upstream_blob": "df2570b8f41687d3faa5159fb656dd6a75ce7bb2",
+      "bytes": 1837
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/package.json",
+      "upstream_blob": "1c33b63b42205ab6fd3b6a252bbc4dbb2fcf15d0",
+      "bytes": 296
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/remotion.config.ts",
+      "upstream_blob": "a22cafc5e2087cd4816063e3d2a054f39b7b4ec9",
+      "bytes": 497
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/src/Root.tsx",
+      "upstream_blob": "f8dd727705610772456a6fc862bec089cd245ae8",
+      "bytes": 259
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/src/TitleCard.tsx",
+      "upstream_blob": "924557fffab2f3f518bb661ec892fd7cf458a83c",
+      "bytes": 773
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/src/index.ts",
+      "upstream_blob": "f31c790edb3e2f1611a701c7637cc396353d1ff7",
+      "bytes": 109
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-1-title-card/remotion-src/tsconfig.json",
+      "upstream_blob": "eb6f0f806538ff0e3cd203d339f52f836c6040ab",
+      "bytes": 337
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/.gitignore",
+      "upstream_blob": "def72ea0190faeb1b758f0e213d7f7399ea36f05",
+      "bytes": 215
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/README.md",
+      "upstream_blob": "17659a683534880085f81f0de9371936fc3e9b9b",
+      "bytes": 3152
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/expected.json",
+      "upstream_blob": "ed5c477df5985251b86f16da376e4500aa058a55",
+      "bytes": 2002
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/hf-src/index.html",
+      "upstream_blob": "9a663530596ff602f29b163c8abfe37fb573e634",
+      "bytes": 3782
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/package.json",
+      "upstream_blob": "88b08833aee1e8afc19d01f2e030f98a47cb0801",
+      "bytes": 298
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/remotion.config.ts",
+      "upstream_blob": "a22cafc5e2087cd4816063e3d2a054f39b7b4ec9",
+      "bytes": 497
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/src/MultiScene.tsx",
+      "upstream_blob": "362d967fa6b18812166074964d2d270c3fabd767",
+      "bytes": 2367
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/src/Root.tsx",
+      "upstream_blob": "37703e9cd15e32d741ea36dc8c024f40647644aa",
+      "bytes": 264
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/src/index.ts",
+      "upstream_blob": "f31c790edb3e2f1611a701c7637cc396353d1ff7",
+      "bytes": 109
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/remotion-src/tsconfig.json",
+      "upstream_blob": "eb6f0f806538ff0e3cd203d339f52f836c6040ab",
+      "bytes": 337
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-2-multi-scene/setup.sh",
+      "upstream_blob": "918212337d447e5cbb20b8c2066b726a6b9f58fb",
+      "bytes": 1244
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/.gitignore",
+      "upstream_blob": "d45877158704c5d5ba94f6ab4cb3011aa3c376b8",
+      "bytes": 128
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/README.md",
+      "upstream_blob": "711733364946942177dae6d091938c267f201ac7",
+      "bytes": 5026
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/expected.json",
+      "upstream_blob": "82c0a7de71990e64079b2501937e56c30758f63c",
+      "bytes": 3448
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/hf-src/index.html",
+      "upstream_blob": "e4253f20475f2c0bebc77eb6725d15797237228f",
+      "bytes": 9102
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/package.json",
+      "upstream_blob": "d5acfc24d132bf292546940326229f2c2f639909",
+      "bytes": 319
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/remotion.config.ts",
+      "upstream_blob": "a22cafc5e2087cd4816063e3d2a054f39b7b4ec9",
+      "bytes": 497
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/Root.tsx",
+      "upstream_blob": "5932bcd458ca40f73173fa12d4ab0cef997e5e58",
+      "bytes": 681
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/Stargazed.tsx",
+      "upstream_blob": "4579c6d9aa0691d5d4b5f112f4758c7240eea765",
+      "bytes": 970
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/components/AnimatedNumber.tsx",
+      "upstream_blob": "d1a03f5e707524c97ae7b79a2b2c74dfc2488527",
+      "bytes": 740
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/components/StatCard.tsx",
+      "upstream_blob": "7de79fc4398c85a3c7a1bd5dbf1854a33fd27297",
+      "bytes": 1474
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/components/UnderlinedText.tsx",
+      "upstream_blob": "38800f42ca3c08a2e20ae851cc0fe8a180c60171",
+      "bytes": 1154
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/index.ts",
+      "upstream_blob": "f31c790edb3e2f1611a701c7637cc396353d1ff7",
+      "bytes": 109
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/scenes/OutroScene.tsx",
+      "upstream_blob": "3121b49dd4f2d8ad6a4358c13d2cd6d60bd34762",
+      "bytes": 423
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/scenes/StatsScene.tsx",
+      "upstream_blob": "aeb6878a47d4136de072a117490a8dad343d0ff6",
+      "bytes": 676
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/src/scenes/TitleScene.tsx",
+      "upstream_blob": "12d00038838a405d2c935485779fee632f005adb",
+      "bytes": 1230
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-3-data-driven/remotion-src/tsconfig.json",
+      "upstream_blob": "eb6f0f806538ff0e3cd203d339f52f836c6040ab",
+      "bytes": 337
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/README.md",
+      "upstream_blob": "ac36e230d34e964cbf9105a584642da5f53cb12c",
+      "bytes": 2825
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/01-use-state.tsx",
+      "upstream_blob": "d022bb277ab00d1b8e362dca824582efd2826d4c",
+      "bytes": 1000
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/02-use-effect-deps.tsx",
+      "upstream_blob": "270a65fa6c47e201892fee66f73a75f4580b2495",
+      "bytes": 954
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/03-async-metadata.tsx",
+      "upstream_blob": "c1ecbbbc8525049cafc35c736c611e780712f40f",
+      "bytes": 1128
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/04-third-party-react.tsx",
+      "upstream_blob": "5787c489122b6e6ccba4445377a06093bb96b22e",
+      "bytes": 1183
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/05-lambda-config.tsx",
+      "upstream_blob": "e4cdb2c0077ac862bb3372eef7e5aa7859f6958f",
+      "bytes": 1425
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/06-warnings-only.tsx",
+      "upstream_blob": "eecf8326100a0bcd615201aff4abc03d65f6627c",
+      "bytes": 1387
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/07-custom-hook.tsx",
+      "upstream_blob": "7ebcf9cf5b76aea9931df99b357611aa093b90c6",
+      "bytes": 1094
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/cases/08-mixed.tsx",
+      "upstream_blob": "68d918280f2f0cb35ea404451c3620551bce5d6a",
+      "bytes": 1166
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/expected.json",
+      "upstream_blob": "94a494e6c499d12013dec3cc4ce497b13c55337c",
+      "bytes": 2784
+    },
+    {
+      "path": ".agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch/validate.sh",
+      "upstream_blob": "e7180f48c78421d7505147273eab617005fb2511",
+      "bytes": 3534
     },
     {
       "path": ".agents/skills/website-to-video/assets/sfx/chime.mp3",

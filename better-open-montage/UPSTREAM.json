@@ -51,7 +51,17 @@
     ".cursor",
     ".cursor/**",
     ".github",
-    ".github/**"
+    ".github/**",
+    ".agents/skills/manimgl-best-practices/examples",
+    ".agents/skills/manimgl-best-practices/examples/**",
+    ".agents/skills/manimce-best-practices/examples",
+    ".agents/skills/manimce-best-practices/examples/**",
+    ".agents/skills/hyperframes-animation/examples",
+    ".agents/skills/hyperframes-animation/examples/**",
+    ".agents/skills/hyperframes-registry/examples",
+    ".agents/skills/hyperframes-registry/examples/**",
+    ".agents/skills/remotion-to-hyperframes/assets/test-corpus",
+    ".agents/skills/remotion-to-hyperframes/assets/test-corpus/**"
   ],
   "local_owned_paths": [
     "README.md",
@@ -63,5 +73,30 @@
   ],
   "skill_links": {
     ".claude/skills": "../.agents/skills"
+  },
+  "reference_redirects": {
+    ".agents/skills/avatar-video/references/assets.md": ".agents/skills/heygen/references/assets.md",
+    ".agents/skills/avatar-video/references/avatars.md": ".agents/skills/heygen/references/avatars.md",
+    ".agents/skills/avatar-video/references/backgrounds.md": ".agents/skills/heygen/references/backgrounds.md",
+    ".agents/skills/avatar-video/references/dimensions.md": ".agents/skills/heygen/references/dimensions.md",
+    ".agents/skills/avatar-video/references/photo-avatars.md": ".agents/skills/heygen/references/photo-avatars.md",
+    ".agents/skills/avatar-video/references/quota.md": ".agents/skills/heygen/references/quota.md",
+    ".agents/skills/avatar-video/references/remotion-integration.md": ".agents/skills/heygen/references/remotion-integration.md",
+    ".agents/skills/avatar-video/references/scripts.md": ".agents/skills/heygen/references/scripts.md",
+    ".agents/skills/avatar-video/references/templates.md": ".agents/skills/heygen/references/templates.md",
+    ".agents/skills/avatar-video/references/text-overlays.md": ".agents/skills/heygen/references/text-overlays.md",
+    ".agents/skills/avatar-video/references/video-generation.md": ".agents/skills/heygen/references/video-generation.md",
+    ".agents/skills/avatar-video/references/video-status.md": ".agents/skills/heygen/references/video-status.md",
+    ".agents/skills/avatar-video/references/voices.md": ".agents/skills/heygen/references/voices.md",
+    ".agents/skills/avatar-video/references/webhooks.md": ".agents/skills/heygen/references/webhooks.md",
+    ".agents/skills/create-video/references/assets.md": ".agents/skills/heygen/references/assets.md",
+    ".agents/skills/create-video/references/dimensions.md": ".agents/skills/heygen/references/dimensions.md",
+    ".agents/skills/create-video/references/prompt-examples.md": ".agents/skills/heygen/references/prompt-examples.md",
+    ".agents/skills/create-video/references/prompt-optimizer.md": ".agents/skills/heygen/references/prompt-optimizer.md",
+    ".agents/skills/create-video/references/quota.md": ".agents/skills/heygen/references/quota.md",
+    ".agents/skills/create-video/references/video-agent.md": ".agents/skills/heygen/references/video-agent.md",
+    ".agents/skills/create-video/references/video-status.md": ".agents/skills/heygen/references/video-status.md",
+    ".agents/skills/create-video/references/visual-styles.md": ".agents/skills/heygen/references/visual-styles.md",
+    ".agents/skills/create-video/references/webhooks.md": ".agents/skills/heygen/references/webhooks.md"
   }
 }

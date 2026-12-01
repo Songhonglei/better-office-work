@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -21,6 +22,21 @@ def excluded_resource(path: str, metadata: dict) -> bool:
     return (Path(path).suffix.lower() in metadata["excluded_video_extensions"]
             or any(fnmatch.fnmatchcase(path.lower(), pattern.lower())
                    for pattern in metadata.get("excluded_path_globs", [])))
+
+
+def reference_redirect_content(alias: str, canonical: str) -> bytes:
+    """Small compatible entry; the full guide lives only at the canonical path."""
+    for value in (alias, canonical):
+        path = Path(value)
+        if (path.is_absolute() or ".." in path.parts or path.suffix != ".md"
+                or not value.startswith(".agents/skills/")):
+            raise ValueError("Reference redirects must stay inside the shared Markdown skill tree")
+    if alias == canonical:
+        raise ValueError("Reference redirect cannot target itself")
+    target = Path(os.path.relpath(canonical, Path(alias).parent)).as_posix()
+    return ("# 共享参考文档\n\n"
+            f"本指南统一维护在[公共版本]({target})。\n"
+            "使用该能力时请读取公共版本；此文件仅保留原引用入口，不保存第二份正文。\n").encode("utf-8")
 
 
 def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dict]:
@@ -42,6 +58,7 @@ def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dic
     paths.extend(f":(exclude,literal){path}" for path in metadata.get("local_owned_paths", []))
     for alias in metadata.get("skill_links", {}):
         paths.extend((f":(exclude,literal){alias}", f":(exclude,glob){alias}/**"))
+    paths.extend(f":(exclude,literal){alias}" for alias in metadata.get("reference_redirects", {}))
     patch = git(checkout, "diff", "--binary", "--full-index", "--no-ext-diff",
                 "--no-renames", base, target, "--", *paths)
     changed = git(checkout, "diff", "--name-only", "-z", base, target, "--", *paths)

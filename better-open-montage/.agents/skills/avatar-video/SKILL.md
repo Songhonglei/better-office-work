@@ -39,30 +39,30 @@ Video generation (`POST /v2/video/generate`) and avatar/voice listing are done v
 
 ## Default Workflow
 
-1. **List avatars** — `GET /v2/avatars` → pick an avatar, preview it, note `avatar_id` and `default_voice_id`. See [avatars.md](references/avatars.md)
-2. **List voices** (if needed) — `GET /v2/voices` → pick a voice matching the avatar's gender/language. See [voices.md](references/voices.md)
-3. **Write the script** — Structure scenes with one concept each. See [scripts.md](references/scripts.md)
-4. **Generate the video** — `POST /v2/video/generate` with avatar, voice, script, and background per scene. See [video-generation.md](references/video-generation.md)
-5. **Poll for completion** — `GET /v2/videos/{video_id}` until status is `completed`. See [video-status.md](references/video-status.md)
+1. **List avatars** — `GET /v2/avatars` → pick an avatar, preview it, note `avatar_id` and `default_voice_id`. See [avatars.md](../heygen/references/avatars.md)
+2. **List voices** (if needed) — `GET /v2/voices` → pick a voice matching the avatar's gender/language. See [voices.md](../heygen/references/voices.md)
+3. **Write the script** — Structure scenes with one concept each. See [scripts.md](../heygen/references/scripts.md)
+4. **Generate the video** — `POST /v2/video/generate` with avatar, voice, script, and background per scene. See [video-generation.md](../heygen/references/video-generation.md)
+5. **Poll for completion** — `GET /v2/videos/{video_id}` until status is `completed`. See [video-status.md](../heygen/references/video-status.md)
 
 ## Quick Reference
 
 | Task | Read |
 |------|------|
-| List and preview avatars | [avatars.md](references/avatars.md) |
-| List and select voices | [voices.md](references/voices.md) |
-| Write and structure scripts | [scripts.md](references/scripts.md) |
-| Generate video (single or multi-scene) | [video-generation.md](references/video-generation.md) |
-| Add custom backgrounds | [backgrounds.md](references/backgrounds.md) |
+| List and preview avatars | [avatars.md](../heygen/references/avatars.md) |
+| List and select voices | [voices.md](../heygen/references/voices.md) |
+| Write and structure scripts | [scripts.md](../heygen/references/scripts.md) |
+| Generate video (single or multi-scene) | [video-generation.md](../heygen/references/video-generation.md) |
+| Add custom backgrounds | [backgrounds.md](../heygen/references/backgrounds.md) |
 | Add captions / subtitles | [captions.md](references/captions.md) |
-| Add text overlays | [text-overlays.md](references/text-overlays.md) |
-| Create transparent WebM video | [video-generation.md](references/video-generation.md) (WebM section) |
-| Use templates | [templates.md](references/templates.md) |
-| Create avatar from photo | [photo-avatars.md](references/photo-avatars.md) |
-| Check video status / download | [video-status.md](references/video-status.md) |
-| Upload assets (images, audio) | [assets.md](references/assets.md) |
-| Use with Remotion | [remotion-integration.md](references/remotion-integration.md) |
-| Set up webhooks | [webhooks.md](references/webhooks.md) |
+| Add text overlays | [text-overlays.md](../heygen/references/text-overlays.md) |
+| Create transparent WebM video | [video-generation.md](../heygen/references/video-generation.md) (WebM section) |
+| Use templates | [templates.md](../heygen/references/templates.md) |
+| Create avatar from photo | [photo-avatars.md](../heygen/references/photo-avatars.md) |
+| Check video status / download | [video-status.md](../heygen/references/video-status.md) |
+| Upload assets (images, audio) | [assets.md](../heygen/references/assets.md) |
+| Use with Remotion | [remotion-integration.md](../heygen/references/remotion-integration.md) |
+| Set up webhooks | [webhooks.md](../heygen/references/webhooks.md) |
 
 ## When to Use This Skill vs Create Video
 
@@ -83,29 +83,29 @@ If the user just wants to **describe a video idea** and let AI handle the rest (
 ## Reference Files
 
 ### Core Video Creation
-- [references/avatars.md](references/avatars.md) - Listing avatars, styles, avatar_id selection
-- [references/voices.md](references/voices.md) - Listing voices, locales, speed/pitch
-- [references/scripts.md](references/scripts.md) - Writing scripts, pauses, pacing
-- [references/video-generation.md](references/video-generation.md) - POST /v2/video/generate and multi-scene videos
+- [references/avatars.md](../heygen/references/avatars.md) - Listing avatars, styles, avatar_id selection
+- [references/voices.md](../heygen/references/voices.md) - Listing voices, locales, speed/pitch
+- [references/scripts.md](../heygen/references/scripts.md) - Writing scripts, pauses, pacing
+- [references/video-generation.md](../heygen/references/video-generation.md) - POST /v2/video/generate and multi-scene videos
 
 ### Video Customization
-- [references/backgrounds.md](references/backgrounds.md) - Solid colors, images, video backgrounds
-- [references/text-overlays.md](references/text-overlays.md) - Adding text with fonts and positioning
+- [references/backgrounds.md](../heygen/references/backgrounds.md) - Solid colors, images, video backgrounds
+- [references/text-overlays.md](../heygen/references/text-overlays.md) - Adding text with fonts and positioning
 - [references/captions.md](references/captions.md) - Auto-generated captions and subtitles
 
 ### Advanced Features
-- [references/templates.md](references/templates.md) - Template listing and variable replacement
-- [references/photo-avatars.md](references/photo-avatars.md) - Creating avatars from photos
-- [references/webhooks.md](references/webhooks.md) - Webhook endpoints and events
+- [references/templates.md](../heygen/references/templates.md) - Template listing and variable replacement
+- [references/photo-avatars.md](../heygen/references/photo-avatars.md) - Creating avatars from photos
+- [references/webhooks.md](../heygen/references/webhooks.md) - Webhook endpoints and events
 
 ### Integration
-- [references/remotion-integration.md](references/remotion-integration.md) - Using HeyGen in Remotion compositions
+- [references/remotion-integration.md](../heygen/references/remotion-integration.md) - Using HeyGen in Remotion compositions
 
 ### Foundation
-- [references/video-status.md](references/video-status.md) - Polling patterns and download URLs
-- [references/assets.md](references/assets.md) - Uploading images, videos, audio
-- [references/dimensions.md](references/dimensions.md) - Resolution and aspect ratios
-- [references/quota.md](references/quota.md) - Credit system and usage limits
+- [references/video-status.md](../heygen/references/video-status.md) - Polling patterns and download URLs
+- [references/assets.md](../heygen/references/assets.md) - Uploading images, videos, audio
+- [references/dimensions.md](../heygen/references/dimensions.md) - Resolution and aspect ratios
+- [references/quota.md](../heygen/references/quota.md) - Credit system and usage limits
 
 ## Best Practices
 

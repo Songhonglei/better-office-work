@@ -57,11 +57,11 @@ Read individual rule files for detailed explanations and code examples:
 
 Complete, tested example files demonstrating common patterns:
 
-- [examples/basic_animations.py](examples/basic_animations.py) - Shape creation, text, lagged animations, path movement
-- [examples/math_visualization.py](examples/math_visualization.py) - LaTeX equations, color-coded math, derivations
-- [examples/updater_patterns.py](examples/updater_patterns.py) - ValueTracker, dynamic animations, physics simulations
-- [examples/graph_plotting.py](examples/graph_plotting.py) - Axes, functions, areas, Riemann sums, polar plots
-- [examples/3d_visualization.py](examples/3d_visualization.py) - ThreeDScene, surfaces, 3D camera, parametric curves
+- [examples/basic_animations.py](https://github.com/OpenMontageInc/OpenMontage/blob/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimce-best-practices/examples/basic_animations.py) - Shape creation, text, lagged animations, path movement
+- [examples/math_visualization.py](https://github.com/OpenMontageInc/OpenMontage/blob/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimce-best-practices/examples/math_visualization.py) - LaTeX equations, color-coded math, derivations
+- [examples/updater_patterns.py](https://github.com/OpenMontageInc/OpenMontage/blob/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimce-best-practices/examples/updater_patterns.py) - ValueTracker, dynamic animations, physics simulations
+- [examples/graph_plotting.py](https://github.com/OpenMontageInc/OpenMontage/blob/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimce-best-practices/examples/graph_plotting.py) - Axes, functions, areas, Riemann sums, polar plots
+- [examples/3d_visualization.py](https://github.com/OpenMontageInc/OpenMontage/blob/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimce-best-practices/examples/3d_visualization.py) - ThreeDScene, surfaces, 3D camera, parametric curves
 
 ## Scene Templates
 

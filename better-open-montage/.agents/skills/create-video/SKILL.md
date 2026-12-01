@@ -42,25 +42,25 @@ If no HeyGen MCP tools are available, use direct HTTP API calls as documented in
 
 ## Default Workflow
 
-Always use [prompt-optimizer.md](references/prompt-optimizer.md) guidelines to structure prompts with scenes, timing, and visual styles.
+Always use [prompt-optimizer.md](../heygen/references/prompt-optimizer.md) guidelines to structure prompts with scenes, timing, and visual styles.
 
 **With MCP tools:**
-1. Write an optimized prompt using [prompt-optimizer.md](references/prompt-optimizer.md) → [visual-styles.md](references/visual-styles.md)
+1. Write an optimized prompt using [prompt-optimizer.md](../heygen/references/prompt-optimizer.md) → [visual-styles.md](../heygen/references/visual-styles.md)
 2. Call `mcp__heygen__generate_video_agent` with prompt and config (duration_sec, orientation, avatar_id)
 3. Call `mcp__heygen__get_video` with the returned video_id to poll status and get the download URL
 
 **Without MCP tools (direct API):**
-1. Write an optimized prompt using [prompt-optimizer.md](references/prompt-optimizer.md) → [visual-styles.md](references/visual-styles.md)
-2. `POST /v1/video_agent/generate` — see [video-agent.md](references/video-agent.md)
-3. `GET /v2/videos/<id>` — see [video-status.md](references/video-status.md)
+1. Write an optimized prompt using [prompt-optimizer.md](../heygen/references/prompt-optimizer.md) → [visual-styles.md](../heygen/references/visual-styles.md)
+2. `POST /v1/video_agent/generate` — see [video-agent.md](../heygen/references/video-agent.md)
+3. `GET /v2/videos/<id>` — see [video-status.md](../heygen/references/video-status.md)
 
 ## Quick Reference
 
 | Task | MCP Tool | Read |
 |------|----------|------|
-| Generate video from prompt | `mcp__heygen__generate_video_agent` | [prompt-optimizer.md](references/prompt-optimizer.md) → [visual-styles.md](references/visual-styles.md) → [video-agent.md](references/video-agent.md) |
-| Check video status / get download URL | `mcp__heygen__get_video` | [video-status.md](references/video-status.md) |
-| Upload reference files for prompt | — | [assets.md](references/assets.md) |
+| Generate video from prompt | `mcp__heygen__generate_video_agent` | [prompt-optimizer.md](../heygen/references/prompt-optimizer.md) → [visual-styles.md](../heygen/references/visual-styles.md) → [video-agent.md](../heygen/references/video-agent.md) |
+| Check video status / get download URL | `mcp__heygen__get_video` | [video-status.md](../heygen/references/video-status.md) |
+| Upload reference files for prompt | — | [assets.md](../heygen/references/assets.md) |
 
 ## When to Use This Skill vs Avatar Video
 
@@ -79,17 +79,17 @@ If the user needs **precise control** over specific avatars, exact scripts, per-
 ## Reference Files
 
 ### Core Workflow
-- [references/prompt-optimizer.md](references/prompt-optimizer.md) - Writing effective prompts (core workflow + rules)
-- [references/visual-styles.md](references/visual-styles.md) - 20 named visual styles with full specs
-- [references/prompt-examples.md](references/prompt-examples.md) - Full production prompt example + ready-to-use templates
-- [references/video-agent.md](references/video-agent.md) - Video Agent API endpoint details
+- [references/prompt-optimizer.md](../heygen/references/prompt-optimizer.md) - Writing effective prompts (core workflow + rules)
+- [references/visual-styles.md](../heygen/references/visual-styles.md) - 20 named visual styles with full specs
+- [references/prompt-examples.md](../heygen/references/prompt-examples.md) - Full production prompt example + ready-to-use templates
+- [references/video-agent.md](../heygen/references/video-agent.md) - Video Agent API endpoint details
 
 ### Foundation
-- [references/video-status.md](references/video-status.md) - Polling patterns and download URLs
-- [references/webhooks.md](references/webhooks.md) - Webhook endpoints and events
-- [references/assets.md](references/assets.md) - Uploading images, videos, audio as references
-- [references/dimensions.md](references/dimensions.md) - Resolution and aspect ratios
-- [references/quota.md](references/quota.md) - Credit system and usage limits
+- [references/video-status.md](../heygen/references/video-status.md) - Polling patterns and download URLs
+- [references/webhooks.md](../heygen/references/webhooks.md) - Webhook endpoints and events
+- [references/assets.md](../heygen/references/assets.md) - Uploading images, videos, audio as references
+- [references/dimensions.md](../heygen/references/dimensions.md) - Resolution and aspect ratios
+- [references/quota.md](../heygen/references/quota.md) - Credit system and usage limits
 
 ## Best Practices
 

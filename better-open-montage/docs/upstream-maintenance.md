@@ -7,6 +7,11 @@
 公共 Skills 仅在 `.agents/skills` 维护；`.claude/skills` 是指向它的相对目录链接。
 本地同步保留链接，上游更新排除旧的 Claude 技能副本，避免去重后再次长回两份。
 
+已确认裁剪的 Manim / HyperFrames 示例及转换测试语料由 `excluded_path_globs` 排除。
+18 组 HeyGen 参考文档的正文统一保存在 `.agents/skills/heygen/references/`；
+`reference_redirects` 声明的 23 个旧路径由同步脚本生成轻量入口，上游补丁跳过这些旧副本。
+公共正文仍可正常合并更新，不冻结整套供应商指南；原有引用入口继续可读。
+
 原 [AGPLv3 许可证](../LICENSE) 保留；源版本和资源规则见 [UPSTREAM.json](../UPSTREAM.json)。
 
 ## 先修本地，再同步

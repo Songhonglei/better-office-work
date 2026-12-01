@@ -144,3 +144,10 @@ assets/logo.png
 # Excluded client/repository config inside this workflow
 /.cursor/
 /.github/
+
+# Approved optional example/corpus exclusions
+/.agents/skills/manimgl-best-practices/examples/
+/.agents/skills/manimce-best-practices/examples/
+/.agents/skills/hyperframes-animation/examples/
+/.agents/skills/hyperframes-registry/examples/
+/.agents/skills/remotion-to-hyperframes/assets/test-corpus/

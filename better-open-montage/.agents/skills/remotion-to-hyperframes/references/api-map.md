@@ -139,4 +139,4 @@ If any blocker pattern is present, recommend the runtime interop pattern from
 attempting translation. See [escape-hatch.md](escape-hatch.md).
 
 The blockers are documented in [`scripts/lint_source.py`](../scripts/lint_source.py)
-and tested by [tier-4-escape-hatch](../assets/test-corpus/tier-4-escape-hatch/).
+and tested by [tier-4-escape-hatch](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/remotion-to-hyperframes/assets/test-corpus/tier-4-escape-hatch).

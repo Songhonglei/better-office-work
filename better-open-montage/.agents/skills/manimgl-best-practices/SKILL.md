@@ -48,11 +48,11 @@ Read individual rule files for detailed explanations and code examples:
 
 Complete, tested example files demonstrating common patterns:
 
-- [examples/basic_animations.py](examples/basic_animations.py) - Basic shapes, text, and animations
-- [examples/math_visualization.py](examples/math_visualization.py) - LaTeX equations and mathematical content
-- [examples/graph_plotting.py](examples/graph_plotting.py) - Axes, functions, and graphing
-- [examples/3d_visualization.py](examples/3d_visualization.py) - 3D scenes with camera control and surfaces
-- [examples/updater_patterns.py](examples/updater_patterns.py) - Dynamic animations with updaters
+- [examples/basic_animations.py](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimgl-best-practices/examples) - Basic shapes, text, and animations
+- [examples/math_visualization.py](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimgl-best-practices/examples) - LaTeX equations and mathematical content
+- [examples/graph_plotting.py](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimgl-best-practices/examples) - Axes, functions, and graphing
+- [examples/3d_visualization.py](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimgl-best-practices/examples) - 3D scenes with camera control and surfaces
+- [examples/updater_patterns.py](https://github.com/OpenMontageInc/OpenMontage/tree/fecb9a1e3cc23ef84de30b272059457a427f16f8/.agents/skills/manimgl-best-practices/examples) - Dynamic animations with updaters
 
 ## Scene Templates
 

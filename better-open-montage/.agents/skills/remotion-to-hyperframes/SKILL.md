@@ -112,7 +112,7 @@ Anything that didn't translate cleanly (volume ramps dropped, custom presentatio
 Run the test corpus orchestrator:
 
 ```bash
-./assets/test-corpus/run.sh
+# Optional corpus is not shipped; run it from a separate upstream checkout.
 ```
 
 It runs T1, T2, T3 (render + diff) and T4 (lint validation), prints a per-tier pass/fail table, and emits an aggregate JSON report. Use this to verify the skill is working end-to-end on a clean checkout — and as a regression check after editing any reference.

@@ -12,6 +12,7 @@ from unittest import mock
 
 from scripts.align_narration import aligned_phrases
 from scripts.sync_local_workflow import export
+from scripts.prepare_upstream_update import reference_redirect_content
 
 
 class LocalWorkflowTests(unittest.TestCase):
@@ -67,7 +68,12 @@ class LocalWorkflowTests(unittest.TestCase):
             profile=json.loads((Path(__file__).resolve().parents[2]/"UPSTREAM.json").read_text())
             metadata={"workflow_role":"local-corrected-workflow","prefix":"better-open-montage",
                       "excluded_video_extensions":[".mp4"],"excluded_path_globs":profile["excluded_path_globs"],
-                      "skill_links":{".claude/skills":"../.agents/skills"}}
+                      "skill_links":{".claude/skills":"../.agents/skills"},
+                      "reference_redirects":{
+                          ".agents/skills/avatar-video/references/voice.md":
+                          ".agents/skills/heygen/references/voice.md"}}
+            old_reference=next(iter(metadata["reference_redirects"]))
+            canonical_reference=metadata["reference_redirects"][old_reference]
             (source/"UPSTREAM.json").write_text(json.dumps(metadata))
             (source/".gitignore").write_text(".env\nprojects/\n")
             (source/".env.example").write_text("TOKEN_PLAN_API_KEY=\n")
@@ -76,6 +82,19 @@ class LocalWorkflowTests(unittest.TestCase):
             (source/"font.ttf").write_bytes(b"needed font")
             (source/"docs/images").mkdir(parents=True)
             (source/"docs/images/demo.png").write_bytes(b"optional screenshot")
+            sample_paths=[".agents/skills/manimgl-best-practices/examples/added.py",
+                          ".agents/skills/manimce-best-practices/examples/added.py",
+                          ".agents/skills/hyperframes-animation/examples/added.html",
+                          ".agents/skills/hyperframes-registry/examples/added.js",
+                          ".agents/skills/remotion-to-hyperframes/assets/test-corpus/added.js"]
+            for name in sample_paths:
+                path=source/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text("new upstream example must not return")
+            for name in (old_reference,canonical_reference):
+                path=source/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text("full canonical guide\n"*80)
             for name in (".cursor/rules/new.mdc", ".github/workflows/new.yml"):
                 path=source/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -92,6 +111,8 @@ class LocalWorkflowTests(unittest.TestCase):
             (destination/"docs/images/demo.png").write_bytes(b"old screenshot")
             (destination/".claude/skills/voice").mkdir(parents=True)
             (destination/".claude/skills/voice/SKILL.md").write_text("old copied guide")
+            (destination/old_reference).parent.mkdir(parents=True,exist_ok=True)
+            (destination/old_reference).write_text("old copied guide\n"*80)
             for name in (".cursor/rules/old.mdc", ".github/workflows/old.yml"):
                 path=destination/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -118,6 +139,13 @@ class LocalWorkflowTests(unittest.TestCase):
             self.assertFalse((destination/".github/workflows/old.yml").exists())
             self.assertFalse((destination/".cursor/rules/new.mdc").exists())
             self.assertFalse((destination/".github/workflows/new.yml").exists())
+            self.assertTrue(all(not (destination/name).exists() for name in sample_paths))
+            entry=(destination/old_reference).read_text()
+            self.assertNotIn("full canonical guide",entry)
+            self.assertIn("../../heygen/references/voice.md",entry)
+            self.assertEqual((destination/canonical_reference).read_text(),"full canonical guide\n"*80)
+            with self.assertRaises(ValueError):
+                reference_redirect_content(old_reference,"../../private.md")
             self.assertEqual(outer_ci.read_text(),"keep outer repository CI")
             self.assertEqual((destination/"font.ttf").read_bytes(),b"needed font")
             self.assertTrue((destination/".env.example").exists())
@@ -130,6 +158,10 @@ class LocalWorkflowTests(unittest.TestCase):
                 export(source,repo)
             git(repo,"add","-A","--","better-open-montage")
             git(repo,"commit","-qm","deduplicated export")
+            (source/old_reference).write_text("reintroduced full duplicate\n"*100)
+            repeated=export(source,destination,True)
+            self.assertFalse(repeated["reference_redirects"])
+            self.assertEqual((destination/old_reference).read_text(),entry)
             clone=Path(tmp)/"clone"
             git(repo,"clone","--quiet","--no-hardlinks",str(repo),str(clone))
             alias=clone/"better-open-montage/.claude/skills"
@@ -139,6 +171,8 @@ class LocalWorkflowTests(unittest.TestCase):
             self.assertFalse((clone/"better-open-montage/.cursor").exists())
             self.assertFalse((clone/"better-open-montage/.github").exists())
             self.assertEqual((clone/".github/workflows/keep.yml").read_text(),"keep outer repository CI")
+            self.assertEqual((clone/"better-open-montage"/old_reference).read_text(),entry)
+            self.assertTrue(all(not (clone/"better-open-montage"/name).exists() for name in sample_paths))
 
 
 if __name__ == "__main__":
