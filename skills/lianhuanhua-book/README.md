@@ -1,4 +1,4 @@
-# lianhuanhua-book v1.5.5
+# lianhuanhua-book v1.5.6
 
 把故事做成可翻读的系列插图与图文连环画。默认成人和儿童均可阅读的通用故事结构，面向传统白描及其他原创画风。
 
@@ -26,6 +26,8 @@ python pipeline/build_site.py --require-approved
 ```
 
 ComfyUI 本地适配见 [references/comfyui.md](references/comfyui.md)。已有模型和工作流优先，不要求额外安装模型。另支持 ImageGen 和其他模型导入。
+
+默认成书 12–20 页（含封面），用户指定时在 `page_count` 写入总页数（如 `28`）或范围（如 `{"min":25,"max":30}`），优先按此验收。默认阅读排版为古籍风楷体、宋体回退，正文桌面 22px / 窄屏 18px，左对齐、宽松行字距。
 
 新模板采用 3:2 横版。默认从 1248×832 原图等比例输出 1536×1024，并在导入时检查原图比例。旧作品可继续按原有画幅验收。
 

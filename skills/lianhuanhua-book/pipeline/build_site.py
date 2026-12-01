@@ -29,7 +29,7 @@ SERIES_FILE = STORIES / "_series.json"
 SERIES = {
     "title": "故事小人书",
     "subtitle": "一页一景 · 上图下文 · 说书人的旁白",
-    "note": "每篇 12—20 页，一页一个情节瞬间，3—5 分钟读完一篇。",
+    "note": "一页一个情节瞬间，随故事篇幅畅读。",
     "footer": "",
     "planned": [],
 }

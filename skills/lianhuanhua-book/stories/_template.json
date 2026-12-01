@@ -6,6 +6,7 @@
   "source": "公有领域",
   "era": "明",
   "style": "lianhuanhua-baimiao",
+  "page_count": {"min": 12, "max": 20},
   "summary": "一句话简介，出现在首页卡片与阅读页 description。",
   "cast": [
     {

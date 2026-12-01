@@ -65,13 +65,13 @@ class Pipeline(unittest.TestCase):
         return p
 
     def fill_raw(self):
-        for i in range(12):
+        for i in range(len(self.story["pages"])):
             (self.raw/f"{i:02d}-page.png").write_bytes(png())
     def fill_processed(self):
         self.fill_raw()
         self.cli("post_process","--slug",self.slug)
     def approve_all(self):
-        for i in range(12):
+        for i in range(len(self.story["pages"])):
             progress.review(self.story,i,"approved","synthetic test; not an actual visual judgment")
 
     def test_happy_path_and_publish_gate(self):
@@ -334,6 +334,50 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(snap.read_bytes(),f.read_bytes())
         f.write_bytes(png("black"))
         self.assertEqual(progress.state(self.story,self.story["pages"][1])[0],"stale")
+
+    def test_page_count_default_and_user_override(self):
+        def pages(n):
+            return [dict(no=i, kind="cover" if i == 0 else "page", title=f"Page {i}",
+                         caption=f"Caption {i}", scene=f"Scene {i}", who=[]) for i in range(n)]
+        for count in (12, 20):
+            self.story["pages"] = pages(count)
+            common.validate_story(self.story, self.slug)
+        for count in (8, 28):
+            self.story["pages"] = pages(count)
+            with self.assertRaisesRegex(ValueError, "12–20"):
+                common.validate_story(self.story, self.slug)
+            common.validate_story(self.story, self.slug, complete=False)
+        self.story["page_count"] = {"min": 25, "max": 30}
+        for count in (25, 28, 30):
+            self.story["pages"] = pages(count)
+            common.validate_story(self.story, self.slug)
+        self.story["pages"] = pages(31)
+        with self.assertRaisesRegex(ValueError, "25–30"):
+            common.validate_story(self.story, self.slug)
+        for count in (8, 28, 60):
+            self.story["page_count"] = count
+            self.story["pages"] = pages(count)
+            common.validate_story(self.story, self.slug)
+        self.story["page_count"] = 28
+        with self.assertRaisesRegex(ValueError, "28 pages"):
+            common.validate_story(self.story, self.slug)
+        for invalid in (True, None, 1, -2, "28", {"min": 30, "max": 25},
+                        {"min": 12.5, "max": 20}, {"min": 25}):
+            self.story["page_count"] = invalid
+            with self.assertRaisesRegex(ValueError, "page_count"):
+                common.validate_story(self.story, self.slug, complete=False)
+
+    def test_user_page_count_flows_through_verify_and_build(self):
+        self.story["page_count"] = {"min": 25, "max": 30}
+        self.story["pages"] = [dict(no=i, kind="cover" if i == 0 else "page",
+                                    title=f"Page {i}", caption=f"Caption {i}",
+                                    scene=f"Scene {i}", who=[]) for i in range(28)]
+        self.save_story()
+        self.fill_processed()
+        self.approve_all()
+        self.cli("verify", "--slug", self.slug, "--require-approved")
+        self.cli("build_site", "--require-approved")
+        self.assertTrue((self.root / "site" / "read" / self.slug / "index.html").exists())
 
     def test_shared_detail_changes_only_its_pages(self):
         self.story["continuity"] = {"umbrella": {"rule": "One bamboo cane hook", "pages": [0, 2]}}
