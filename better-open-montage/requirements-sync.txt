@@ -1,0 +1,4 @@
+# Minimal dependencies for scripts/verify_media_sync.py (Python 3.10+).
+# External binaries: ffmpeg and ffprobe must be available on PATH.
+# No cloud API, GPU, Node.js or ASR model is needed to check existing media.
+numpy>=1.24

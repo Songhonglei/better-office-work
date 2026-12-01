@@ -300,7 +300,7 @@ Run at **compose** and **publish** stages. Ensures the agent reviewed the actual
 1. **Existence**: Does a `final_review` artifact exist alongside the `render_report`?
    - If missing: **CRITICAL** — "Compose produced a render_report but no final_review. The agent must inspect the rendered output before presenting it."
 2. **Status check**: What is `final_review.status`?
-   - `pass` → OK, proceed
+   - `pass` → inspect the evidence below; the label alone is insufficient
    - `revise` → The agent should have fixed issues before presenting. If the pipeline continued anyway: **CRITICAL** — "Self-review found revise-worthy issues but the agent presented anyway."
    - `fail` → The pipeline MUST NOT proceed. If it did: **CRITICAL**
 3. **Check completeness**: All 5 required checks must have data:
@@ -311,6 +311,19 @@ Run at **compose** and **publish** stages. Ensures the agent reviewed the actual
    - `subtitle_check` must report presence/absence
    - Any check with missing data: **SUGGESTION** — "Self-review check [X] has incomplete data"
 4. **Promise preservation**: If `promise_preservation.silent_downgrade_detected` is true: **CRITICAL** — "Self-review detected silent downgrade from motion-led to still-led."
+5. **Narration/caption synchronization** (when both are present): apply
+   `skills/core/subtitle-sync.md`. Require a numerical sync report tied to the
+   final MP4 hash and `artifacts/sync-review.json` recording encoded caption
+   boundary checks, semantic shot anchors and actual listening findings.
+   - Measured lag, cumulative segment drift, or incorrect shot/voice meaning:
+     **CRITICAL**; fix and rerender before claiming synchronized delivery.
+   - Missing/approximate timing, weak waveform matches, absent visual inspection
+     or unavailable listening: **unverified**, never an inferred pass. Clearly
+     label draft limitations if presenting a draft; do not invent review results.
+   - SRT existence/coverage `1.0`, equal final durations, volume-based
+     `mix_intelligible`, or render completion do not establish alignment,
+     natural pronunciation or expressive delivery. Revisions invalidate old
+     evidence; verify receipts match the current media and caption inputs.
 
 ### At publish stage:
 1. Verify that `final_review` was passed through as a required artifact

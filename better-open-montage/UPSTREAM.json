@@ -1,0 +1,36 @@
+{
+  "upstream_repository": "https://github.com/OpenMontageInc/OpenMontage.git",
+  "upstream_branch": "main",
+  "imported_commit": "fecb9a1e3cc23ef84de30b272059457a427f16f8",
+  "integration": "filtered-vendor-snapshot",
+  "monorepo": "https://github.com/Songhonglei/better-office-work",
+  "prefix": "better-open-montage",
+  "import_date": "2026-12-02",
+  "license_file": "LICENSE",
+  "modifications_notice": "Better Office Work local adaptations, 2026-12-02: decoded-audio/caption sync verification, explicit dependencies, cinematic/reviewer guidance and optional caption timing controls. See BETTER_OPEN_MONTAGE.md.",
+  "excluded_video_extensions": [
+    ".mp4",
+    ".webm",
+    ".mov",
+    ".mkv",
+    ".avi",
+    ".m4v"
+  ],
+  "excluded_videos": [
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/background-tech-data-flow.mp4",
+      "upstream_blob": "539b8e90e15354f7d3cbe65e4611f24ab3e461c5",
+      "bytes": 16701555
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/hyperframes-showcase-hypecard.mp4",
+      "upstream_blob": "12f46d90e6f5b7764f7133dc66394fdef703ef16",
+      "bytes": 20792681
+    },
+    {
+      "path": "assets/signal-from-tomorrow-demo.mp4",
+      "upstream_blob": "3e26e619594576b97b00fb8e3cd4a5b489386452",
+      "bytes": 20897137
+    }
+  ]
+}

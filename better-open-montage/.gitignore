@@ -116,3 +116,11 @@ pytest-of-*/
 
 # GFPGAN/facexlib download face-detection weights to ./gfpgan/weights at runtime
 gfpgan/
+
+# Better Open Montage: omit upstream demo videos (see UPSTREAM.json)
+*.mp4
+*.webm
+*.mov
+*.mkv
+*.avi
+*.m4v

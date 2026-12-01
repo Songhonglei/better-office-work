@@ -97,6 +97,13 @@ For motion-required jobs, use `video_selector` first for generated shots. `image
 
 ### 3. Prepare A Real Audio Plan
 
+For narration/dialogue, read `skills/core/subtitle-sync.md` before preparing audio
+and subtitles. Record the actual voice model/voice/performance settings, audition
+the intended emotional arc, and retain measured word/phrase timing. Decode the
+processed voice to verify its sample count; for fixed scene slots assert each
+segment's exact padded length before concatenation. Do not use requested clip
+length or character-based caption timing as synchronization evidence.
+
 Store:
 
 - chosen music track or prompt,

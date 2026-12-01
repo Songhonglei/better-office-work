@@ -33,6 +33,12 @@ If a look, line, or gesture is doing the work, let it live. Do not over-cover it
 
 Ambience, impacts, dropouts, and music changes should help create momentum between scenes.
 
+For narrated/captioned work, follow `skills/core/subtitle-sync.md`. Derive cuts,
+voice placement and subtitle offsets from decoded audio and measured speech,
+not nominal equal scene slots. Record clause-to-shot semantic anchors. A voice,
+rate, trim or placement revision invalidates captions, mix and prior sync review;
+rebuild them together before the next render.
+
 ### 4. Use Metadata For Timing Logic
 
 Recommended metadata keys:

@@ -39,6 +39,8 @@ type CaptionOverlayProps = {
   // Distance from the bottom edge in px. Vertical shorts want captions
   // well above the platform UI (e.g. ~35% of frame height).
   bottomOffset?: number;
+  lingerMs?: number;
+  animateEntrance?: boolean;
   // Optional CSS merged over the defaults (box, text, every word, words not yet spoken) + active-word pop.
   boxStyle?: React.CSSProperties; textStyle?: React.CSSProperties;
   wordStyle?: React.CSSProperties; inactiveWordStyle?: React.CSSProperties;
@@ -105,7 +107,7 @@ const PageRenderer: React.FC<{
   const currentMs = page.startMs + (frame / fps) * 1000;
 
   // Spring entrance
-  const entrance = spring({
+  const entrance = look.animateEntrance === false ? 1 : spring({
     frame,
     fps,
     config: { damping: 18, stiffness: 120 },
@@ -190,6 +192,7 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
   wordSeparator = " ",
   direction = "auto",
   bottomOffset = 80,
+  lingerMs = 700,
   ...look
 }) => {
   const { fps } = useVideoConfig();
@@ -201,7 +204,10 @@ export const CaptionOverlay: React.FC<CaptionOverlayProps> = ({
     <AbsoluteFill>
       {pages.map((page, i) => {
         const fromFrame = Math.round((page.startMs / 1000) * fps);
-        const nextStart = Math.min(pages[i + 1]?.startMs ?? Infinity, page.endMs + 700);
+        const nextStart = Math.min(
+          pages[i + 1]?.startMs ?? Infinity,
+          page.endMs + Math.max(0, lingerMs),
+        );
         const duration = Math.max(
           1,
           Math.round(((nextStart - page.startMs) / 1000) * fps)

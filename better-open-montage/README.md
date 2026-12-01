@@ -1,5 +1,10 @@
 **English** | [Português (Brasil)](README_pt-BR.md) | [Español](README_es.md) | [简体中文](README_zh-CN.md)
 
+> **Better Open Montage — derived from [OpenMontageInc/OpenMontage](https://github.com/OpenMontageInc/OpenMontage).**
+> Maintained under `Songhonglei/better-office-work/better-open-montage` as a media-filtered upstream source snapshot.
+> See [本地增强、依赖和使用说明](BETTER_OPEN_MONTAGE.md) and [upstream tracking / upgrade guide](docs/upstream-maintenance.md).
+> Original copyright notices and [AGPLv3 license](LICENSE) are retained.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/monty-dark.svg">

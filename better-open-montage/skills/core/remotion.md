@@ -134,9 +134,14 @@ result = CompositionValidator().execute({
 ```
 
 **Audio duration alignment:**
-- After generating TTS narration, the tool returns `audio_duration_seconds`.
+- Treat returned `audio_duration_seconds` and header probes as preliminary.
+  Follow `skills/core/subtitle-sync.md`: decode processed narration and count PCM
+  samples, verify every fixed-length segment before concatenation, and use one
+  global timebase for voice, captions and cuts. Streamed WAV headers may lie.
 - If narration exceeds video duration: shorten script and regenerate, OR extend the last scene.
-- Use `tools.analysis.audio_probe.probe_duration(path)` to check any audio file's duration.
+- `tools.analysis.audio_probe.probe_duration(path)` is a metadata probe, not a
+  substitute for decoded-sample verification. After rendering narrated captions,
+  run the sync verifier and inspect actual cue boundary frames per that skill.
 - Music should be ≥ video duration; the player handles fade-out via `fadeOutSeconds`.
 
 ## Architecture

@@ -103,6 +103,22 @@ Recommended metadata keys:
 - `mix_notes`
 - `variant_outputs`
 
+### 5. Verify Narration, Picture And Captions Together
+
+For narrated/captioned work, follow `skills/core/subtitle-sync.md` and run
+`scripts/verify_media_sync.py` against the **final encoded MP4**, its independently
+prepared full-timeline dry narration, the actual SRT and measured transcript.
+For fixed-slot narration include the per-segment manifest. Retain the numerical
+report plus `artifacts/sync-review.json` with encoded cue boundary frame checks,
+semantic shot anchors and actual playback findings. Configure/inspect caption
+entrance/linger so text is readable on time and clears in intended gaps.
+
+Do not treat equal final durations, an existing SRT, coverage `1.0` or a generic
+render-review pass as sync acceptance. Weak/missing alignment evidence is
+unverified; measured drift is a failure. Correct and rerender before claiming a
+synchronized final. This scoped gate does not apply to the narration-free,
+caption-free BMTS-Lite route above.
+
 ## Common Pitfalls
 
 - Flattening the audio so the piece loses dynamics.
