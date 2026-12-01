@@ -21,10 +21,13 @@ RATE = 16000
 
 def decode_audio(path: Path, rate: int = RATE) -> np.ndarray:
     """Count decoded PCM, never a streamed WAV's placeholder header duration."""
-    result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "1",
-         "-ar", str(rate), "-f", "f32le", "-"], capture_output=True, check=True,
-    )
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "1",
+             "-ar", str(rate), "-f", "f32le", "-"], capture_output=True, check=True,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"Cannot decode/probe {path}; inspect media and FFmpeg installation") from exc
     samples = np.frombuffer(result.stdout, dtype="<f4")
     if not len(samples) or not np.isfinite(samples).all():
         raise ValueError(f"Empty or non-finite decoded audio: {path}")
@@ -32,11 +35,14 @@ def decode_audio(path: Path, rate: int = RATE) -> np.ndarray:
 
 
 def probe_video(path: Path) -> tuple[float, float]:
-    result = subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
-         "stream=duration,avg_frame_rate:format=duration", "-of", "json", str(path)],
-        capture_output=True, check=True, text=True,
-    )
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+             "stream=duration,avg_frame_rate:format=duration", "-of", "json", str(path)],
+            capture_output=True, check=True, text=True,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ValueError(f"Cannot decode/probe {path}; inspect media and FFmpeg installation") from exc
     info = json.loads(result.stdout)
     stream = info["streams"][0]
     a, b = stream["avg_frame_rate"].split("/")

@@ -456,7 +456,11 @@ def write_checkpoint(
     error: Optional[str] = None,
     metadata: Optional[dict] = None,
 ) -> Path:
-    """Write a checkpoint file for a pipeline stage."""
+    """Write under pipeline_dir/project_id; pipeline_dir is the projects ROOT."""
+    if (pipeline_dir / PROJECT_MARKER_FILENAME).is_file():
+        raise CheckpointValidationError(
+            "pipeline_dir must be the projects root (project_dir.parent), not a project directory"
+        )
     # Backfill identity fields from the project marker so omitted kwargs
     # cannot bypass either gate enforcement or style validation.
     marker = None

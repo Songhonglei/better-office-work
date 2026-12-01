@@ -48,7 +48,7 @@ provider extras only for the chosen tools, reading registry `dependencies`,
 a cloud key nor network access is required to run the offline verifier on existing
 media.** Dependency installation/model download may need network access.
 
-The regression tests use Python's `unittest` (no pytest dependency) and generate
+The minimal `tests.tools.test_media_sync` regression uses Python's `unittest` (no pytest dependency) and generate
 a real MP4 using FFmpeg's `color` filter, `libx264` encoder and AAC encoder.
 Missing FFmpeg causes that integration test to **skip**, not pass. Use a build
 with these features for full regression coverage; missing codecs are failures.
@@ -273,3 +273,36 @@ possible, clearly identify the missing checks and unresolved timing risk.
 - [ ] Actual final playback checked, or unavailable listening explicitly marked
 - [ ] Cues don't overlap each other
 - [ ] Outline/shadow provides sufficient contrast against all backgrounds
+
+## Revision and review tools
+
+For cached continuous TTS + ASR, use `scripts/narration_revision.py prepare` from
+`docs/local-workflow.md`. It creates immutable aligned files and an active input
+hash manifest. `mix` rebuilds audio with the registered `audio_mixer`; rendering
+an opted-in project rejects a stale mix, subtitle source or atelier caption props.
+The agent still chooses providers, emotional direction, scene anchors and approval
+scope. This tool neither generates cloud media nor grants approval.
+
+Offer the voice early, including the opening, emotional turn and ending. Reuse an
+already approved delivery style; when a user revises it, rebuild downstream files
+from the new revision. Do not commit expensive, tightly timed visual generation
+before voice direction is settled when this would create avoidable retiming.
+
+Native timestamps and independent ASR can disagree: native events may include
+leading pauses (up to344ms in the cached literary trial). The revision manifest
+compares phrase edges; differences over150ms flag waveform review, not an
+automatic correction. Inspect decoded activity and record the chosen source and
+reason. Neither native timing nor ASR is universally superior.
+
+`scripts/review_caption_frames.py` extracts actual encoded cue edges and writes
+expected text for each frame. A touching next cue replaces its predecessor;
+it is not an empty gap. Extracted frames remain `unverified` until viewed.
+OCR is optional, may mistake scenery for text, and cannot certify absence by
+itself. Python + NumPy + FFmpeg/ffprobe suffice; macOS Vision/Swift are optional
+platform-specific aids and are not dependencies of the portable workflow.
+
+Automatic `video_compose` review now returns `unverified` for missing visual or
+listening evidence. A rendered file, measured signal and an existing SRT do not
+prove narration/music presence, intelligibility or burned-caption visibility.
+Preserve `technical_status`, `visual_status` and `listening_status` separately;
+`revise` is for an observed defect, not merely unavailable listening.

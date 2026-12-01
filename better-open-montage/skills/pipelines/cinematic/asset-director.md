@@ -104,7 +104,7 @@ native/ASR timing into the measured global timeline. Keep these calls inside the
 approved Cinematic custom-scripts asset stage and preserve project checkpoints.
 
 For narration/dialogue, read `skills/core/subtitle-sync.md` before preparing audio
-and subtitles. Record the actual voice model/voice/performance settings, audition
+and subtitles. Record the actual voice model/voice/performance settings, offer a representative voice early before tightly timed expensive visuals, and audition
 the intended emotional arc, and retain measured word/phrase timing. Decode the
 processed voice to verify its sample count; for fixed scene slots assert each
 segment's exact padded length before concatenation. Do not use requested clip
@@ -197,4 +197,4 @@ Do not rely on stale knowledge. When in doubt, search first.
 This stage gates on human approval (`human_approval_default: true`). After review passes:
 checkpoint with `status="awaiting_human"`, present the summary (the Backlot board renders
 the artifact), and **END YOUR TURN**. Do not start the next stage in the same response.
-Approval is per-gate — an earlier "go ahead" does not cover this gate.
+Approval is per-gate unless an explicit full-run authorization is recorded in decision_log (category="approval_policy"). Reuse that authorization within scope; agent-selected details must not be labelled individually user-approved. See skills/meta/checkpoint-protocol.md.

@@ -13,8 +13,8 @@
     },
     "status": {
       "type": "string",
-      "enum": ["pass", "revise", "fail"],
-      "description": "pass=ready to present, revise=fixable issues found, fail=critical problems"
+      "enum": ["pass", "revise", "fail", "unverified"],
+      "description": "pass=all required reviews passed, unverified=visual/listening evidence incomplete, revise=observed fixable defect, fail=critical problem"
     },
     "checks": {
       "type": "object",
@@ -53,9 +53,9 @@
               "items": { "type": "string" }
             },
             "black_frames_detected": { "type": "boolean" },
-            "broken_overlays": { "type": "boolean" },
-            "missing_assets": { "type": "boolean" },
-            "unreadable_text": { "type": "boolean" },
+            "broken_overlays": { "type": ["boolean", "null"] },
+            "missing_assets": { "type": ["boolean", "null"] },
+            "unreadable_text": { "type": ["boolean", "null"] },
             "issues": {
               "type": "array",
               "items": { "type": "string" }
@@ -66,11 +66,11 @@
           "type": "object",
           "description": "Audio quality verification",
           "properties": {
-            "narration_present": { "type": "boolean" },
-            "music_present": { "type": "boolean" },
+            "narration_present": { "type": ["boolean", "null"] },
+            "music_present": { "type": ["boolean", "null"] },
             "unexpected_silence": { "type": "boolean" },
             "clipping_detected": { "type": "boolean" },
-            "mix_intelligible": { "type": "boolean" },
+            "mix_intelligible": { "type": ["boolean", "null"] },
             "issues": {
               "type": "array",
               "items": { "type": "string" }
@@ -109,7 +109,7 @@
           "description": "Subtitle/caption verification against source script",
           "properties": {
             "subtitles_expected": { "type": "boolean" },
-            "subtitles_present": { "type": "boolean" },
+            "subtitles_present": { "type": ["boolean", "null"] },
             "coverage_ratio": { "type": "number", "minimum": 0, "maximum": 1 },
             "timing_drift_detected": { "type": "boolean" },
             "issues": {
@@ -161,7 +161,7 @@
     },
     "recommended_action": {
       "type": "string",
-      "enum": ["present_to_user", "re_render", "revise_edit", "revise_assets", "block", "re_author"],
+      "enum": ["present_to_user", "present_for_review", "re_render", "revise_edit", "revise_assets", "block", "re_author"],
       "description": "What the agent should do next based on the review findings"
     },
     "metadata": { "type": "object" }

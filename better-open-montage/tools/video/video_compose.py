@@ -386,6 +386,13 @@ class VideoCompose(BaseTool):
         except Exception as e:
             return ToolResult(success=False, error=str(e))
 
+        if operation == "render" and result.success:
+            try:
+                from scripts.narration_revision import validate_render_inputs
+                validate_render_inputs(inputs)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                return ToolResult(success=False, error=f"Narration changed during render; review output before use: {exc}",
+                                  data=result.data, artifacts=result.artifacts)
         result.duration_seconds = round(time.time() - start, 2)
         return result
 
@@ -1589,6 +1596,12 @@ class VideoCompose(BaseTool):
         """
         edit_decisions = inputs.get("edit_decisions")
         asset_manifest = inputs.get("asset_manifest")
+        if edit_decisions:
+            try:
+                from scripts.narration_revision import validate_render_inputs
+                validate_render_inputs(inputs)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                return ToolResult(success=False, error=f"Narration revision check failed: {exc}")
         if not edit_decisions:
             return ToolResult(success=False, error="edit_decisions required for render")
 
@@ -2476,9 +2489,9 @@ class VideoCompose(BaseTool):
             "frames_sampled": 0,
             "frame_paths": [],
             "black_frames_detected": False,
-            "broken_overlays": False,
-            "missing_assets": False,
-            "unreadable_text": False,
+            "broken_overlays": None,
+            "missing_assets": None,
+            "unreadable_text": None,
             "issues": [],
         }
         duration = technical_probe.get("duration_seconds", 0)
@@ -2525,11 +2538,12 @@ class VideoCompose(BaseTool):
 
         # --- 3. Audio spotcheck ---
         audio_spotcheck: dict[str, Any] = {
-            "narration_present": False,
-            "music_present": False,
+            "narration_present": None,
+            "music_present": None,
             "unexpected_silence": False,
             "clipping_detected": False,
-            "mix_intelligible": True,
+            "mix_intelligible": None,
+            "listening_status": "unverified",
             "issues": [],
         }
         if technical_probe.get("has_audio") and duration > 0:
@@ -2564,12 +2578,8 @@ class VideoCompose(BaseTool):
                         audio_spotcheck["issues"].append(
                             f"Mean volume {mean_vol:.1f} dB — effectively silent"
                         )
-                    # Assume narration present if mean volume is reasonable
-                    if mean_vol > -40:
-                        audio_spotcheck["narration_present"] = True
-                    # Assume music present if audio exists (conservative)
-                    if mean_vol > -50:
-                        audio_spotcheck["music_present"] = True
+                    # Loudness establishes signal level, not track identity or intelligibility.
+                    audio_spotcheck["mean_volume_db"] = mean_vol
 
                 if max_vol is not None and max_vol > -0.5:
                     audio_spotcheck["clipping_detected"] = True
@@ -2710,8 +2720,9 @@ class VideoCompose(BaseTool):
                         sub_source = ed_subs.get("source")
                         if sub_source and Path(sub_source).exists():
                             # Burned-in subtitles are not detectable as streams
-                            subtitle_check["subtitles_present"] = True
-                            subtitle_check["coverage_ratio"] = 1.0
+                            subtitle_check["subtitles_present"] = None
+                            subtitle_check["burned_caption_status"] = "unverified"
+                            # A source SRT does not prove the pixels contain its text.
                         else:
                             subtitle_check["issues"].append(
                                 "Subtitles expected but not found in output and "
@@ -2743,15 +2754,15 @@ class VideoCompose(BaseTool):
             ])
         ]
 
-        if critical_issues:
+        if critical_issues or audio_spotcheck.get("clipping_detected"):
             status = "revise"
             recommended_action = "re_render"
         elif issues:
-            status = "pass"
-            recommended_action = "present_to_user"
+            status = "unverified"
+            recommended_action = "present_for_review"
         else:
-            status = "pass"
-            recommended_action = "present_to_user"
+            status = "unverified"
+            recommended_action = "present_for_review"
 
         if not technical_probe.get("valid_container"):
             status = "fail"
@@ -2759,6 +2770,9 @@ class VideoCompose(BaseTool):
 
         final_review = {
             "version": "1.0",
+            "metadata": {"technical_status": "pass" if not technical_probe.get("issues") else "review_required",
+                         "visual_status": "unverified", "listening_status": "unverified",
+                         "note": "Frame extraction and volume probes are not visual inspection or actual listening."},
             "output_path": str(output_path),
             "status": status,
             "checks": {

@@ -1,0 +1,58 @@
+{
+  "date": "2026-12-02",
+  "scope": "Local narrated cinematic workflow changes and direct helper dependencies; not an audit of every upstream provider/tool.",
+  "audit_method": "skill-release-audit1.2.0 github profile on a temporary SKILL adapter preserving actual repository paths; no new standalone SKILL package or registry metadata published.",
+  "raw_counts": {
+    "errors": 0,
+    "warns": 1
+  },
+  "reviewed_findings": [
+    {
+      "module": 5,
+      "code": "",
+      "location": "temporary audit adapter SKILL.md",
+      "raw_classification": "WARN",
+      "raw_message": "以下 Python 依赖未在 SKILL.md frontmatter 中声明: dotenv, numpy, requests, scripts, tools",
+      "disposition": "false_positive_for_repository_package",
+      "evidence": [
+        "requirements.txt declares numpy, requests and python-dotenv",
+        "scripts and tools are local repository namespaces, verified with the repository on PYTHONPATH",
+        "docs/local-workflow.md declares core, optional renderer, test and OCR dependency boundaries",
+        "No platform consuming a standalone SKILL frontmatter dependency list is the publishing target."
+      ]
+    },
+    {
+      "module": 6,
+      "code": "",
+      "location": "temporary audit adapter SKILL.md",
+      "raw_classification": "INFO",
+      "disposition": "not_applicable",
+      "reason": "GitHub workflow source export, not a SkillHub package requiring a version frontmatter field."
+    }
+  ],
+  "env_classifications": [
+    {
+      "code": "ENV_OPTIONAL_OVERRIDE",
+      "variable": "TOKEN_PLAN_API_KEY",
+      "locations": [
+        {
+          "file": "scripts/token_plan_speech.py",
+          "line": 29,
+          "access": "os.getenv or-fallback"
+        },
+        {
+          "file": "scripts/token_plan_video.py",
+          "line": 57,
+          "access": "os.getenv or-fallback"
+        }
+      ],
+      "classification": "optional_override",
+      "reason": "missing value falls back to a built-in default",
+      "suggestedAction": "none"
+    }
+  ],
+  "unresolved_errors": 0,
+  "unresolved_warnings": 0,
+  "verdict": "pass_after_review",
+  "no_auto_install_by_auditor": true
+}

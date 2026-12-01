@@ -85,3 +85,53 @@ python scripts/verify_media_sync.py --video projects/<id>/renders/final.mp4 --re
 上游更新用过滤补丁合入；本地 README 由本流程维护，上游宣传页不重新覆盖。
 截图、宣传素材、示例贴图/音效按 `UPSTREAM.json` 过滤；需要其他上游示例时在独立
 上游 checkout 中使用相应资源。保留程序源码不代表每个被裁掉素材的示例都能直接播放。
+
+## 6. 声音换版与验收工具
+
+先明确讲述或朗诵、声线、情绪转折，并尽早给用户试听。沿用已明确的风格及完整制作授权；
+用户修订声音后，字幕、镜头锚点、混音、成片和旧验收均需重建。创意选择记录为代理选择，
+不要伪称用户逐项批准。不要将单次试片的30秒、600毫秒或具体模型规定为所有项目默认值。
+
+以下命令只使用已缓存语音与时间戳，不调用付费模型：
+
+```bash
+python scripts/narration_revision.py prepare --project projects/<id> --revision voice-v2 --audio <clean.wav> --tts-request <request.json> --tts-response <tts.json> --asr-response <asr.json> --duration 30 --offset-ms 600
+python scripts/narration_revision.py mix --project projects/<id> --music <authorized-music.wav> --music-volume 0.3
+python scripts/narration_revision.py check --project projects/<id>
+```
+
+`prepare` 的4个输入参数均为已有文件；`--project` 必须包含 `project.json`；
+`--revision` 是新的唯一字母数字名称，可含短横线和下划线。`--duration` 是完整时间轴秒数，
+`--offset-ms` 默认600且可调整。输出位于 `revisions/<revision>/`；失败保留原活动版本，
+不覆盖旧素材。`mix` 不传 `--music` 则只有旁白，`--music-volume` 为0到1、默认0.3。
+`check` 检查活动版本输入/输出哈希；成功退出0，缺失、过期或参数错误退出非零。
+数字等已核对文字等价关系通过 `prepare --normalization-json <equivalents.json>` 传入，
+此可选文件也纳入哈希检查；不自动把不同文稿视为一致。渲染前后均检查活动版本，
+中途换声会使该次输出返回失败，不能沿用旧验收。
+写入锁残留时先核查是否仍有写入进程，再移走锁文件恢复；不要重复生成云端素材。
+
+剪辑记录 `metadata.narration_revision`，字幕 `source` 指向该版 SRT；Remotion atelier
+props 顶层 `captions` 使用该版 `caption_pages` 的实际文字与毫秒时间。向 `video_compose`
+传该版 `mix.wav` 为 `audio_path`。渲染前会拒绝混用旧版文件；工具不自动修改创意剪辑。
+每次渲染后重跑数值验证，并对新 MP4 提取边界帧：
+
+```bash
+python scripts/review_caption_frames.py --video <final.mp4> --subtitles <measured.srt> --output <new-review-dir>
+```
+
+该工具的3个路径参数均必填，输出目录必须不存在；默认提取底部25%，
+`--crop-bottom 0` 提取全帧；`--max-cues` 默认100，超出时显式提高限制。
+退出0只表示提取完成，`review.json` 的状态仍为 `unverified`，须实际看片、试听。
+OCR 可选，识别出疑似文字时人工复核，不能自动判字幕失败。
+
+视频状态只查询已保存任务ID。客户端提供 `poll_after_seconds`（15到60秒）及状态变化历史；
+交互执行中依建议间隔查询，只有状态变化、失败或需要用户处理时重点更新，避免反复播报。
+查询超时不等于生成失败，不重新提交；等待多久也不视为审批或完成。
+Token Plan 精确消耗由服务 `usage` 留证，美元换算未知时估算填 `null`，
+并声明 `estimate_status: unknown` / `billing_source`；不能以0占位暗示免费。
+
+测试依赖分层：离线同步测试仅需 `requirements-sync.txt`；整条本地流程安装
+`requirements.txt`；字幕契约等 pytest 测试另装 `requirements-dev.txt`。
+看板启动会校验 `projects_root`，已有其他目录服务时使用空闲端口，不停止旧服务。
+检查点调用使用 `write_checkpoint(PROJECTS_DIR, project_id, ...)`；`init_project()` 返回的
+单个项目目录不能作为 `pipeline_dir`。

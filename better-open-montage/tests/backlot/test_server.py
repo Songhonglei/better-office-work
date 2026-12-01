@@ -86,10 +86,12 @@ def _write_png(path: Path, color: tuple[int, int, int] = (200, 40, 80)) -> None:
 
 
 class TestBacklotServerApi:
-    def test_health(self, client):
+    def test_health(self, client, projects_root):
         response = client.get("/api/health")
         assert response.status_code == 200
-        assert response.json() == {"ok": True, "app": "backlot"}
+        assert response.json()["ok"] is True
+        assert response.json()["app"] == "backlot"
+        assert response.json()["projects_root"] == str(projects_root.resolve())
 
     def test_projects_shape_and_state(self, client, projects_root):
         _make_project(projects_root, "film")
@@ -158,10 +160,12 @@ class TestBacklotHostValidation:
         "host",
         ["127.0.0.1", "127.0.0.1:4750", "127.0.0.1:8080", "localhost", "localhost:4750"],
     )
-    def test_accepts_local_hosts(self, client, host):
+    def test_accepts_local_hosts(self, client, host, projects_root):
         response = client.get("/api/health", headers={"Host": host})
         assert response.status_code == 200
-        assert response.json() == {"ok": True, "app": "backlot"}
+        assert response.json()["ok"] is True
+        assert response.json()["app"] == "backlot"
+        assert response.json()["projects_root"] == str(projects_root.resolve())
 
     @pytest.mark.parametrize(
         "host",

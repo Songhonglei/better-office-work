@@ -134,4 +134,4 @@ Record the decision in `brief.metadata.music_strategy` with the chosen source an
 This stage gates on human approval (`human_approval_default: true`). After review passes:
 checkpoint with `status="awaiting_human"`, present the summary (the Backlot board renders
 the artifact), and **END YOUR TURN**. Do not start the next stage in the same response.
-Approval is per-gate — an earlier "go ahead" does not cover this gate.
+Approval is per-gate unless an explicit full-run authorization is recorded in decision_log (category="approval_policy"). Reuse that authorization within scope; agent-selected details must not be labelled individually user-approved. See skills/meta/checkpoint-protocol.md.

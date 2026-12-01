@@ -44,10 +44,18 @@ def main():
             ]}]},
             "parameters": {"format": suffix, "language_hints": ["zh"]},
         }
-        response = requests.post(
-            BASE + "/api/v1/services/aigc/multimodal-generation/generation",
-            headers=headers, json=payload, timeout=(20, 180),
-        )
+        try:
+            with args.result.open("x") as pending:
+                json.dump({"state": "recognition_pending", "model": payload["model"]}, pending)
+        except FileExistsError:
+            raise SystemExit("Result reserved by another request; inspect it before repeating.")
+        try:
+            response = requests.post(
+                BASE + "/api/v1/services/aigc/multimodal-generation/generation",
+                headers=headers, json=payload, timeout=(20, 180),
+            )
+        except requests.RequestException:
+            raise SystemExit("Recognition response unavailable; inspect pending result before any repeat request.")
         data = json.loads(response.text.replace(key, "[REDACTED]"))
         args.result.write_text(json.dumps(data, ensure_ascii=False, indent=2))
         output = data.get("output", {})
@@ -62,48 +70,58 @@ def main():
         parser.error("synthesize requires --request")
     payload = json.loads(args.request.read_text())
     args.audio.parent.mkdir(parents=True, exist_ok=True)
-    args.result.write_text(json.dumps({"state": "synthesis_pending", "model": payload.get("model")}))
+    try:
+        with args.result.open("x") as pending:
+            json.dump({"state": "synthesis_pending", "model": payload.get("model")}, pending)
+    except FileExistsError:
+        raise SystemExit("Result reserved by another request; inspect it before repeating.")
     events = []
     chunks = bytearray()
     audio_url = None
-    with requests.post(
-        BASE + "/api/v1/services/audio/tts/SpeechSynthesizer",
-        headers={**headers, "X-DashScope-SSE": "enable"},
-        json=payload, stream=True, timeout=(20, 180),
-    ) as response:
-        if not response.ok:
-            data = json.loads(response.text.replace(key, "[REDACTED]"))
-            args.result.write_text(json.dumps(data, ensure_ascii=False, indent=2))
-            print(json.dumps({"http_status": response.status_code, "code": data.get("code"), "message": data.get("message")}, ensure_ascii=False))
-            raise SystemExit(1)
-        if "text/event-stream" not in response.headers.get("Content-Type", ""):
-            data = json.loads(response.text.replace(key, "[REDACTED]"))
-            events.append(data)
-            audio_url = data.get("output", {}).get("audio", {}).get("url")
-        else:
-            for line in response.iter_lines():
-                if not line.startswith(b"data:"):
-                    continue
-                content = line[5:].strip()
-                if content == b"[DONE]":
-                    break
-                data = json.loads(content.decode().replace(key, "[REDACTED]"))
-                output = data.get("output", {})
-                audio = output.get("audio", {})
-                if audio.get("data"):
-                    decoded = base64.b64decode(audio["data"])
-                    chunks.extend(decoded)
-                    audio["data"] = "[audio bytes omitted]"
-                    audio["chunk_bytes"] = len(decoded)
-                if audio.get("url"):
-                    audio_url = audio["url"]
+    try:
+        with requests.post(
+            BASE + "/api/v1/services/audio/tts/SpeechSynthesizer",
+            headers={**headers, "X-DashScope-SSE": "enable"},
+            json=payload, stream=True, timeout=(20, 180),
+        ) as response:
+            if not response.ok:
+                data = json.loads(response.text.replace(key, "[REDACTED]"))
+                args.result.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+                print(json.dumps({"http_status": response.status_code, "code": data.get("code"), "message": data.get("message")}, ensure_ascii=False))
+                raise SystemExit(1)
+            if "text/event-stream" not in response.headers.get("Content-Type", ""):
+                data = json.loads(response.text.replace(key, "[REDACTED]"))
                 events.append(data)
-        args.result.write_text(json.dumps({"events": events}, ensure_ascii=False, indent=2))
+                audio_url = data.get("output", {}).get("audio", {}).get("url")
+            else:
+                for line in response.iter_lines():
+                    if not line.startswith(b"data:"):
+                        continue
+                    content = line[5:].strip()
+                    if content == b"[DONE]":
+                        break
+                    data = json.loads(content.decode().replace(key, "[REDACTED]"))
+                    output = data.get("output", {})
+                    audio = output.get("audio", {})
+                    if audio.get("data"):
+                        decoded = base64.b64decode(audio["data"])
+                        chunks.extend(decoded)
+                        audio["data"] = "[audio bytes omitted]"
+                        audio["chunk_bytes"] = len(decoded)
+                    if audio.get("url"):
+                        audio_url = audio["url"]
+                    events.append(data)
+            args.result.write_text(json.dumps({"events": events}, ensure_ascii=False, indent=2))
+    except requests.RequestException:
+        raise SystemExit("Synthesis response unavailable; preserve the pending result and inspect before repeating.")
 
     if audio_url:
-        download = requests.get(audio_url, timeout=(20, 120))
-        download.raise_for_status()
-        args.audio.write_bytes(download.content)
+        try:
+            download = requests.get(audio_url, timeout=(20, 120))
+            download.raise_for_status()
+            args.audio.write_bytes(download.content)
+        except requests.RequestException:
+            raise SystemExit("Audio download unavailable; synthesis events were saved. Retry the saved URL, not synthesis.")
     elif chunks:
         args.audio.write_bytes(chunks)
     else:

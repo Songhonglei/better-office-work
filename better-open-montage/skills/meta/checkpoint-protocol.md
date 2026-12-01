@@ -39,7 +39,7 @@ Call the checkpoint utility:
 
 ```python
 write_checkpoint(
-    pipeline_dir,      # Project working directory
+    PROJECTS_DIR,      # Parent projects root, NOT init_project() return value
     project_name,      # Project identifier
     stage_name,        # e.g., "idea"
     status,            # "completed" or "awaiting_human"
@@ -62,8 +62,10 @@ reads the manifest through it.
 At pipeline initialization (before any stage), call `init_project()`:
 
 ```python
-from lib.checkpoint import init_project
-init_project("my-project", title="My Project", pipeline_type="cinematic")
+from lib.checkpoint import init_project, write_checkpoint, PROJECTS_DIR
+project_dir = init_project("my-project", title="My Project", pipeline_type="cinematic")
+# write_checkpoint(PROJECTS_DIR, "my-project", stage, status, artifacts,
+#                  pipeline_type="cinematic", ...)
 ```
 
 This creates the canonical directory layout and writes `project.json` — the
@@ -142,9 +144,9 @@ When `human_approval_default: true`:
      (the superseded checkpoint is preserved automatically in `history/`)
    - **Abort** → stop the pipeline
 
-5. **Approval is per-gate.** A prior approval, however broad ("looks great,
-   go ahead and make the whole thing"), never covers a later gate. If the
-   user explicitly pre-authorizes the full run, record that as a
+5. **Approval scope is explicit.** A stage-only approval covers that stage.
+   An explicit full-run authorization covers its recorded stages and choices;
+   reuse it without repeated prompts. Record full-run authorization as a
    `decision_log` entry (`category: "approval_policy"`) at the moment they
    say it — absent that entry, stop at every gate.
 

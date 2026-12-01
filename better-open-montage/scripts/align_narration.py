@@ -111,9 +111,12 @@ def main() -> None:
     replacements = load(args.normalization_json) if args.normalization_json else {}
     request, synthesis, asr = map(load, (args.tts_request, args.tts_response, args.asr_response))
     pages = aligned_phrases(request, synthesis, asr, args.offset_ms, replacements)
-    decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", str(args.audio), "-map", "0:a:0",
-                              "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
-                             capture_output=True, check=True).stdout
+    try:
+        decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", str(args.audio), "-map", "0:a:0",
+                                  "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+                                 capture_output=True, check=True).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        parser.exit(1, "Cannot decode dry narration; check the audio and FFmpeg installation. No outputs written.\n")
     samples = np.frombuffer(decoded, dtype="<i2").astype(float) / 32768
     offset, total = round(args.offset_ms * RATE / 1000), round(args.duration * RATE)
     if not len(samples) or offset + len(samples) > total:

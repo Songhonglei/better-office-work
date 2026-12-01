@@ -1,0 +1,61 @@
+{
+  "date": "2026-12-02",
+  "base_commit": "15c1af26fc85c549da240f1e98da20bf9062d49a",
+  "native_macos": true,
+  "regression": {
+    "passed": 113,
+    "skipped": 2,
+    "skip_reason": "ffmpeg without libass:2 FFmpeg ASS-burn cache cases; selected Remotion burn path actually rendered and checked.",
+    "test_modules": [
+      "tests/tools/test_narration_revision.py",
+      "tests/backlot/test_workspace_identity.py",
+      "tests/tools/test_local_workflow.py",
+      "tests/tools/test_media_sync.py",
+      "tests/tools/test_upstream_update.py",
+      "tests/tools/test_caption_props_passthrough.py",
+      "tests/backlot/test_server.py",
+      "tests/lib/test_checkpoint_prerequisites.py",
+      "tests/lib/test_checkpoint_resume_identity.py",
+      "tests/tools/test_video_compose_cache_identity.py",
+      "tests/tools/test_video_compose_profile_aspect.py",
+      "tests/tools/test_audio_mixer_target_duration.py"
+    ]
+  },
+  "cached_execution": {
+    "generation_api_calls": 0,
+    "source": "Previously generated literary short, retained privately under projects/",
+    "immutable_revision_created": true,
+    "active_hash_check": "pass",
+    "old_mix_rejected_before_render": true,
+    "actual_remotion_render_success": true,
+    "seconds": 30,
+    "resolution": "1920x1080",
+    "fps": 30,
+    "mp4_sha256": "2e4ab302e7835050dbe0375aee6d01832ef994088ae55c84214caf7dd9e7b377",
+    "full_decode": "pass",
+    "numeric_status": "pass",
+    "waveform_lag_ms": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "min_waveform_correlation": 0.979164,
+    "captions": 13,
+    "encoded_boundary_cases": 52,
+    "unique_boundary_frames": 50,
+    "boundary_contact_sheet_visually_inspected": true,
+    "semantic_frames_visually_inspected": 8,
+    "visual_result": "pass",
+    "listening_result": "unverified",
+    "automated_review_status": "unverified",
+    "automated_mix_intelligible": null
+  },
+  "workspace_identity": {
+    "old_services_preserved": true,
+    "selected_port": 4752,
+    "health_root_matches_slim_checkout": true
+  },
+  "publication_contents": "Source, tests, instructions and small JSON/Markdown receipts only; no keys, generated media, environments or caches."
+}

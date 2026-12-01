@@ -9,6 +9,8 @@ initialization and must continue the production even if it fails.
 
 from __future__ import annotations
 
+import json
+import socket
 import argparse
 import os
 import subprocess
@@ -30,7 +32,9 @@ def _port() -> int:
 def _server_alive(port: int) -> bool:
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/health", timeout=1.5) as resp:
-            return resp.status == 200
+            from lib.paths import PROJECTS_DIR
+            data = json.load(resp)
+            return resp.status == 200 and data.get("projects_root") == str(PROJECTS_DIR.resolve())
     except Exception:
         return False
 
@@ -54,6 +58,20 @@ def _spawn_server(port: int) -> None:
 
 def cmd_open(project_id: str | None) -> int:
     port = _port()
+    requested_port = port
+    # A healthy server may belong to another checkout. Never reuse or stop it.
+    while not _server_alive(port):
+        try:
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", port))
+            break
+        except OSError:
+            port += 1
+            if port > min(requested_port + 10, 65535):
+                print("backlot: no free task port; choose BACKLOT_PORT — continuing without board")
+                return 1
+    if port != requested_port:
+        print(f"backlot: existing port belongs to another workspace; using {port}")
     if not _server_alive(port):
         try:
             _spawn_server(port)

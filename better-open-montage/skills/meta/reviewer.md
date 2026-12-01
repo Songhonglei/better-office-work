@@ -301,6 +301,7 @@ Run at **compose** and **publish** stages. Ensures the agent reviewed the actual
    - If missing: **CRITICAL** — "Compose produced a render_report but no final_review. The agent must inspect the rendered output before presenting it."
 2. **Status check**: What is `final_review.status`?
    - `pass` → inspect the evidence below; the label alone is insufficient
+   - `unverified` → Technical rendering completed but required visual/listening evidence is missing. Present explicitly for review, without calling the full acceptance passed.
    - `revise` → The agent should have fixed issues before presenting. If the pipeline continued anyway: **CRITICAL** — "Self-review found revise-worthy issues but the agent presented anyway."
    - `fail` → The pipeline MUST NOT proceed. If it did: **CRITICAL**
 3. **Check completeness**: All 5 required checks must have data:

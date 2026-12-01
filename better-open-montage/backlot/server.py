@@ -178,7 +178,7 @@ def create_app() -> FastAPI:
 
     @app.get("/api/health")
     async def health() -> dict:
-        return {"ok": True, "app": "backlot"}
+        return {"ok": True, "app": "backlot", "projects_root": str(PROJECTS_DIR.resolve())}
 
     @app.get("/api/projects")
     async def projects() -> list:
