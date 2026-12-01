@@ -36,7 +36,6 @@
   "workflow_role": "local-corrected-workflow",
   "excluded_path_globs": [
     "docs/images/**",
-    ".github/assets/**",
     "ink-theater/examples/**",
     "assets/showcase.jpg",
     "assets/social_preview.png",
@@ -48,7 +47,11 @@
     ".agents/skills/**/*.gif",
     ".agents/skills/**/*.mp3",
     ".agents/skills/**/*.wav",
-    ".agents/skills/**/*.ogg"
+    ".agents/skills/**/*.ogg",
+    ".cursor",
+    ".cursor/**",
+    ".github",
+    ".github/**"
   ],
   "local_owned_paths": [
     "README.md",

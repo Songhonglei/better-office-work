@@ -1,4 +1,5 @@
 """Exercise real Git patch application and preservation of local enhancements."""
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -26,6 +27,10 @@ class FilteredUpgradeTests(unittest.TestCase):
             (upstream/"tool.py").write_text(base_text)
             (upstream/"demo.mp4").write_bytes(b"omitted base video")
             (upstream/"README.md").write_text("upstream promotion")
+            for name in (".cursor/rules/existing.mdc", ".github/workflows/existing.yml"):
+                path=upstream/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text("old upstream config")
             git(upstream, "add", ".")
             git(upstream, "commit", "-qm", "base")
             base = git(upstream, "rev-parse", "HEAD")
@@ -37,17 +42,26 @@ class FilteredUpgradeTests(unittest.TestCase):
             (upstream/"docs/images/screenshot.png").write_bytes(b"optional screenshot")
             (upstream/".claude/skills/voice").mkdir(parents=True)
             (upstream/".claude/skills/voice/SKILL.md").write_text("upstream copied guide must not return")
+            for name in (".cursor/rules/existing.mdc", ".github/workflows/existing.yml",
+                         ".cursor/commands/new.md", ".github/ISSUE_TEMPLATE/new.yml"):
+                path=upstream/name
+                path.parent.mkdir(parents=True,exist_ok=True)
+                path.write_text("updated or added upstream config must not return")
             git(upstream, "add", ".")
             git(upstream, "commit", "-qm", "upgrade")
+            profile=json.loads((Path(__file__).resolve().parents[2]/"UPSTREAM.json").read_text())
             metadata = {"imported_commit":base, "upstream_repository":"official",
                         "excluded_video_extensions":[".mp4", ".webm"],
-                        "excluded_path_globs":["docs/images/**"],
+                        "excluded_path_globs":profile["excluded_path_globs"],
                         "skill_links":{".claude/skills":"../.agents/skills"},
                         "local_owned_paths":["README.md"]}
             patch, result = prepare(upstream, metadata, "HEAD")
             self.assertEqual(result["included_changed_paths"], ["tool.py"])
             self.assertEqual(len(result["excluded_videos"]), 2)
-            self.assertEqual(len(result["excluded_resources"]), 3)
+            excluded={item["path"] for item in result["excluded_resources"]}
+            self.assertTrue({"docs/images/screenshot.png", ".cursor/commands/new.md",
+                             ".github/ISSUE_TEMPLATE/new.yml", ".cursor/rules/existing.mdc",
+                             ".github/workflows/existing.yml"}.issubset(excluded))
             init(target)
             prefix=target/"better-open-montage"
             prefix.mkdir()
@@ -63,6 +77,8 @@ class FilteredUpgradeTests(unittest.TestCase):
             self.assertIn("value = 2", merged)
             self.assertIn("local_sync_fix = True", merged)
             self.assertFalse((prefix/"demo.mp4").exists())
+            self.assertFalse((prefix/".cursor").exists())
+            self.assertFalse((prefix/".github").exists())
 
 
 if __name__ == "__main__":

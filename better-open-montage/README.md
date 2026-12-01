@@ -44,5 +44,6 @@ python3 scripts/sync_local_workflow.py --source <本地修正后的OpenMontage�
 
 源码、工作流脚本、Skills 和测试纳入版本管理；Key、项目素材、成片、模型权重、缓存留在本机。
 上游宣传视频、截图和无关示例素材不随目录发布。字体、渲染器和管线代码保留。
+导出的工作流目录不包含 `.cursor`、`.github`；本地同步和上游升级均排除它们。
 Skills 只在 `.agents/skills` 维护一份；`.claude/skills` 是相对目录链接，不再复制内容。
 上游升级按 [维护说明](docs/upstream-maintenance.md) 合并补丁，不用原目录覆盖本地修复。

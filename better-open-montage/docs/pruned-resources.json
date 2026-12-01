@@ -1,6 +1,6 @@
 {
   "source_commit": "fecb9a1e3cc23ef84de30b272059457a427f16f8",
-  "reason": "Optional upstream promotional/demo resources excluded from the corrected local workflow",
+  "reason": "Excluded upstream non-workflow resources and client/repository configuration",
   "resources": [
     {
       "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/01.png",
@@ -583,6 +583,56 @@
       "bytes": 18390
     },
     {
+      "path": ".cursor/commands/animated-drawing.md",
+      "upstream_blob": "cc9aa311158c7c2a600540c8fdc3f7de53c2b336",
+      "bytes": 708
+    },
+    {
+      "path": ".cursor/commands/backlot.md",
+      "upstream_blob": "9af8f2be0ceefb5171cd3fc99b2787661e17bcf5",
+      "bytes": 646
+    },
+    {
+      "path": ".cursor/commands/ink-art.md",
+      "upstream_blob": "83b3480bdfe9a81c80cc98340369ca31a4eaa95f",
+      "bytes": 982
+    },
+    {
+      "path": ".cursor/rules/openmontage.mdc",
+      "upstream_blob": "9534089df7a5afe1064f00afde09aa6e0ecbd375",
+      "bytes": 462
+    },
+    {
+      "path": ".github/CODEOWNERS",
+      "upstream_blob": "05dc619bbcffe01ed2dabbda26bd0d7a635c857a",
+      "bytes": 56
+    },
+    {
+      "path": ".github/FUNDING.yml",
+      "upstream_blob": "154b4d108d86158f7fd39d1425d640c5294529e2",
+      "bytes": 18
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/bug_report.yml",
+      "upstream_blob": "6bf9af5a5f918bd532d2ebba3ea7b33c05d0b25d",
+      "bytes": 1900
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "upstream_blob": "c9d9de41c6567c559cfc4de558b029a24fccb54e",
+      "bytes": 596
+    },
+    {
+      "path": ".github/ISSUE_TEMPLATE/feature_request.yml",
+      "upstream_blob": "23e9595b23d67db4662ac20c2ab40cb9a7362377",
+      "bytes": 1201
+    },
+    {
+      "path": ".github/PULL_REQUEST_TEMPLATE.md",
+      "upstream_blob": "f349d04402caa8c6b13a6945dd4eb01237c54834",
+      "bytes": 792
+    },
+    {
       "path": ".github/assets/repo-of-the-day-dark.svg",
       "upstream_blob": "87d1c4753c02a2bb1e1e956e1438b864bdc725e2",
       "bytes": 1481
@@ -591,6 +641,31 @@
       "path": ".github/assets/repo-of-the-day-light.svg",
       "upstream_blob": "1ecccb37b207b6008f385c01aad79cc30de4c499",
       "bytes": 1612
+    },
+    {
+      "path": ".github/copilot-instructions.md",
+      "upstream_blob": "2ca6ea948d5c9f5f1542b7d693cf137b30851714",
+      "bytes": 405
+    },
+    {
+      "path": ".github/prompts/animated-drawing.prompt.md",
+      "upstream_blob": "95ea0fe28d131fe1dce43d4cc3a7e54b3a3be329",
+      "bytes": 701
+    },
+    {
+      "path": ".github/prompts/backlot.prompt.md",
+      "upstream_blob": "9af8f2be0ceefb5171cd3fc99b2787661e17bcf5",
+      "bytes": 646
+    },
+    {
+      "path": ".github/prompts/ink-art.prompt.md",
+      "upstream_blob": "f6a1e926cd67d1095e25d2082358a98aa5a1f1b9",
+      "bytes": 1024
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "upstream_blob": "c91c812cfbce988997f9a2890d51c0be09504de5",
+      "bytes": 890
     },
     {
       "path": "assets/logo.png",

@@ -140,3 +140,7 @@ assets/logo.png
 .agents/skills/**/*.mp3
 .agents/skills/**/*.wav
 .agents/skills/**/*.ogg
+
+# Excluded client/repository config inside this workflow
+/.cursor/
+/.github/

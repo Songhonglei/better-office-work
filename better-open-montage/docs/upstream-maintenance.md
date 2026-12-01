@@ -2,6 +2,8 @@
 
 本地修正过的 OpenMontage 是工作流源；`better-office-work/better-open-montage`
 保存经过资源过滤的可维护副本。上游只作为依赖来源，不用上游宣传页或原目录覆盖本地修复。
+本目录内的 `.cursor` 和 `.github`（含所有新增子文件）同时从本地导出及上游补丁排除；
+该规则只作用于 `better-open-montage`，不处理外层仓库根目录的 `.github`。
 公共 Skills 仅在 `.agents/skills` 维护；`.claude/skills` 是指向它的相对目录链接。
 本地同步保留链接，上游更新排除旧的 Claude 技能副本，避免去重后再次长回两份。
 
