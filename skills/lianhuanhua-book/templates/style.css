@@ -7,7 +7,7 @@
   --rule: #d9d0bc;
   --seal: #8c3a2e;
   --serif: "Songti SC", "Source Han Serif SC", "Noto Serif SC", "SimSun", serif;
-  --kai: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", serif;
+  --kai: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", "Noto Serif CJK SC", "Noto Serif SC", "SimSun", serif;
 }
 
 * { box-sizing: border-box; }
@@ -279,10 +279,14 @@ main#book {
 .caption-body {
   margin: 0 calc(var(--frame-edge) + 2em);
   margin-inline: calc(var(--frame-edge) + 2ic);
-  font-size: 20px;
-  line-height: 1.9;
-  letter-spacing: .022em;
-  overflow-wrap: anywhere;
+  font-family: var(--kai);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 2;
+  letter-spacing: .045em;
+  color: #30261e;
+  line-break: strict;
+  overflow-wrap: break-word;
 }
 
 .caption-body.caption-lines { white-space: pre-line; }
@@ -355,6 +359,7 @@ main#book {
   font-family: var(--kai);
   font-weight: 400;
   font-size: 31px;
+  color: #54372a;
   letter-spacing: .3em;
   text-indent: .3em;
   margin: 0 0 8px;
@@ -396,7 +401,7 @@ main#book {
   .spread { margin-bottom: 56px; scroll-margin-top: 62px; }
   .illustration { --frame-pad: 6px; }
   .caption { margin-top: 16px; }
-  .caption-body { font-size: 17px; line-height: 1.9; }
+  .caption-body { font-size: 18px; line-height: 1.95; letter-spacing: .025em; }
   .spread.cover .cover-title h2 { font-size: 27px; }
   .pager { padding: 10px 14px 13px; gap: 10px; }
   .pager button { padding: 6px 11px; font-size: 12.5px; }
