@@ -2,6 +2,9 @@
 
 本地修正过的 OpenMontage 是工作流源；`better-office-work/better-open-montage`
 保存经过资源过滤的可维护副本。上游只作为依赖来源，不用上游宣传页或原目录覆盖本地修复。
+公共 Skills 仅在 `.agents/skills` 维护；`.claude/skills` 是指向它的相对目录链接。
+本地同步保留链接，上游更新排除旧的 Claude 技能副本，避免去重后再次长回两份。
+
 原 [AGPLv3 许可证](../LICENSE) 保留；源版本和资源规则见 [UPSTREAM.json](../UPSTREAM.json)。
 
 ## 先修本地，再同步

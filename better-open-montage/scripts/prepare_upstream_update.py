@@ -40,6 +40,8 @@ def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dic
     paths = [".", *(f":(exclude,icase,glob)**/*{ext}" for ext in extensions)]
     paths.extend(f":(exclude,icase,glob){pattern}" for pattern in metadata.get("excluded_path_globs", []))
     paths.extend(f":(exclude,literal){path}" for path in metadata.get("local_owned_paths", []))
+    for alias in metadata.get("skill_links", {}):
+        paths.extend((f":(exclude,literal){alias}", f":(exclude,glob){alias}/**"))
     patch = git(checkout, "diff", "--binary", "--full-index", "--no-ext-diff",
                 "--no-renames", base, target, "--", *paths)
     changed = git(checkout, "diff", "--name-only", "-z", base, target, "--", *paths)

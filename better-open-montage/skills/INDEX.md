@@ -328,7 +328,8 @@ Load via `styles/playbook_loader.py`: `load_playbook("clean-professional")`. `li
 
 All agent skills live in `.agents/skills/` and are managed via `npx skills add`.
 `ls .agents/skills` is the authoritative list (92 skill directories as of 2026-10-25); the table below groups them by what they are for.
-Claude Code accesses them via symlinks in `.claude/skills/`.
+Claude Code accesses the same directory via `.claude/skills -> ../.agents/skills`.
+Maintain one canonical copy; do not repopulate `.claude/skills/` with copied guides.
 
 | Category | Installed Skills | Source |
 |----------|-----------------|--------|

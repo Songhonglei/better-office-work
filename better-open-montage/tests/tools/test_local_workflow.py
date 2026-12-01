@@ -3,6 +3,7 @@ import contextlib
 import io
 import json
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -64,7 +65,8 @@ class LocalWorkflowTests(unittest.TestCase):
             init(source)
             init(repo)
             metadata={"workflow_role":"local-corrected-workflow","prefix":"better-open-montage",
-                      "excluded_video_extensions":[".mp4"],"excluded_path_globs":["docs/images/**"]}
+                      "excluded_video_extensions":[".mp4"],"excluded_path_globs":["docs/images/**"],
+                      "skill_links":{".claude/skills":"../.agents/skills"}}
             (source/"UPSTREAM.json").write_text(json.dumps(metadata))
             (source/".gitignore").write_text(".env\nprojects/\n")
             (source/".env.example").write_text("TOKEN_PLAN_API_KEY=\n")
@@ -73,27 +75,50 @@ class LocalWorkflowTests(unittest.TestCase):
             (source/"font.ttf").write_bytes(b"needed font")
             (source/"docs/images").mkdir(parents=True)
             (source/"docs/images/demo.png").write_bytes(b"optional screenshot")
+            for folder in (".agents/skills/voice", ".claude/skills/voice"):
+                (source/folder).mkdir(parents=True)
+                (source/folder/"SKILL.md").write_text("canonical voice guide")
             git(source,"add",".")
             git(source,"commit","-qm","local source")
+            shutil.rmtree(source/".claude/skills")
+            (source/".claude/skills").symlink_to("../.agents/skills",target_is_directory=True)
             destination=repo/"better-open-montage"
             (destination/"docs/images").mkdir(parents=True)
             (destination/"docs/images/demo.png").write_bytes(b"old screenshot")
+            (destination/".claude/skills/voice").mkdir(parents=True)
+            (destination/".claude/skills/voice/SKILL.md").write_text("old copied guide")
             git(repo,"add",".")
             git(repo,"commit","-qm","previous export")
             (repo/"unrelated-plan.md").write_text("leave this alone")
             result=export(source,destination)
             self.assertFalse(result["apply"])
             self.assertTrue((destination/"docs/images/demo.png").exists())
+            unknown=destination/".claude/skills/private-note.md"
+            unknown.write_text("untracked user content")
+            with self.assertRaisesRegex(ValueError,"Untracked skill content"):
+                export(source,destination,True)
+            self.assertEqual((destination/".claude/skills/voice/SKILL.md").read_text(),"old copied guide")
+            unknown.unlink()
             result=export(source,destination,True)
             self.assertFalse((destination/"docs/images/demo.png").exists())
             self.assertFalse((destination/".env").exists())
             self.assertEqual((destination/"font.ttf").read_bytes(),b"needed font")
             self.assertTrue((destination/".env.example").exists())
+            self.assertTrue((destination/".claude/skills").is_symlink())
+            self.assertEqual((destination/".claude/skills/voice/SKILL.md").read_text(),"canonical voice guide")
             self.assertEqual((repo/"unrelated-plan.md").read_text(),"leave this alone")
             with self.assertRaisesRegex(ValueError,"tracked changes"):
                 export(source,destination,True)
             with self.assertRaisesRegex(ValueError,"never the repository root"):
                 export(source,repo)
+            git(repo,"add","-A","--","better-open-montage")
+            git(repo,"commit","-qm","deduplicated export")
+            clone=Path(tmp)/"clone"
+            git(repo,"clone","--quiet","--no-hardlinks",str(repo),str(clone))
+            alias=clone/"better-open-montage/.claude/skills"
+            self.assertTrue(alias.is_symlink())
+            self.assertEqual(os.readlink(alias),"../.agents/skills")
+            self.assertEqual((alias/"voice/SKILL.md").read_text(),"canonical voice guide")
 
 
 if __name__ == "__main__":

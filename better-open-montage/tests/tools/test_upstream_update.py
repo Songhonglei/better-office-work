@@ -35,11 +35,14 @@ class FilteredUpgradeTests(unittest.TestCase):
             (upstream/"README.md").write_text("new promotion with an embedded video")
             (upstream/"docs/images").mkdir(parents=True)
             (upstream/"docs/images/screenshot.png").write_bytes(b"optional screenshot")
+            (upstream/".claude/skills/voice").mkdir(parents=True)
+            (upstream/".claude/skills/voice/SKILL.md").write_text("upstream copied guide must not return")
             git(upstream, "add", ".")
             git(upstream, "commit", "-qm", "upgrade")
             metadata = {"imported_commit":base, "upstream_repository":"official",
                         "excluded_video_extensions":[".mp4", ".webm"],
                         "excluded_path_globs":["docs/images/**"],
+                        "skill_links":{".claude/skills":"../.agents/skills"},
                         "local_owned_paths":["README.md"]}
             patch, result = prepare(upstream, metadata, "HEAD")
             self.assertEqual(result["included_changed_paths"], ["tool.py"])

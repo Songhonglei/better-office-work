@@ -57,5 +57,8 @@
     "README_zh-CN.md",
     "BETTER_OPEN_MONTAGE.md",
     "docs/local-workflow.md"
-  ]
+  ],
+  "skill_links": {
+    ".claude/skills": "../.agents/skills"
+  }
 }
