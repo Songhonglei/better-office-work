@@ -14,7 +14,7 @@ description: >
 - **License**: MIT (see [LICENSE](./LICENSE))
 - **Author**: Evan Song · [github.com/Songhonglei](https://github.com/Songhonglei)
 - **Repository**: https://github.com/Songhonglei/better-office-work
-- **Upstream**: WorkBuddy 技能市场 `workbuddy-checkin-daemon`（原作者 huakui）；本仓库版本修复了派遣必须带 location_id 的问题
+- **Upstream**: WorkBuddy 技能市场 `workbuddy-checkin-daemon`（原作者 huakui）；本仓库 v1.0.1 修复了派遣必须带 location_id 的问题，v1.1.0 新增活跃地图连登奖励自动兑换与补登卡保守补登
 - **Changelog**: [CHANGELOG.md](./CHANGELOG.md)
 
 WorkBuddy「Buddy 加油站」每日签到本质是一次带登录态的 HTTP 接口请求，**不需要**模拟点击
