@@ -32,7 +32,7 @@ python pipeline/serve.py 8788
 
 用 [逐页审核 JSON 示例](references/pipeline.md#逐页审核记录) 填写 `review-00.json`。预览分镜可随时生成提示词，正式建站要求页数与故事设置一致且每页都已审核。已有选稿时，用 `import --candidate` 存成候选。
 
-本地 Qwen 与自定义工作流见 [ComfyUI 适配](references/comfyui.md)。云端生成见 [GPT Image Partner Node 实验说明](references/gpt-image.md)。
+本地 Qwen 与自定义工作流见 [ComfyUI 适配](references/comfyui.md)。云端生成可用 [OpenAI Images API 直连](references/openai-images.md) 或 [ComfyUI Partner Node](references/gpt-image.md)，费用归属所选服务的账户。
 
 默认成书 12–20 页（含封面），用户指定时在 `page_count` 写入总页数（如 `28`）或范围（如 `{"min":25,"max":30}`），优先按此验收。默认阅读排版为古籍风楷体、宋体回退，正文桌面 22px / 窄屏 18px，左对齐、宽松行字距。
 

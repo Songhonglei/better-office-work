@@ -15,6 +15,12 @@ from common import (IMAGES, atomic_bytes, atomic_json, expected_size, file_sha, 
 from make_prompts import pick_names, render_page
 
 
+COMFY_ROUTE = "comfy_partner"
+OPENAI_ROUTE = "openai_images"
+PAID_ROUTES = {COMFY_ROUTE, OPENAI_ROUTE}
+PAID_LOCK = ".partner.lock"
+
+
 def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
@@ -173,9 +179,10 @@ def _ingest(story, no, raw, backend, metadata, select_version):
             raise ValueError("Raw image was generated under an older prompt; regenerate or explicitly import and review")
     metadata = metadata or {}
     task_id = metadata.get("task_id")
-    if metadata.get("provider_route") == "comfy_partner":
+    route = metadata.get("provider_route")
+    if route in PAID_ROUTES:
         existing = next((v for v in row["versions"] if v["metadata"].get("prompt_id") == metadata["prompt_id"]
-                         and v["metadata"].get("provider_route") == "comfy_partner"), None)
+                         and v["metadata"].get("provider_route") == route), None)
         if existing and (existing["raw_sha256"] != raw_digest or existing["context_sha256"] != fingerprint):
             raise ValueError("Paid job is already archived with different inputs or output")
     else:
@@ -332,9 +339,12 @@ def main():
             status, v = state(story, p, data)
             job = data["pages"].get(str(p["no"]), {}).get("job", {})
             partner = ""
-            if job.get("provider_route") == "comfy_partner":
+            if job.get("provider_route") == COMFY_ROUTE:
                 partner = (f" [gpt-image {job['status']}, {job['prompt_id']}, "
                            f"{job['reserved_credits']} credits reserved]")
+            elif job.get("provider_route") == OPENAI_ROUTE:
+                partner = (f" [openai-images {job['status']}, {job['prompt_id']}, "
+                           f"USD {job['reserved_usd']} reserved]")
             print(f"{p['no']:02d} {p['title']}: {status} {v['id'] if v else ''}{partner}")
     elif args.command == "checklist":
         if args.version and args.page is None:
@@ -354,7 +364,7 @@ def main():
                results, args.version, getattr(args, "select", False))
     else:
         get_page(story, args.page)
-        paid_lock = locked(story, ".partner.lock", nonblocking=True) if args.command == "settle-paid" else nullcontext()
+        paid_lock = locked(story, PAID_LOCK, nonblocking=True) if args.command == "settle-paid" else nullcontext()
         with paid_lock, locked(story):
             data = manifest(story)
             row = entry(data, args.page)
@@ -366,11 +376,11 @@ def main():
                 job = row.get("job")
                 if not job or not args.note.strip():
                     raise ValueError("A saved job and a reconciliation note are required")
-                paid = job.get("provider_route") == "comfy_partner"
+                paid = job.get("provider_route") in PAID_ROUTES
                 if paid and args.command == "forget-job":
                     raise ValueError("Use settle-paid only after confirming the job has stopped and reconciling billing")
                 if not paid and args.command == "settle-paid":
-                    raise ValueError("No saved Partner Node job to settle")
+                    raise ValueError("No saved paid image job to settle")
                 record = dict(row.pop("job"), reason=args.note, abandoned=now())
                 if paid:
                     record["billing_status"] = args.billing

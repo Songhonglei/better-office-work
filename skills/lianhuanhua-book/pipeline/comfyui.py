@@ -9,7 +9,7 @@ import uuid
 from urllib import request, parse, error
 
 from common import ROOT, generation_settings, get_page, identifier, load_story, output_settings, read_json, sha
-from progress import _ingest, book_dir, context, entry, locked, manifest, now, page_reference_images, save, state
+from progress import COMFY_ROUTE, OPENAI_ROUTE, _ingest, book_dir, context, entry, locked, manifest, now, page_reference_images, save, state
 
 GPT_PRESET = "gpt-image"
 TOKEN = re.compile(r"\{\{([a-zA-Z0-9_]+)\}\}")
@@ -259,8 +259,10 @@ def run_page(args, story, page, client, template, workflow_hash):
         print(f"Page {no:02d}: server node, choice and range checks passed (no generation)")
         return
     job = row.get("job")
-    if job and job.get("provider_route") == "comfy_partner":
+    if job and job.get("provider_route") == COMFY_ROUTE:
         raise ValueError("Resume this Partner Node job with --preset gpt-image")
+    if job and job.get("provider_route") == OPENAI_ROUTE:
+        raise ValueError("Resume this job with pipeline/openai_images.py --resume")
     if job and not args.resume:
         raise ValueError(f"Page {no} already has job {job['prompt_id']}; use --resume")
     if args.resume:

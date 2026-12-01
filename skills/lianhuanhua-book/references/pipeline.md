@@ -12,6 +12,7 @@ assets/images/<slug>/
   progress.json                 页级状态、细节审核、选中版本、ComfyUI 任务与时间
   edit-inputs/<job-id>/        局部裁图、蒙版、输入工作流、模型输出
   partner-jobs/<job-id>/      Partner Node 的请求快照与下载图
+  openai-jobs/<job-id>/       OpenAI Images API 的请求快照与下载图
   versions/NNN/<version-id>/
     original.image             原始生成文件（原字节）
     render.jpg                 输出成品
@@ -57,7 +58,7 @@ python pipeline/serve.py 8788
 
 状态：missing、untracked、generating、pending、approved、rejected、stale、missing_or_changed。状态从指纹与选中图片实时判断，脚本退出和重启后保留记录。回退不会删除历史；过时版本仍是 stale。手工导入图片的提示词对应关系由导入者确认，历史输入来源记为 legacy-import。已有成品无版本记录时，重新导入原图、视觉审核后才能交付。原始图片保留，不在原文件上裁剪。
 
-重复相同原始页码会在写入前报错。ComfyUI 每次推理一张图，等待时可以审完工页。用命令行操作进度和版本目录，保持系统写入协调。ComfyUI 超时后按任务 ID 续作。本地 Qwen 任务可在确认已结束后使用 `forget-job`。Partner Node 任务在核对终止状态和账务后用 `settle-paid` 结案。
+重复相同原始页码会在写入前报错。ComfyUI 每次推理一张图，等待时可以审完工页。用命令行操作进度和版本目录，保持系统写入协调。ComfyUI 超时后按任务 ID 续作。本地 Qwen 任务可在确认已结束后使用 `forget-job`。付费任务在核对终止状态和账务后用 `settle-paid` 结案。
 
 ## 验收、预览、发布
 

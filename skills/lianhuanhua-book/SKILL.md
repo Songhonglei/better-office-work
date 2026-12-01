@@ -16,6 +16,7 @@ description: 将故事改编为可翻读的连环画、图文书和系列插图�
 
 - 任意出图工具都可交付图片。把本页提示词和角色、道具或跨页参考按顺序交给可用的出图工具，再用 `python pipeline/progress.py --slug <slug> import --page N --file <图片> --backend <真实来源>` 入档。替换已选稿时加 `--candidate`。严格模式要求原图比例与交付一致。
 - 已有本地 ComfyUI 模型时，可用 `qwen-q4`、`qwen-q6` 或已验证的 API 格式工作流。Qwen 预设支持合计 0–3 张角色和跨页参考。用 `page_refs` 固定已审版本，按需裁出道具或局部结构。用提供的 CLI 串行跑样张和缺页。 [本地 ComfyUI](references/comfyui.md)
+- 用户选择自己的 OpenAI API 项目付费时，使用 `pipeline/openai_images.py`。先查看美元估价，按单页预算授权后提交，结果沿用同一套审图和选稿。 [OpenAI Images API 直连](references/openai-images.md)
 - 明确选择 GPT Image 时，可试用 ComfyUI Partner Node，云端处理提示词和参考图。先离线预览，再检查本地节点与价格，取得该页的付费授权后提交。该入口目前为实验功能，适配范围、预算单位和按原任务号续跑的方法见专用说明。 [GPT Image Partner Node](references/gpt-image.md)
 
 ## 审图、修订和交付
