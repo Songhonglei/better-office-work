@@ -124,3 +124,19 @@ gfpgan/
 *.mkv
 *.avi
 *.m4v
+
+# Local workflow resource exclusions (optional upstream examples)
+docs/images/**
+.github/assets/**
+ink-theater/examples/**
+assets/showcase.jpg
+assets/social_preview.png
+assets/logo.png
+.agents/skills/**/*.png
+.agents/skills/**/*.jpg
+.agents/skills/**/*.jpeg
+.agents/skills/**/*.webp
+.agents/skills/**/*.gif
+.agents/skills/**/*.mp3
+.agents/skills/**/*.wav
+.agents/skills/**/*.ogg

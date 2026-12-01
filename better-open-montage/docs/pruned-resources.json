@@ -1,0 +1,671 @@
+{
+  "source_commit": "fecb9a1e3cc23ef84de30b272059457a427f16f8",
+  "reason": "Optional upstream promotional/demo resources excluded from the corrected local workflow",
+  "resources": [
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/01.png",
+      "upstream_blob": "b823d78745789e9762d3639bf7991955ab841b5d",
+      "bytes": 46668
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/03.png",
+      "upstream_blob": "a507e337c54202b95f13a0e318a7e47b79cc9f05",
+      "bytes": 39130
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/04.webp",
+      "upstream_blob": "1f90af64f7e1c77620bc3d67af89f9b85244cb22",
+      "bytes": 22218
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/05.webp",
+      "upstream_blob": "e98959c2e5c226fbdb468d6d93653c874ffbeee2",
+      "bytes": 3516
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/06.webp",
+      "upstream_blob": "d2b1f2f144be07d635a02fc7859791f76aa3db18",
+      "bytes": 1836
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/07.webp",
+      "upstream_blob": "976d1a15d25773fdd73437e7aed7d16c5af3378a",
+      "bytes": 4068
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/08.webp",
+      "upstream_blob": "68520fe791e37f53d8c19201abb19cb07854a74b",
+      "bytes": 3490
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/09.jpg",
+      "upstream_blob": "609c890f14d8f65729f6a3cad383a603b43b26e3",
+      "bytes": 7377
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/avatars/10.webp",
+      "upstream_blob": "cf68b9b7b9d18a3081c25d875b1ad80d30eff09b",
+      "bytes": 5030
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/background-tech-data-flow.mp4",
+      "upstream_blob": "539b8e90e15354f7d3cbe65e4611f24ab3e461c5",
+      "bytes": 16701555
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/hyperframes-showcase-hypecard.mp4",
+      "upstream_blob": "12f46d90e6f5b7764f7133dc66394fdef703ef16",
+      "bytes": 20792681
+    },
+    {
+      "path": ".agents/skills/hyperframes-animation/examples/assets/logo-hyperframes.png",
+      "upstream_blob": "38e97fe9b6d5e067d4a8a19e61d35d30ea2ee7bd",
+      "bytes": 1404783
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/chime.mp3",
+      "upstream_blob": "12da953a356a49458d03e09185336d81f4b92f81",
+      "bytes": 27309
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/click-soft.mp3",
+      "upstream_blob": "2706b1d2ea64721d1888d15fee2fcc98f0609570",
+      "bytes": 11702
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/click.mp3",
+      "upstream_blob": "2706b1d2ea64721d1888d15fee2fcc98f0609570",
+      "bytes": 11702
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/error.mp3",
+      "upstream_blob": "6b4487ff46c03a883ded41b2ad0bb2830b2dbde6",
+      "bytes": 51827
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/glitch-1.mp3",
+      "upstream_blob": "124f4501948aafd03ae655bf11570bfbe47fa704",
+      "bytes": 84427
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/glitch-2.mp3",
+      "upstream_blob": "580b6fdc4f665660b2c74872a0bcdccf826222be",
+      "bytes": 112128
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/glitch-3.mp3",
+      "upstream_blob": "5a8adc2442314cf79e6e1fb25598d0149afbd421",
+      "bytes": 99072
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/impact-bass-1.mp3",
+      "upstream_blob": "ecfe0c48a672e77c98afac6810fd4c446dde94b0",
+      "bytes": 67709
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/impact-bass-2.mp3",
+      "upstream_blob": "4ae448b58a5011e4aaeeab3cbcaf0e4a0d59cd86",
+      "bytes": 82944
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/key-press.mp3",
+      "upstream_blob": "d669006e01071d57b3ee7c8ada064a2bf6b7dddc",
+      "bytes": 3909
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/notification.mp3",
+      "upstream_blob": "d3f0d1fa22dde07ae601b20cbafb9cc1274dafeb",
+      "bytes": 78576
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/ping.mp3",
+      "upstream_blob": "99808c8b6399ffa82a074ffeb0f180ec9afd3920",
+      "bytes": 26400
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/pop.mp3",
+      "upstream_blob": "e3ed16fef09641bbd7c0d53f508c71d6af863efb",
+      "bytes": 23040
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/riser.mp3",
+      "upstream_blob": "0cea32c08dc8524cd592d6779165157115cb6dc2",
+      "bytes": 321024
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/sparkle.mp3",
+      "upstream_blob": "dae37802ff423cfb82a259a60812a83e5397a520",
+      "bytes": 57678
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/typing.mp3",
+      "upstream_blob": "ff69cc04200bb1af6e0785a801ca4d77281b4fce",
+      "bytes": 26852
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/whoosh-cinematic.mp3",
+      "upstream_blob": "93b721800780ac4fe5e1847bb58dc60248db2402",
+      "bytes": 177408
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/whoosh-short.mp3",
+      "upstream_blob": "e23e513d273009fbf48e8bcd44f65953e38bc3b0",
+      "bytes": 18390
+    },
+    {
+      "path": ".agents/skills/hyperframes-media/assets/sfx/whoosh.mp3",
+      "upstream_blob": "e23e513d273009fbf48e8bcd44f65953e38bc3b0",
+      "bytes": 18390
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/asphalt-031.png",
+      "upstream_blob": "e8ef7b22c8fdcd6524cc2158297391b0653c9327",
+      "bytes": 115231
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/bark-014.png",
+      "upstream_blob": "b6670595126067be757663f28f9ab666d52538c8",
+      "bytes": 90664
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/brick.png",
+      "upstream_blob": "c6ef2e8dfc74b4b610e0d7b302644e3b7ece4882",
+      "bytes": 40965
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/bricks-075-a.png",
+      "upstream_blob": "e5dbd85c8572fe8706ce9e37ec1ecf806254a69f",
+      "bytes": 49358
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/bricks-101.png",
+      "upstream_blob": "d93562bccfd8dc3755dc8c6a734d416ee1058d4b",
+      "bytes": 48396
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/bricks-102.png",
+      "upstream_blob": "34972a7555380be4a13e4776fa25e77b9887bf9f",
+      "bytes": 36042
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/bricks-104.png",
+      "upstream_blob": "eef6bb632b5e09d7e308437e61a43f42032e18cc",
+      "bytes": 20183
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/carpet.png",
+      "upstream_blob": "63fd6d53f9b0d1a70f9587bd81d4b5f6771e2959",
+      "bytes": 162484
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/concrete-034.png",
+      "upstream_blob": "4e021bcad1a1ff88fbab915d99260c9de0decb1d",
+      "bytes": 47015
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/concrete-042-a.png",
+      "upstream_blob": "1099dac0023b65629c07184c6ee531e0dfd0f37b",
+      "bytes": 86364
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/concrete-046.png",
+      "upstream_blob": "170028247416ee9bb464f2ab1197330158e011d1",
+      "bytes": 99553
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/concrete-047-a.png",
+      "upstream_blob": "f50ea3b5378324b2e121db97ebb0c70b3849b2a0",
+      "bytes": 114192
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/concrete.png",
+      "upstream_blob": "f0e97a598441af58979b9dbb097b45dcec11f1d8",
+      "bytes": 180224
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/diamond-plate-009.png",
+      "upstream_blob": "81ee391306b0472ff6c266173f5a37627a0e381a",
+      "bytes": 92336
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/fabric-080.png",
+      "upstream_blob": "801e3395e2cde3bd76f9a612516e88e2a56bf409",
+      "bytes": 30924
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/fabric-083.png",
+      "upstream_blob": "e24cf6ae8895525488d01a37ce683fe2eee1d57b",
+      "bytes": 88847
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/grass-001.png",
+      "upstream_blob": "f1096a69097b1f9b96690f10470749073b1b8e0f",
+      "bytes": 104393
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/grass-004.png",
+      "upstream_blob": "b89067723c8f33a999fd651a6632249851ec89ea",
+      "bytes": 101875
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/grass-005.png",
+      "upstream_blob": "f33f1eaf1c2141304183defafdae0530adcfd776",
+      "bytes": 110747
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-037.png",
+      "upstream_blob": "e85e5d952fb6d5f1ef651eb71a0a69c211840e76",
+      "bytes": 119389
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-054.png",
+      "upstream_blob": "e6cdb8f466ad437d10b7def94c106756d37bb2e9",
+      "bytes": 121186
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-068.png",
+      "upstream_blob": "a8d017a21ccf78fd6d4b69169de940571db7c36f",
+      "bytes": 103647
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-080.png",
+      "upstream_blob": "21a584b4d1152add65fc2db83f55b03ef7dbb7cc",
+      "bytes": 106262
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-103.png",
+      "upstream_blob": "e04342dc7f85e25768df9d3d35fe9dc0d27ffa13",
+      "bytes": 106568
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/ground-104.png",
+      "upstream_blob": "6fff7926120529aaf56608d90a63ac770a341a42",
+      "bytes": 98762
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/lava.png",
+      "upstream_blob": "3de2ac6c20c19fb7125b41833d3cbfa884e24ae3",
+      "bytes": 74455
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/leather-037.png",
+      "upstream_blob": "497a868f2b00c7dc20a9b2ee80c786ab9829ab37",
+      "bytes": 120972
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/marble-012.png",
+      "upstream_blob": "d578034f882b0441cd8a9e2bf0080bfbb24d52a3",
+      "bytes": 95146
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/marble-016.png",
+      "upstream_blob": "3a1a7c6d925c957eb9444bfea160ed9cda5bc1cb",
+      "bytes": 102645
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-032.png",
+      "upstream_blob": "dadbf8775b0ccf0ca486c31b3967dd8124e41db5",
+      "bytes": 88206
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-038.png",
+      "upstream_blob": "4488d924be944e334fd2ffc6c73d0e2a8a002c98",
+      "bytes": 69371
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-041-a.png",
+      "upstream_blob": "4df7f9998840afeb76d34d59ce4fb758abad1402",
+      "bytes": 97927
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-046-b.png",
+      "upstream_blob": "22190c06dc605f45357fe467617c938148c6cb7a",
+      "bytes": 100739
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-048-a.png",
+      "upstream_blob": "4f12da06f995b392ea3afcea8a960828ca1223f7",
+      "bytes": 108305
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-049-a.png",
+      "upstream_blob": "6372c33042a7737ac8f20bda2dc7f8ff8efc6b3b",
+      "bytes": 96020
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-055-a.png",
+      "upstream_blob": "acb356fd5a3f9f9528fa5b6e9fa48b082d0f9058",
+      "bytes": 52872
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal-061-b.png",
+      "upstream_blob": "67459b9657a64f0d800934198864aa3c13bb3c22",
+      "bytes": 86632
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/metal.png",
+      "upstream_blob": "e6da05e0e3841aabd1572968d89b8d8e2a8e8d1c",
+      "bytes": 199263
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/onyx.png",
+      "upstream_blob": "9489f474c7dcd8f40fec273effed51fc6f5d1c21",
+      "bytes": 87125
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/painted-plaster-017.png",
+      "upstream_blob": "572323d18e21b1601fae7cd4d3d8e170a03f0420",
+      "bytes": 54682
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/paving-stones-138.png",
+      "upstream_blob": "152d0a07c383a30cc99a0cbb549a19bd04d97b59",
+      "bytes": 34993
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/paving-stones-150.png",
+      "upstream_blob": "ec7ff805745b5d648615b6e25b1dfa95b5348652",
+      "bytes": 42826
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/plaster-001.png",
+      "upstream_blob": "53a56bca3c5950682862639a77aa0e87425aaefc",
+      "bytes": 106563
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-007.png",
+      "upstream_blob": "75274de204c105fa3baabbb999df9768827e0997",
+      "bytes": 86128
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-008-a.png",
+      "upstream_blob": "4b6c651f683781e50c4fce201dedeb3dcaa59962",
+      "bytes": 118000
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-009-c.png",
+      "upstream_blob": "50c4b4486774fc3fa087f8a5c1cf51cff24a7033",
+      "bytes": 74223
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-012-a.png",
+      "upstream_blob": "f561c52dbfacaf52bdab3b0564436187e481d83f",
+      "bytes": 112772
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-012-b.png",
+      "upstream_blob": "f7a343cf43e7fa1dbc60de03369fa269846567a8",
+      "bytes": 111834
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/road-013-a.png",
+      "upstream_blob": "bc75b0d64350ac405a34b5abeade4d2c80863bd2",
+      "bytes": 104988
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/rock-058.png",
+      "upstream_blob": "80637b21f953bacda74612b44a428ee2be04986c",
+      "bytes": 80268
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/rock-063.png",
+      "upstream_blob": "952556b01f32e91d408907c05a04411b5f3d219e",
+      "bytes": 40295
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/rock.png",
+      "upstream_blob": "a7f570063276983e11dd73120f8503861db1404a",
+      "bytes": 134167
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/snow-015.png",
+      "upstream_blob": "33c5ea9f1e5d39d5bdac00866254944a2dd84f5b",
+      "bytes": 65181
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/snow.png",
+      "upstream_blob": "f7b860cdb3857d628da43d5ce621fa07b57071c3",
+      "bytes": 98158
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/tiles-138.png",
+      "upstream_blob": "d61cc6a193764c896f4f9434cf18b98865de7ed9",
+      "bytes": 112193
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/travertine-009.png",
+      "upstream_blob": "03feeeaa54a4a83dc3ba81917fb54281f7bfe6aa",
+      "bytes": 68950
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-049.png",
+      "upstream_blob": "bb3460b2f62e96bb4d0f346caf2452222c273d40",
+      "bytes": 41108
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-051.png",
+      "upstream_blob": "9cf0bfa38da4d5493b8d8a899163828b6f0a7ced",
+      "bytes": 45459
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-058.png",
+      "upstream_blob": "0cd7082242a5df44ebe939ac66e8bca7cb3d0fb8",
+      "bytes": 83714
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-066.png",
+      "upstream_blob": "cbc9d247fc2c515001506d153c673fc2af7b8513",
+      "bytes": 83931
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-092.png",
+      "upstream_blob": "b044d573e028d725b34b0a611150d15462882a0b",
+      "bytes": 73659
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-094.png",
+      "upstream_blob": "09ddadfb988606c7342dfaf38379810cee33afc2",
+      "bytes": 72703
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-floor-051.png",
+      "upstream_blob": "435485ed381e4d0e97ad54dbac296167dcc728db",
+      "bytes": 42619
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-floor-064.png",
+      "upstream_blob": "aed6c0a23083b3f345edce61e8503ddd8aba01a0",
+      "bytes": 40719
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood-floor-070.png",
+      "upstream_blob": "f31c6059fc29e963a58909fec320402e28de00d4",
+      "bytes": 53026
+    },
+    {
+      "path": ".agents/skills/music-to-video/references/templates/held-text-strobe-burst/assets/texture-mask-text/masks/wood.png",
+      "upstream_blob": "b61caa385050b669b25c7a555ed8957feba8de34",
+      "bytes": 42206
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/chime.mp3",
+      "upstream_blob": "12da953a356a49458d03e09185336d81f4b92f81",
+      "bytes": 27309
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/click-soft.mp3",
+      "upstream_blob": "2706b1d2ea64721d1888d15fee2fcc98f0609570",
+      "bytes": 11702
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/click.mp3",
+      "upstream_blob": "2706b1d2ea64721d1888d15fee2fcc98f0609570",
+      "bytes": 11702
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/error.mp3",
+      "upstream_blob": "6b4487ff46c03a883ded41b2ad0bb2830b2dbde6",
+      "bytes": 51827
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/glitch-1.mp3",
+      "upstream_blob": "124f4501948aafd03ae655bf11570bfbe47fa704",
+      "bytes": 84427
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/glitch-2.mp3",
+      "upstream_blob": "580b6fdc4f665660b2c74872a0bcdccf826222be",
+      "bytes": 112128
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/glitch-3.mp3",
+      "upstream_blob": "5a8adc2442314cf79e6e1fb25598d0149afbd421",
+      "bytes": 99072
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/impact-bass-1.mp3",
+      "upstream_blob": "ecfe0c48a672e77c98afac6810fd4c446dde94b0",
+      "bytes": 67709
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/impact-bass-2.mp3",
+      "upstream_blob": "4ae448b58a5011e4aaeeab3cbcaf0e4a0d59cd86",
+      "bytes": 82944
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/key-press.mp3",
+      "upstream_blob": "d669006e01071d57b3ee7c8ada064a2bf6b7dddc",
+      "bytes": 3909
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/notification.mp3",
+      "upstream_blob": "d3f0d1fa22dde07ae601b20cbafb9cc1274dafeb",
+      "bytes": 78576
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/ping.mp3",
+      "upstream_blob": "99808c8b6399ffa82a074ffeb0f180ec9afd3920",
+      "bytes": 26400
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/pop.mp3",
+      "upstream_blob": "e3ed16fef09641bbd7c0d53f508c71d6af863efb",
+      "bytes": 23040
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/riser.mp3",
+      "upstream_blob": "0cea32c08dc8524cd592d6779165157115cb6dc2",
+      "bytes": 321024
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/sparkle.mp3",
+      "upstream_blob": "dae37802ff423cfb82a259a60812a83e5397a520",
+      "bytes": 57678
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/typing.mp3",
+      "upstream_blob": "ff69cc04200bb1af6e0785a801ca4d77281b4fce",
+      "bytes": 26852
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/whoosh-cinematic.mp3",
+      "upstream_blob": "93b721800780ac4fe5e1847bb58dc60248db2402",
+      "bytes": 177408
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/whoosh-short.mp3",
+      "upstream_blob": "e23e513d273009fbf48e8bcd44f65953e38bc3b0",
+      "bytes": 18390
+    },
+    {
+      "path": ".agents/skills/website-to-video/assets/sfx/whoosh.mp3",
+      "upstream_blob": "e23e513d273009fbf48e8bcd44f65953e38bc3b0",
+      "bytes": 18390
+    },
+    {
+      "path": ".github/assets/repo-of-the-day-dark.svg",
+      "upstream_blob": "87d1c4753c02a2bb1e1e956e1438b864bdc725e2",
+      "bytes": 1481
+    },
+    {
+      "path": ".github/assets/repo-of-the-day-light.svg",
+      "upstream_blob": "1ecccb37b207b6008f385c01aad79cc30de4c499",
+      "bytes": 1612
+    },
+    {
+      "path": "assets/logo.png",
+      "upstream_blob": "f0837b98715fcb386fa28fb61cb95f09b8e56b71",
+      "bytes": 127790
+    },
+    {
+      "path": "assets/showcase.jpg",
+      "upstream_blob": "a26d0dd39048e35bc8db8294e2b7b35681da8a70",
+      "bytes": 275512
+    },
+    {
+      "path": "assets/signal-from-tomorrow-demo.mp4",
+      "upstream_blob": "3e26e619594576b97b00fb8e3cd4a5b489386452",
+      "bytes": 20897137
+    },
+    {
+      "path": "assets/social_preview.png",
+      "upstream_blob": "86b4aeb76139bd31b42aaf8cfcdeb01687bb7fdb",
+      "bytes": 177191
+    },
+    {
+      "path": "docs/images/backlot/board-live.png",
+      "upstream_blob": "e905bd87bc7a6f3800aedcd53799aba50e5a905e",
+      "bytes": 805454
+    },
+    {
+      "path": "docs/images/backlot/library.png",
+      "upstream_blob": "45ce3fb7bf1e52b3884639b58c51cd0d6c07c60e",
+      "bytes": 302519
+    },
+    {
+      "path": "docs/images/backlot/script-gate.png",
+      "upstream_blob": "53bbdd6ee5a8700884e63e72a028a6ca2a50b44f",
+      "bytes": 633093
+    },
+    {
+      "path": "docs/images/backlot/storyboard.png",
+      "upstream_blob": "874089b792da96e45c1da6a05ba0b4aff320cd2d",
+      "bytes": 1044444
+    },
+    {
+      "path": "ink-theater/examples/README.md",
+      "upstream_blob": "9f499c764f89eb629ff4733b1dcc6893ede2d884",
+      "bytes": 930
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/assets/OFL.txt",
+      "upstream_blob": "b441dbd44a4ac8521f75676b3cfd7f4eca227be2",
+      "bytes": 4375
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/assets/patrickhand.ttf",
+      "upstream_blob": "fb45ccdbd344ab7f9f4ae98792521405e48cda3e",
+      "bytes": 214772
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/clips.js",
+      "upstream_blob": "32c88064db5d64fb1bc70ecbd8e0df2d4ca4f353",
+      "bytes": 540430
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/index.html",
+      "upstream_blob": "c94c91dc1c2edb450e45cc78031f7b24962d0c69",
+      "bytes": 4866
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/ink-puppet.js",
+      "upstream_blob": "a83500b0b65dc0208b40db9fd89190cd1408156a",
+      "bytes": 5195
+    },
+    {
+      "path": "ink-theater/examples/mocap-figure/ink-theater.js",
+      "upstream_blob": "6fedded394f26d0833f9b7b71b3902dcfcdd5321",
+      "bytes": 16174
+    }
+  ]
+}

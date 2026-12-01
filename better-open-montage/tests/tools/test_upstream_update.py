@@ -25,19 +25,26 @@ class FilteredUpgradeTests(unittest.TestCase):
             base_text = "value = 1\n" + "\n".join(f"# context {n}" for n in range(30)) + "\n"
             (upstream/"tool.py").write_text(base_text)
             (upstream/"demo.mp4").write_bytes(b"omitted base video")
+            (upstream/"README.md").write_text("upstream promotion")
             git(upstream, "add", ".")
             git(upstream, "commit", "-qm", "base")
             base = git(upstream, "rev-parse", "HEAD")
             (upstream/"tool.py").write_text(base_text.replace("value = 1", "value = 2"))
             (upstream/"demo.mp4").write_bytes(b"omitted revised video")
             (upstream/"NEW.MP4").write_bytes(b"omitted uppercase video")
+            (upstream/"README.md").write_text("new promotion with an embedded video")
+            (upstream/"docs/images").mkdir(parents=True)
+            (upstream/"docs/images/screenshot.png").write_bytes(b"optional screenshot")
             git(upstream, "add", ".")
             git(upstream, "commit", "-qm", "upgrade")
             metadata = {"imported_commit":base, "upstream_repository":"official",
-                        "excluded_video_extensions":[".mp4", ".webm"]}
+                        "excluded_video_extensions":[".mp4", ".webm"],
+                        "excluded_path_globs":["docs/images/**"],
+                        "local_owned_paths":["README.md"]}
             patch, result = prepare(upstream, metadata, "HEAD")
             self.assertEqual(result["included_changed_paths"], ["tool.py"])
             self.assertEqual(len(result["excluded_videos"]), 2)
+            self.assertEqual(len(result["excluded_resources"]), 3)
             init(target)
             prefix=target/"better-open-montage"
             prefix.mkdir()

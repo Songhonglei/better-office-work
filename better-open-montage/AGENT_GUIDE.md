@@ -4,6 +4,15 @@ Start here. This is the complete operating guide and agent contract for OpenMont
 
 For architecture, key files, and conventions see [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md).
 
+## Local Corrected Workflow
+
+This checkout maintains the user's corrected local workflow. For narrated Chinese
+cinematic work, read `docs/local-workflow.md` and `skills/core/subtitle-sync.md`
+before choosing assets or timing. The reusable Token Plan clients are an explicit
+Cinematic `custom_scripts` route, not a replacement for pipeline/checkpoint
+contracts or a claim that all registry providers are configured. Preserve local
+fixes when merging upstream; README and resource filtering are locally maintained.
+
 ## First Interaction — Onboarding
 
 When the user's first message is vague, exploratory, or asks what you can do ("make me a video", "what can you do?", "help me create something", "I want to make content"), read the onboarding skill **before** doing anything else:

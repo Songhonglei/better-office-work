@@ -2,7 +2,7 @@
   "upstream_repository": "https://github.com/OpenMontageInc/OpenMontage.git",
   "upstream_branch": "main",
   "imported_commit": "fecb9a1e3cc23ef84de30b272059457a427f16f8",
-  "integration": "filtered-vendor-snapshot",
+  "integration": "local-workflow-with-filtered-upstream-patches",
   "monorepo": "https://github.com/Songhonglei/better-office-work",
   "prefix": "better-open-montage",
   "import_date": "2026-12-02",
@@ -32,5 +32,30 @@
       "upstream_blob": "3e26e619594576b97b00fb8e3cd4a5b489386452",
       "bytes": 20897137
     }
+  ],
+  "workflow_role": "local-corrected-workflow",
+  "excluded_path_globs": [
+    "docs/images/**",
+    ".github/assets/**",
+    "ink-theater/examples/**",
+    "assets/showcase.jpg",
+    "assets/social_preview.png",
+    "assets/logo.png",
+    ".agents/skills/**/*.png",
+    ".agents/skills/**/*.jpg",
+    ".agents/skills/**/*.jpeg",
+    ".agents/skills/**/*.webp",
+    ".agents/skills/**/*.gif",
+    ".agents/skills/**/*.mp3",
+    ".agents/skills/**/*.wav",
+    ".agents/skills/**/*.ogg"
+  ],
+  "local_owned_paths": [
+    "README.md",
+    "README_es.md",
+    "README_pt-BR.md",
+    "README_zh-CN.md",
+    "BETTER_OPEN_MONTAGE.md",
+    "docs/local-workflow.md"
   ]
 }

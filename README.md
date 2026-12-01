@@ -16,14 +16,12 @@
 |---|---|
 | [Pomodoro Timer](./tools/Pomodoro%20Timer/) | 星环番茄钟：星空/破晓双主题、艺术椭圆进度环、瀑布背景、打断追踪、完成彩蛋；提供 [GitHub Pages 在线版](https://songhonglei.github.io/better-office-work/)、macOS 原生 App 与单文件 HTML 三种形态 |
 
-## Better Open Montage · 视频制作
+## Better Open Montage · 本地视频工作流
 
-[better-open-montage](./better-open-montage/BETTER_OPEN_MONTAGE.md) 派生自
-[OpenMontageInc/OpenMontage](https://github.com/OpenMontageInc/OpenMontage)，保留程序源码、
-Skills 和原 AGPLv3 许可证，省略约 58.4 MB 的上游示例视频。提供音画字幕同步检查、
-明确的依赖安装说明、上游版本记录和过滤视频的三方补丁升级流程。
-详见 [使用说明](./better-open-montage/BETTER_OPEN_MONTAGE.md) 与
-[维护指南](./better-open-montage/docs/upstream-maintenance.md)。
+[better-open-montage](./better-open-montage/) 维护本地修正后的 OpenMontage：
+Token Plan 视频、情感旁白、实测字幕对齐、本机混音渲染与音画字幕验收。
+保留依赖说明、本地同步和受保护的上游升级流程，过滤宣传及无关示例资源；
+原项目 [AGPLv3 许可证](./better-open-montage/LICENSE) 保留。
 
 ## Skills
 

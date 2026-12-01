@@ -7,6 +7,11 @@ including generated historical stories, redubs, and voice revisions. Use
 `subtitle_gen` for formatting measured transcript timestamps. This skill owns
 audio/video/caption synchronization across production stages and renderers.
 
+For the corrected local Cinematic route, also read `docs/local-workflow.md`.
+`scripts/align_narration.py` uses NumPy + FFmpeg to build the measured timeline;
+the reusable Token Plan video/speech clients require requests + python-dotenv
+from `requirements.txt`. Credentials stay in local config, not in source or captions.
+
 ## Dependencies And Setup
 
 Run commands from the OpenMontage root (in the monorepo, first

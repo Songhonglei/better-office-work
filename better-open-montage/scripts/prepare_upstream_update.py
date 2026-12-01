@@ -7,6 +7,7 @@ checkout separately; metadata paths resolve from this script, not the shell cwd.
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import json
 from pathlib import Path
 import subprocess
@@ -14,6 +15,12 @@ import subprocess
 
 def git(checkout: Path, *args: str) -> bytes:
     return subprocess.check_output(["git", "-C", str(checkout), *args], stderr=subprocess.PIPE)
+
+
+def excluded_resource(path: str, metadata: dict) -> bool:
+    return (Path(path).suffix.lower() in metadata["excluded_video_extensions"]
+            or any(fnmatch.fnmatchcase(path.lower(), pattern.lower())
+                   for pattern in metadata.get("excluded_path_globs", [])))
 
 
 def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dict]:
@@ -31,22 +38,28 @@ def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dic
     if not extensions or any(not ext.startswith(".") or not ext[1:].isalnum() for ext in extensions):
         raise ValueError("Invalid video extension filter")
     paths = [".", *(f":(exclude,icase,glob)**/*{ext}" for ext in extensions)]
+    paths.extend(f":(exclude,icase,glob){pattern}" for pattern in metadata.get("excluded_path_globs", []))
+    paths.extend(f":(exclude,literal){path}" for path in metadata.get("local_owned_paths", []))
     patch = git(checkout, "diff", "--binary", "--full-index", "--no-ext-diff",
                 "--no-renames", base, target, "--", *paths)
     changed = git(checkout, "diff", "--name-only", "-z", base, target, "--", *paths)
     included = [p.decode() for p in changed.split(b"\0") if p]
-    excluded = []
+    excluded, excluded_resources = [], []
     for item in git(checkout, "ls-tree", "-r", "-l", "-z", target).split(b"\0"):
         if not item:
             continue
         fields, name = item.split(b"\t", 1)
         path = name.decode()
-        if Path(path).suffix.lower() in extensions:
+        if excluded_resource(path, metadata):
             mode, kind, sha, size = fields.decode().split()
-            excluded.append({"path": path, "upstream_blob": sha, "bytes": int(size)})
+            entry = {"path": path, "upstream_blob": sha, "bytes": int(size)}
+            excluded_resources.append(entry)
+            if Path(path).suffix.lower() in extensions:
+                excluded.append(entry)
     return patch, {"upstream_repository": metadata["upstream_repository"],
                    "base_commit": base, "target_commit": target,
                    "included_changed_paths": included, "excluded_videos": excluded,
+                   "excluded_resources": excluded_resources,
                    "patch_bytes": len(patch), "applied": False,
                    "note": "Apply with git apply --3way --directory=better-open-montage, resolve conflicts, verify, then record target_commit in UPSTREAM.json."}
 
@@ -73,7 +86,8 @@ def main() -> int:
         parser.exit(1, f"Unable to prepare update: {exc}\n")
     print(json.dumps({"patch": str(args.output.resolve()), "receipt": str(receipt.resolve()),
                       "included_changed_paths": len(result["included_changed_paths"]),
-                      "excluded_videos": len(result["excluded_videos"]), "applied": False}))
+                      "excluded_videos": len(result["excluded_videos"]),
+                      "excluded_resources": len(result["excluded_resources"]), "applied": False}))
     return 0
 
 

@@ -97,6 +97,12 @@ For motion-required jobs, use `video_selector` first for generated shots. `image
 
 ### 3. Prepare A Real Audio Plan
 
+For this checkout's corrected local Token Plan route, read
+`docs/local-workflow.md`. Reusable clients live in `scripts/token_plan_video.py`
+and `scripts/token_plan_speech.py`; `scripts/align_narration.py` turns retained
+native/ASR timing into the measured global timeline. Keep these calls inside the
+approved Cinematic custom-scripts asset stage and preserve project checkpoints.
+
 For narration/dialogue, read `skills/core/subtitle-sync.md` before preparing audio
 and subtitles. Record the actual voice model/voice/performance settings, audition
 the intended emotional arc, and retain measured word/phrase timing. Decode the
