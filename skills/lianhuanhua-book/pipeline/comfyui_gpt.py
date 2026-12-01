@@ -53,19 +53,22 @@ def same_aspect(size, output):
 
 
 def references(story, page):
-    inputs = page_reference_images(story, page)
+    inputs = page_reference_images(story, page, require_contained=True)
     ctx, fingerprint = context(story, page, page_inputs=inputs)
     if len(ctx["references"]) + len(inputs) > 3:
         raise ValueError("GPT Image supports at most three declared character and cross-page references")
     cast = ctx["references"]
     names = page.get("who", list(cast))
     refs = []
+    cast_dir = book_dir(story).resolve() / "cast"
     for name in names:
         ref = cast.get(name)
         if ref:
-            file = book_dir(story) / "cast" / ref["file"]
             if not ref["sha256"]:
                 raise ValueError(f"Declared character reference is missing: {name}")
+            file = (cast_dir / ref["file"]).resolve(strict=True)
+            if not file.is_relative_to(cast_dir):
+                raise ValueError(f"Copy the reference for {name} into this book's cast directory")
             refs.append((dict(kind="character", character=name, **ref), file.read_bytes()))
     for info, raw in inputs:
         if raw is None:
@@ -345,12 +348,12 @@ def run(args, story, numbers, client_class, receive_image):
         if not args.probe and args.budget_credits < reserve_credits:
             raise ValueError(f"Budget is below the estimated reservation of {reserve_credits} credits")
         badge = probe(client, graph)
-        if args.probe:
-            print(f"Page {number:02d}: {NODE} matches local schema; price badge "
-                  f"{'verified' if badge == BADGE_SHA else 'has changed'}; no generation")
-            continue
         if badge != BADGE_SHA:
-            raise ValueError("Local price badge changed; verify current pricing before paid submission")
+            raise ValueError(f"Page {number:02d}: node schema matches, but the local price badge changed. "
+                             "Verify current pricing before paid submission")
+        if args.probe:
+            print(f"Page {number:02d}: {NODE} matches local schema; price badge verified; no generation")
+            continue
         key = os.environ.get(KEY_ENV, "").strip()
         if not key:
             raise ValueError(f"Set {KEY_ENV} in the runtime environment before submitting")

@@ -152,9 +152,12 @@ def change_queue(story, command):
     elif action == "run":
         queue = queue_view(story)
         if not queue["worker_active"] and any(task["status"] in ACTIVE | {"queued"} for task in queue["tasks"]):
-            child = subprocess.Popen([sys.executable, "-B", str(ROOT / "pipeline/rework.py"), "--slug", story["slug"], "run"],
-                                     cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     start_new_session=True)
+            try:
+                child = subprocess.Popen([sys.executable, "-B", str(ROOT / "pipeline/rework.py"), "--slug", story["slug"], "run"],
+                                         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL, start_new_session=True)
+            except OSError as exc:
+                raise RuntimeError(f"无法启动本机返工队列：{exc.strerror or exc}") from exc
             threading.Thread(target=child.wait, daemon=True).start()
     else:
         raise ValueError("未知的返工操作")
@@ -238,6 +241,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.json(book_view(story))
         except (ValueError, FileNotFoundError) as exc:
             return self.json({"error": str(exc)}, 400)
+        except RuntimeError as exc:
+            return self.json({"error": str(exc)}, 503)
 
     def log_message(self, fmt, *args):
         if args and str(args[1]).startswith(("4", "5")):

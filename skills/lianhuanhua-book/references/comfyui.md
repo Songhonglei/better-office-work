@@ -41,6 +41,8 @@ python pipeline/comfyui.py --slug my-book --page 0 --workflow workflows/my.api.j
 
 dry-run 只解析工作流和校验占位符。probe 从运行中的服务读取节点定义，检查模型及采样器等候选值和数值范围。完整的工作流校验由 ComfyUI 在提交时执行。probe 不上传参考图或排队。自定义工作流须填写实际输出节点 ID。端口非 8188 时传 --server http://127.0.0.1:PORT。
 
+`--seed` 是本地工作流的基础种子，默认 1000，逐页加页码。自定义工作流需要按其具体用途使用 `{{seed}}` 占位符。`--timeout` 是等待结果的秒数，默认 900。`--candidate` 保留现有选稿，可用 `--revision-note` 补充整页返工说明。`--task-id` 供单页候选和续跑关联返工队列。
+
 ## 3. 批量与续作
 
 ```bash

@@ -73,7 +73,7 @@ def canvas(story, page, raw):
     raise ValueError("Image exceeds max_kb even after compression; adjust output settings")
 
 
-def page_reference_images(story, page):
+def page_reference_images(story, page, *, require_contained=False):
     """Return pinned archive metadata and the exact image bytes sent to the model."""
     specs = page.get("page_refs", [])
     if not specs:
@@ -88,6 +88,10 @@ def page_reference_images(story, page):
         if source and source["review"] == "approved":
             path = version_dir(story, number, source) / "render.jpg"
             if path.is_file():
+                if require_contained:
+                    path = path.resolve(strict=True)
+                    if not path.is_relative_to(book_dir(story).resolve() / "versions"):
+                        raise ValueError(f"Page {number} reference must be inside this book's versions directory")
                 raw = path.read_bytes()
                 if sha(raw) == source["image_sha256"]:
                     info["source_sha256"] = source["image_sha256"]

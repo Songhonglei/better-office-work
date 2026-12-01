@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from email.message import Message
 from types import SimpleNamespace
 from unittest.mock import patch
 from PIL import Image, ImageDraw
@@ -223,6 +224,44 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(next(t for t in final if t["page"] == 9)["candidate"], result["id"])
         self.assertEqual(next(t for t in final if t["page"] == 8)["runs"], 0)
         self.assertEqual({int(i): row["selected"] for i, row in progress.manifest(self.story)["pages"].items()}, before)
+
+    def test_rework_exec_failure_is_recorded_on_the_claimed_task(self):
+        source = progress.ingest(self.story, 9, png())
+        review_workbench.change_review(self.story, {"action": "annotate", "page": 9,
+                                                     "version": source["id"], "message": "Check the framing"})
+        note = review_workbench.review_state(self.story)["notes"]["9"][0]
+        task = rework.enqueue(self.story, 9, source["id"], note["id"])
+        with patch.object(rework.subprocess, "run", side_effect=PermissionError("fixture run denied")):
+            result = rework.run_one(self.story, "http://127.0.0.1:8188", 2)
+        self.assertEqual((result["id"], result["status"]), (task["id"], "failed"))
+        self.assertIn("fixture run denied", rework.queue_view(self.story)["tasks"][0]["error"])
+        self.assertFalse(rework.worker_active(self.story))
+
+    def test_workbench_worker_start_failure_returns_json_and_leaves_task_queued(self):
+        source = progress.ingest(self.story, 9, png())
+        review_workbench.change_review(self.story, {"action": "annotate", "page": 9,
+                                                     "version": source["id"], "message": "Check the framing"})
+        note = review_workbench.review_state(self.story)["notes"]["9"][0]
+        task = rework.enqueue(self.story, 9, source["id"], note["id"])
+        body = b'{"action":"run"}'
+        handler = object.__new__(review_workbench.Handler)
+        handler.slug = self.slug
+        handler.path = "/api/rework"
+        handler.server = SimpleNamespace(server_address=("127.0.0.1", 8789))
+        handler.rfile = io.BytesIO(body)
+        handler.headers = Message()
+        handler.headers["Host"] = "127.0.0.1:8789"
+        handler.headers["Origin"] = "http://127.0.0.1:8789"
+        handler.headers["Content-Type"] = "application/json"
+        handler.headers["Content-Length"] = str(len(body))
+        with (patch.object(review_workbench.subprocess, "Popen", side_effect=PermissionError("fixture spawn denied")),
+              patch.object(handler, "json") as respond):
+            handler.do_POST()
+        payload, code = respond.call_args.args
+        self.assertEqual(code, 503)
+        self.assertIn("fixture spawn denied", payload["error"])
+        result = rework.queue_view(self.story)["tasks"][0]
+        self.assertEqual((result["id"], result["status"]), (task["id"], "queued"))
 
     def test_rework_dry_run_adds_the_annotation_to_one_candidate(self):
         result = self.cli("comfyui", "--slug", self.slug, "--page", "9", "--preset", "qwen-q4", "--candidate",
@@ -623,7 +662,11 @@ class Pipeline(unittest.TestCase):
         self.cli("init_project",str(destination))
         self.assertTrue((destination/"serve.sh").is_file())
         self.assertTrue((destination/"workflows/qwen-q4-2ref.api.json").is_file())
-        self.cli("init_project",str(destination),success=False)
+        self.cli("init_project", str(destination), success=False)
+        nested = self.root / "pipeline" / "nested-book"
+        refused = self.cli("init_project", str(nested), success=False)
+        self.assertIn("outside the source directory", refused.stderr)
+        self.assertFalse(nested.exists())
 
     def test_comfy_submit_lost_response_keeps_id(self):
         class Fake:

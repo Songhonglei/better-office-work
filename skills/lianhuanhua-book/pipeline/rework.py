@@ -263,7 +263,12 @@ def run_one(story, server, timeout):
                             "--instruction", task["instruction"], "--padding", "96"])
         else:
             command.extend(["--candidate", "--revision-note", task["instruction"]])
-        process = subprocess.run(command, cwd=ROOT, text=True, capture_output=True)
+        try:
+            process = subprocess.run(command, cwd=ROOT, text=True, capture_output=True,
+                                     encoding="utf-8", errors="replace")
+        except OSError as exc:
+            detail = f"无法启动本机返工进程：{exc.strerror or exc}"
+            process = subprocess.CompletedProcess(command, 1, "", detail)
         return settle(story, task, process)
 
 

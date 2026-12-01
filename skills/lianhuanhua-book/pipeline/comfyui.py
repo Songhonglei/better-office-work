@@ -22,8 +22,9 @@ class NoRedirect(request.HTTPRedirectHandler):
 class Client:
     def __init__(self, base, *, sensitive=False):
         url = parse.urlsplit(base)
-        if url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1") or url.path not in ("", "/") or url.query or url.fragment or url.username:
-            raise ValueError("Use a local ComfyUI URL, e.g. http://127.0.0.1:8188")
+        if (url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1")
+                or url.path not in ("", "/") or url.query or url.fragment or url.username is not None):
+            raise ValueError("Use a local ComfyUI URL without credentials, e.g. http://127.0.0.1:8188")
         self.base = base.rstrip("/")
         self.sensitive = sensitive
         self.opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
@@ -333,7 +334,7 @@ def main():
     selection.add_argument("--all", action="store_true", help="Generate missing pages serially; skip existing or queued pages")
     p.add_argument("--output-node", help="Required for custom workflow, defaults to 8 for Qwen presets")
     p.add_argument("--server", help="Local ComfyUI URL (default: http://127.0.0.1:8188)")
-    p.add_argument("--seed", type=int, default=1000)
+    p.add_argument("--seed", type=int, help="Local ComfyUI base seed (default: 1000)")
     p.add_argument("--timeout", type=int, default=900)
     p.add_argument("--resume", action="store_true")
     p.add_argument("--candidate", action="store_true", help="Archive a proposed replacement without selecting it")
@@ -350,8 +351,10 @@ def main():
     p.add_argument("--budget-credits", type=int, help="Positive whole-credit reservation for an authorized GPT request")
     p.add_argument("--max-jobs", type=int, help="Maximum number of authorized paid submissions")
     args = p.parse_args()
-    if args.timeout <= 0 or args.seed < 0 or ((args.resume or args.candidate) and args.page is None):
-        p.error("Positive timeout, nonnegative seed and --page for resume required")
+    if args.timeout <= 0 or (args.seed is not None and args.seed < 0):
+        p.error("Use a positive timeout and a nonnegative local seed")
+    if (args.resume or args.candidate) and args.page is None:
+        p.error("--resume and --candidate require --page")
     if args.task_id:
         identifier(args.task_id, "task ID")
         if args.page is None or not (args.candidate or args.resume):
@@ -360,6 +363,8 @@ def main():
         p.error("Revision notes apply to new candidates and must be 1–2000 characters")
     story = load_story(args.slug, complete=False)
     gpt = args.preset == GPT_PRESET
+    if gpt and args.seed is not None:
+        p.error("--seed applies to local ComfyUI workflows. GPT Image does not use it")
     if not gpt and (args.estimate or args.allow_paid or any(
             value is not None for value in (args.model, args.quality, args.size, args.budget_credits, args.max_jobs))):
         p.error("GPT Image options require --preset gpt-image")
@@ -379,6 +384,8 @@ def main():
         from comfyui_gpt import run
         return run(args, story, numbers, Client, receive_image)
     args.server = args.server or "http://127.0.0.1:8188"
+    if args.seed is None:
+        args.seed = 1000
     client = Client(args.server)
     if not args.dry_run:
         client.call("/system_stats")

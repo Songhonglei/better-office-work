@@ -1,9 +1,6 @@
 ---
 name: lianhuanhua-book
 description: 将故事改编为可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、跨页连续性、逐页审图、候选稿修订和静态阅读器。可导入任意出图工具的成图，也可通过可用的 ComfyUI 工作流生成。
-license: MIT
-metadata:
-  version: "1.6.0"
 ---
 
 # 连环画故事书
@@ -11,7 +8,7 @@ metadata:
 ## 建立项目和分镜
 
 1. 确定作品范围、输出形式、画风、时代和画面比例。整册的 `page_count` 含封面，可以是整数或 `{"min":25,"max":30}`，默认 12–20 页。单张插图按单张范围处理。
-2. 在能访问项目文件并运行 Python 的环境，用 `python pipeline/init_project.py <新目录>` 从 Skill 目录初始化；之后在新目录工作。CLI 使用 Python 和 Pillow。已有项目继续使用原归档。如果当前只能处理文本，交付分镜、逐页提示词、参考图顺序和审图清单，供有文件权限的环境入档。
+2. 在能访问项目文件并运行 Python 的环境，用 `python pipeline/init_project.py <新目录>` 从 Skill 目录初始化，目标保存到 Skill 目录之外。进入项目后按 README 安装依赖，CLI 使用 Python 3.10+ 和 Pillow。已有项目继续使用原归档。如果当前只能处理文本，交付分镜、逐页提示词、参考图顺序和审图清单，供有文件权限的环境入档。
 3. 从 `stories/_template.json` 建分镜。每页指定 `who`，空镜用空数组。每个角色记录年龄、脸型、衣饰和视觉差异，定妆图放在 `assets/images/<slug>/cast/`。把关键情节画成可看见的动作、对象和结果。传统小人书默认 3:2 横版，默认本机生成 1248×832、交付 1536×1024，启用 `output.fit: "strict"`。以用户指定的画幅为准。 [故事结构](references/story-schema.md) · [逐页文案](references/storytelling.md)
 4. 把跨页细节写进 `continuity`，单页风险写进 `checks`。用 `samples` 选择会暴露主要风险的样张，例如有人物参考的画面、空镜和关键动作。启用 `sample_gate` 的作品先审并选定当前样张。通过 `python pipeline/make_prompts.py --slug <slug>` 输出逐页提示词，可用 `--page N` 指定单页。 [连续性](references/continuity.md) · [提示词经验](references/prompt-playbook.md)
 
@@ -26,4 +23,4 @@ metadata:
 - 逐页用 `progress.py ... checklist --page N` 对照分镜、参考图和相邻页。记录可见证据，包括人物视线对象、肢体方向、道具支点和空间关系。关键受伤场面按基调交代动作和伤势线索。未观察到的细节记为待核。通过后用 `approve --checks-file` 记录审核，需要修正时用 `reject` 并留下原因。
 - 修改共用或单页规则后，预览影响范围。保留原始生成图及历史版本，只为受影响页制作候选。固定机位、背景和人物姿态的局部修订可走本地 ComfyUI 蒙版；整页构图或动作链变化走整页候选。复审并对照局部后，用 `approve --version <候选> --select` 更新正式选稿。超时从保存的任务号续跑。 [审图工作台](references/review-workbench.md) · [续作和归档](references/pipeline.md)
 - 封面通常只展示书名和插图。正文左对齐，交稿前连读相邻三页，核对指代、因果和剧情揭晓时机。书架和阅读页保留真实署名与必要来源。 [文案和排版](references/storytelling.md)
-- 全册逐项通过后，运行 `python pipeline/verify.py --slug <slug> --require-approved` 与 `python pipeline/build_site.py --require-approved`，再用 `python pipeline/serve.py 8788` 预览。核对桌面与窄屏排版及翻页。按用户要求发布静态站。
+- 全册逐项通过后，运行 `python pipeline/verify.py --slug <slug> --require-approved` 与 `python pipeline/build_site.py --require-approved`，再用 `python pipeline/serve.py 8788` 预览。核对桌面与窄屏排版及翻页。测试窄屏批注、圈选或候选稿切换时，参照 [手机宽度实测](references/mobile-local-check.md)。按用户要求发布静态站。

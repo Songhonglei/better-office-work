@@ -40,6 +40,19 @@ python pipeline/build_site.py --require-approved
 python pipeline/serve.py 8788
 ```
 
+## 逐页审核记录
+
+`checklist --page N` 输出一个数组。复制该页对象的 `results`，把每项改为实际观察结果，保存为审核 JSON。可用 `--version` 查看候选稿的清单。若清单还有自定义检查，逐项加入同一个对象。
+
+```json
+{
+  "scene": {"status": "pass", "note": "画面可见山路通向树下，与分镜动作一致。"},
+  "composition": {"status": "pass", "note": "横幅画面两侧保留山坡景物，与邻页比例一致。"}
+}
+```
+
+批准要求所有规则的状态为 `pass`，并各自有可见观察记录。候选审核后加 `approve --version <版本> --select` 选用，正式阅读稿从建站命令更新。
+
 ## 进度恢复
 
 状态：missing、untracked、generating、pending、approved、rejected、stale、missing_or_changed。状态从指纹与选中图片实时判断，脚本退出和重启后保留记录。回退不会删除历史；过时版本仍是 stale。手工导入图片的提示词对应关系由导入者确认，历史输入来源记为 legacy-import。已有成品无版本记录时，重新导入原图、视觉审核后才能交付。原始图片保留，不在原文件上裁剪。

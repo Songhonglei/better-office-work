@@ -231,6 +231,40 @@ class Partner(unittest.TestCase):
         self.assertEqual(self.fake.requests[0]["prompt"]["1"]["inputs"]["model.images.image_3"], ["4", 0])
         self.assertIn("参考图 3 来自已审第 0 页", metadata["rendered_prompt"])
 
+    def test_seed_and_embedded_server_credentials_are_rejected_before_network(self):
+        args = ("--model", "gpt-image-2", "--quality", "medium", "--dry-run")
+        result = self.gpt(*args, "--seed", "0", success=False)
+        self.assertIn("GPT Image does not use it", result.stderr)
+        result = self.cli("comfyui", "--preset", "gpt-image", "--page", "0", *args,
+                          "--server", f"http://:{SECRET}@127.0.0.1:8188", success=False)
+        self.assertIn("without credentials", result.stderr)
+        self.assertEqual(self.fake.calls, [])
+
+    def test_external_symlink_references_stop_before_upload(self):
+        self.with_references(1)
+        outside = self.root / "unrelated.png"
+        outside.write_bytes(png((192, 128)))
+        cast = self.book / "cast/0.png"
+        cast.unlink()
+        cast.symlink_to(outside)
+        result = self.paid(page=1, success=False)
+        self.assertIn("this book's cast directory", result.stderr)
+        cast.unlink()
+        cast.write_bytes(outside.read_bytes())
+
+        version = self.cli("progress", "import", "--page", "0", "--file", str(outside)).stdout.strip()
+        self.cli("progress", "approve", "--page", "0", "--note", "Synthetic source approved")
+        self.story["pages"][1]["page_refs"] = [
+            {"page": 0, "version": version, "preserve": "the wall", "change": "add a figure"}]
+        self.save_story()
+        archived = self.book / "versions/000" / version / "render.jpg"
+        external_render = self.root / "unrelated-render.jpg"
+        archived.rename(external_render)
+        archived.symlink_to(external_render)
+        result = self.paid(page=1, success=False)
+        self.assertIn("this book's versions directory", result.stderr)
+        self.assertEqual(self.fake.calls, [])
+
     def test_unsupported_node_settings_never_upload(self):
         self.with_references(1)
         self.gpt("--model", "gpt-image-2", "--quality", "high", "--probe", page=1, success=False)
@@ -249,6 +283,8 @@ class Partner(unittest.TestCase):
         self.cli("comfyui", "--preset", "gpt-image", "--pages", "0", "1", "--server", self.server,
                  *base, "--allow-paid", "--budget-credits", "60", "--max-jobs", "2", success=False)
         self.fake.schemas[NODE]["price_badge"]["expr"] = "unreviewed price"
+        result = self.gpt(*base, "--probe", page=1, key="", success=False)
+        self.assertIn("node schema matches, but the local price badge changed", result.stderr)
         self.paid(page=1, success=False)
         self.assertEqual(self.fake.requests, [])
         self.assertEqual(self.fake.uploads, [])
