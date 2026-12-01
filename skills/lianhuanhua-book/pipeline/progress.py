@@ -7,6 +7,7 @@ import json
 import pathlib
 import uuid
 from contextlib import contextmanager
+from math import ceil, floor
 
 from PIL import Image, ImageOps
 from common import (IMAGES, atomic_bytes, atomic_json, expected_size, file_sha, generation_settings,
@@ -68,7 +69,39 @@ def canvas(story, page, raw):
     raise ValueError("Image exceeds max_kb even after compression; adjust output settings")
 
 
-def context(story, page):
+def page_reference_images(story, page):
+    """Return pinned archive metadata and the exact image bytes sent to the model."""
+    specs = page.get("page_refs", [])
+    if not specs:
+        return []
+    data = manifest(story)
+    images = []
+    for spec in specs:
+        number = spec["page"]
+        source = find_version(data["pages"].get(str(number), {"versions": []}), spec["version"])
+        info = dict(spec, source_sha256=None, sha256=None, suffix=".png" if "box" in spec else ".jpg")
+        content = None
+        if source and source["review"] == "approved":
+            path = version_dir(story, number, source) / "render.jpg"
+            if path.is_file():
+                raw = path.read_bytes()
+                if sha(raw) == source["image_sha256"]:
+                    info["source_sha256"] = source["image_sha256"]
+                    content = raw
+                    if "box" in spec:
+                        left, top, right, bottom = spec["box"]
+                        with Image.open(io.BytesIO(raw)) as image:
+                            bounds = (floor(left * image.width), floor(top * image.height),
+                                      ceil(right * image.width), ceil(bottom * image.height))
+                            out = io.BytesIO()
+                            image.crop(bounds).save(out, "PNG")
+                            content = out.getvalue()
+                    info["sha256"] = sha(content)
+        images.append((info, content))
+    return images
+
+
+def context(story, page, *, page_inputs=None):
     prompt = render_page(story, page)
     refs = {}
     names = pick_names(story, page)
@@ -78,6 +111,10 @@ def context(story, page):
             refs[c["name"]] = {"file": c["reference"], "sha256": file_sha(f) if f.is_file() else None}
     payload = {"prompt": prompt, "caption": page["caption"], "title": page["title"],
                "references": refs, "output": output_settings(story), "generation": generation_settings(story)}
+    if page.get("page_refs"):
+        if page_inputs is None:
+            page_inputs = page_reference_images(story, page)
+        payload["page_references"] = [info for info, _ in page_inputs]
     checks = visual_checks(story, page)
     if checks:
         payload["visual_checks"] = checks
@@ -110,9 +147,12 @@ def ingest(story, no, raw, backend="manual", metadata=None, select_version=True)
 
 def _ingest(story, no, raw, backend, metadata, select_version):
     page = get_page(story, no)
-    ctx, fingerprint = context(story, page)
+    page_inputs = page_reference_images(story, page)
+    ctx, fingerprint = context(story, page, page_inputs=page_inputs)
     if any(ref["sha256"] is None for ref in ctx["references"].values()):
         raise ValueError("A declared character reference is missing; add it or update the cast")
+    if any(content is None for _, content in page_inputs):
+        raise ValueError("A cross-page reference needs the intact archive of an approved version")
     data = manifest(story)
     row = entry(data, no)
     raw_digest = sha(raw)
@@ -150,6 +190,8 @@ def _ingest(story, no, raw, backend, metadata, select_version):
         if sha(original) != ref["sha256"]:
             raise ValueError("Character reference changed during import")
         atomic_bytes(folder / "references" / f"{i:02d}{source.suffix}", original)
+    for i, (info, content) in enumerate(page_inputs, len(ctx["references"]) + 1):
+        atomic_bytes(folder / "references" / f"{i:02d}{info['suffix']}", content)
     row["versions"].append(v)
     save(story, data)
     if select_version:
@@ -221,7 +263,7 @@ def checklist(story, pages, version_id=None):
         v = find_version(row, version_id)
         if version_id is not None and v is None:
             raise ValueError(f"Page {p['no']}: version not found")
-        fingerprint = context(story, p)[1]
+        ctx, fingerprint = context(story, p)
         current = v and v["context_sha256"] == fingerprint
         results = v.get("review_checks", {}) if current else {}
         rules = visual_checks(story, p)
@@ -231,6 +273,8 @@ def checklist(story, pages, version_id=None):
                            candidates=[x["id"] for x in row["versions"] if x["id"] != row["selected"]
                                        and x["review"] == "pending" and x["context_sha256"] == fingerprint],
                            job=row.get("job", {}).get("prompt_id")))
+        if ctx.get("page_references"):
+            output[-1]["page_references"] = ctx["page_references"]
     return output
 
 
@@ -240,7 +284,9 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("status")
     check = sub.add_parser("checklist", help="Read page rules, selected versions and visual findings as JSON")
-    check.add_argument("--page", type=int)
+    scope = check.add_mutually_exclusive_group()
+    scope.add_argument("--page", type=int)
+    scope.add_argument("--samples", action="store_true", help="Show declared sample pages and their approval status")
     check.add_argument("--version")
     imp = sub.add_parser("import")
     imp.add_argument("--page", type=int, required=True)
@@ -269,7 +315,10 @@ def main():
     elif args.command == "checklist":
         if args.version and args.page is None:
             parser.error("--version requires --page")
-        pages = story["pages"] if args.page is None else [get_page(story, args.page)]
+        if args.samples:
+            pages = [get_page(story, number) for number in story.get("samples", [])]
+        else:
+            pages = story["pages"] if args.page is None else [get_page(story, args.page)]
         print(json.dumps(checklist(story, pages, args.version), ensure_ascii=False, indent=2))
     elif args.command == "import":
         v = ingest(story, args.page, args.file.read_bytes(), args.backend,

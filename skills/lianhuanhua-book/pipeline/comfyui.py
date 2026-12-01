@@ -9,7 +9,7 @@ import uuid
 from urllib import request, parse, error
 
 from common import ROOT, generation_settings, get_page, identifier, load_story, output_settings, read_json, sha
-from progress import _ingest, book_dir, context, entry, locked, manifest, now, save, state
+from progress import _ingest, book_dir, context, entry, locked, manifest, now, page_reference_images, save, state
 
 TOKEN = re.compile(r"\{\{([a-zA-Z0-9_]+)\}\}")
 
@@ -33,10 +33,13 @@ class Client:
         return data if binary else json.loads(data)
 
     def upload(self, path):
+        return self.upload_bytes(path.read_bytes(), path.suffix.lower())
+
+    def upload_bytes(self, content, suffix):
         boundary = uuid.uuid4().hex
-        filename = sha(path.read_bytes())[:20] + path.suffix.lower()
+        filename = sha(content)[:20] + suffix
         data = (f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{filename}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
-                + path.read_bytes() + f'\r\n--{boundary}--\r\n'.encode())
+                + content + f'\r\n--{boundary}--\r\n'.encode())
         result = self.call("/upload/image", data, {"Content-Type": "multipart/form-data; boundary=" + boundary})
         return "/".join(x for x in (result.get("subfolder"), result["name"]) if x)
 
@@ -124,7 +127,8 @@ def prepare(template, values):
 
 
 def make_values(story, page, seed):
-    ctx, fingerprint = context(story, page)
+    page_inputs = page_reference_images(story, page)
+    ctx, fingerprint = context(story, page, page_inputs=page_inputs)
     values = dict(prompt=ctx["prompt"], seed=seed, width=ctx["generation"]["width"],
                   height=ctx["generation"]["height"],
                   negative=story.get("negative", ""),
@@ -135,7 +139,16 @@ def make_values(story, page, seed):
         if ref["sha256"] is not None:
             refs[key] = book_dir(story) / "cast" / ref["file"]
             values[key] = str(refs[key])
-    return values, refs, fingerprint
+    page_slots = {}
+    for index, (info, content) in enumerate(page_inputs, len(ctx["references"]) + 1):
+        if content is None:
+            raise ValueError(f"Page {info['page']} reference {info['version']} needs an intact, approved archive")
+        key = f"reference_{index}"
+        page_slots[key] = (info, content)
+        values[key] = f"page-{info['page']:03d}-{info['version']}{info['suffix']}"
+        values["prompt"] += (f"\n\n跨页实图参考 <image{index}>（第 {info['page']} 页）。"
+                             f"沿用：{info['preserve']} 本页变化：{info['change']}")
+    return values, refs, fingerprint, list(ctx["references"]), page_slots
 
 
 def submit_job(client, story, no, workflow, job):
@@ -193,15 +206,16 @@ def run_page(args, story, page, client, template, workflow_hash):
     data = manifest(story)
     row = entry(data, no)
     seed = args.seed + no
-    values, refs, fingerprint = make_values(story, page, seed)
+    values, refs, fingerprint, characters, page_slots = make_values(story, page, seed)
     feedback = getattr(args, "revision_note", None)
     task_id = getattr(args, "task_id", None)
     if feedback:
         values["prompt"] += f"\n\n本轮返工要求：{feedback}"
     rendered, used = prepare(template, values)
+    if page_slots.keys() - used:
+        raise ValueError("The workflow must consume every declared cross-page reference slot")
     if any(n["class_type"] == "TextEncodeQwenImage21" for n in template.values()):
-        ctx, _ = context(story, page)
-        subjects = [f"<image{i}> = {name}" for i, name in enumerate(ctx["references"], 1)
+        subjects = [f"<image{i}> = {name}" for i, name in enumerate(characters, 1)
                     if f"reference_{i}" in used]
         if subjects:
             values["prompt"] += "\nReference characters: " + "; ".join(subjects) + ". Keep their identity and clothing, compose a new scene."
@@ -235,14 +249,20 @@ def run_page(args, story, page, client, template, workflow_hash):
         # Upload only the reference inputs actually consumed by this workflow.
         for key in used & refs.keys():
             values[key] = client.upload(refs[key])
+        page_uploads = {}
+        for key, (info, content) in page_slots.items():
+            values[key] = client.upload_bytes(content, info["suffix"])
+            page_uploads[key] = dict(info, uploaded_as=values[key])
         rendered, _ = prepare(template, values)
         prompt_id = str(uuid.uuid4())
         job = {"prompt_id": prompt_id, "context_sha256": fingerprint,
                "workflow_sha256": workflow_hash, "seed": seed,
                "output_node": args.output_node, "server": args.server,
-               "reference_slots": sorted(used & refs.keys()),
+               "reference_slots": sorted(used & (refs.keys() | page_slots.keys())),
                "rendered_prompt": values["prompt"], "submitted_at": now(),
                "candidate": getattr(args, "candidate", False), "mode": "generation"}
+        if page_uploads:
+            job["cross_page_references"] = page_uploads
         if task_id:
             job["task_id"] = task_id
         models = [n["inputs"]["unet_name"] for n in rendered.values() if "unet_name" in n["inputs"]]
@@ -253,13 +273,26 @@ def run_page(args, story, page, client, template, workflow_hash):
     finish_job(story, no, job, raw, metadata)
 
 
+def check_sample_gate(story, numbers):
+    if not story.get("sample_gate") or set(numbers).issubset(story["samples"]):
+        return
+    data = manifest(story)
+    waiting = []
+    for number in story["samples"]:
+        status, _ = state(story, get_page(story, number), data)
+        if status != "approved":
+            waiting.append(f"{number:02d} ({status})")
+    if waiting:
+        raise ValueError("Review and select the current sample versions first: " + ", ".join(waiting))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--slug", required=True)
     workflow_selection = p.add_mutually_exclusive_group(required=True)
     workflow_selection.add_argument("--workflow", type=pathlib.Path)
     workflow_selection.add_argument("--preset", choices=("qwen-q4", "qwen-q6"),
-                                    help="Select local Qwen 0–3 character reference workflows automatically")
+                                    help="Select local Qwen workflows with up to 3 total references")
     selection = p.add_mutually_exclusive_group(required=True)
     selection.add_argument("--page", type=int)
     selection.add_argument("--pages", type=int, nargs="+", help="Generate the requested missing pages in order")
@@ -297,6 +330,8 @@ def main():
         p.error("Choose one or more unique pages; --samples requires story.samples")
     for number in numbers:
         get_page(story, number)
+    if (args.pages or args.all) and not (args.dry_run or args.probe):
+        check_sample_gate(story, numbers)
     if not args.dry_run:
         client.call("/system_stats")
     for number in numbers:
@@ -308,9 +343,9 @@ def main():
         workflow = args.workflow
         if args.preset:
             ctx, _ = context(story, page)
-            count = len(ctx["references"])
+            count = len(ctx["references"]) + len(page.get("page_refs", []))
             if count > 3 or any(v["sha256"] is None for v in ctx["references"].values()):
-                raise ValueError("Qwen presets need 0–3 existing character references; use a custom workflow otherwise")
+                raise ValueError("Qwen presets need 0–3 existing character and cross-page references in total")
             workflow = ROOT / "workflows" / f"{args.preset}-{count}ref.api.json"
         template = read_json(workflow)
         workflow_hash = sha(workflow.read_bytes())
@@ -318,7 +353,7 @@ def main():
             if any(value % 32 for value in generation_settings(story).values()):
                 raise ValueError("Strict Qwen presets require generation width and height divisible by 32")
             if count:
-                # Use the character image as visual guidance and sample on the story canvas.
+                # Use supplied images as visual guidance and sample on the story canvas.
                 # The encoder's own latent size otherwise follows the first reference image.
                 template["4"]["inputs"].pop("vae")
                 template["100"] = {

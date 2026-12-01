@@ -65,41 +65,56 @@ def region_mask(story, page, row, version_id, box):
     return mask
 
 
-def enqueue(story, number, version, note_id, rank=3, preset="qwen-q4", scope="page", box=None):
+def prepare_task(story, ledger, data, number, version, note, rank, preset, scope, box):
+    """Prepare a queue item and its optional mask. The caller holds the project lock."""
     page = get_page(story, number)
     rank = priority(rank)
     if preset not in ("qwen-q4", "qwen-q6"):
         raise ValueError("请选择本机 Q4 或 Q6 工作流")
     if scope not in ("page", "local") or (scope == "page" and box is not None):
         raise ValueError("请选择返工范围")
+    row = entry(ledger, number)
+    if not isinstance(version, str) or not find_version(row, version):
+        raise ValueError("批注对应的图片版本不存在")
+    existing = next((task for task in data["tasks"] if task["page"] == number
+                     and task["annotation"] == note["id"] and task["source_version"] == version
+                     and task.get("scope", "page") == scope and task.get("box") == box
+                     and task["preset"] == preset and task["instruction"] == note["text"]
+                     and task["status"] not in ("cancelled", "failed", "stale")), None)
+    if existing:
+        return existing, None, False
+    tid = uuid.uuid4().hex
+    task = dict(id=tid, page=number, source_version=version, annotation=note["id"], instruction=note["text"],
+                scope=scope, detail=note.get("detail"), status="queued", priority=rank, preset=preset,
+                seed=int(tid[:8], 16), context_sha256=context(story, page)[1], created=now(), runs=0)
+    mask = None
+    if scope == "local":
+        mask = png(region_mask(story, page, row, version, box))
+        task.update(box=box, mask=f"rework-masks/{tid}.png", mask_sha256=sha(mask))
+    data["tasks"].append(task)
+    return task, mask, True
+
+
+def store_prepared_tasks(story, data, prepared):
+    for task, mask, created in prepared:
+        if created and mask is not None:
+            atomic_bytes(book_dir(story) / task["mask"], mask)
+    atomic_json(queue_path(story), data)
+
+
+def enqueue(story, number, version, note_id, rank=3, preset="qwen-q4", scope="page", box=None):
+    get_page(story, number)
     with locked(story):
-        row = entry(manifest(story), number)
-        if not isinstance(version, str) or not find_version(row, version):
-            raise ValueError("批注对应的图片版本不存在")
         notes_file = book_dir(story) / "workbench.json"
         notes = read_json(notes_file).get("notes", {}).get(str(number), []) if notes_file.is_file() else []
         note = next((item for item in notes if item["id"] == note_id and item["version"] == version), None)
         if not note:
             raise ValueError("找不到这个版本的批注")
         data = queue_data(story)
-        existing = next((task for task in data["tasks"] if task["annotation"] == note_id and task.get("scope", "page") == scope
-                         and task.get("box") == box and task["preset"] == preset
-                         and task["status"] not in ("cancelled", "failed", "stale")), None)
-        if existing:
-            return existing
-        tid = uuid.uuid4().hex
-        task = dict(id=tid, page=number, source_version=version, annotation=note_id, instruction=note["text"], scope=scope,
-                    detail=note.get("detail"), status="queued", priority=rank, preset=preset,
-                    seed=int(tid[:8], 16), context_sha256=context(story, page)[1], created=now(), runs=0)
-        if scope == "local":
-            mask = region_mask(story, page, row, version, box)
-            target = book_dir(story) / "rework-masks" / (tid + ".png")
-            content = png(mask)
-            atomic_bytes(target, content)
-            task.update(box=box, mask=str(target.relative_to(book_dir(story))), mask_sha256=sha(content))
-        data["tasks"].append(task)
-        atomic_json(queue_path(story), data)
-        return task
+        prepared = prepare_task(story, manifest(story), data, number, version, note, rank, preset, scope, box)
+        if prepared[2]:
+            store_prepared_tasks(story, data, [prepared])
+        return prepared[0]
 
 
 def change_task(story, task_id, *, rank=None, cancel=False):

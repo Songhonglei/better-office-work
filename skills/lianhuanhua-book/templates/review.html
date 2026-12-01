@@ -95,9 +95,21 @@
   </main>
   <dialog id="rework-dialog" aria-labelledby="rework-dialog-title">
     <form id="rework-form">
-      <div class="dialog-heading"><h2 id="rework-dialog-title">加入返工队列</h2><button id="close-rework" type="button">关闭</button></div>
+      <div class="dialog-heading"><h2 id="rework-dialog-title">预览返工影响</h2><button id="close-rework" type="button">关闭</button></div>
       <p id="origin-note"></p>
-      <div class="dialog-controls">
+      <label for="impact-mode">改动类型</label>
+      <select id="impact-mode">
+        <option value="page">修这页的插图</option><option value="caption">修改旁白</option><option value="detail">调整跨页细节</option>
+      </select>
+      <div class="impact-edit" id="impact-edit" hidden>
+        <label for="impact-detail" id="impact-detail-label">共用细节</label>
+        <select id="impact-detail"></select>
+        <details id="impact-before"><summary>查看原内容</summary><p id="impact-before-text"></p></details>
+        <label for="impact-text" id="impact-text-label">修改内容</label>
+        <textarea id="impact-text" rows="3" maxlength="2000"></textarea>
+        <label id="match-caption"><input type="checkbox" id="image-matches"> 已核对阅读稿，原图能表达新旁白</label>
+      </div>
+      <div class="dialog-controls" id="rework-model-controls">
         <label>修改范围 <select id="rework-scope"><option value="local">局部修订</option><option value="page">整页重画</option></select></label>
         <label>模型 <select id="rework-preset"><option value="qwen-q4">Q4</option><option value="qwen-q6">Q6</option></select></label>
       </div>
@@ -106,7 +118,12 @@
         <div id="region-target"><img id="region-image" alt="批注对应的原稿" draggable="false"><div id="region-box" hidden></div></div>
         <button type="button" id="clear-region">重选范围</button>
       </div>
-      <button type="submit" id="add-rework-confirm" class="primary">加入队列</button>
+      <div class="impact-actions">
+        <button type="button" id="preview-impact" class="primary">预览影响</button>
+      </div>
+      <p id="impact-status" role="status" hidden></p>
+      <ol id="impact-pages" aria-label="受影响页面" hidden></ol>
+      <button type="submit" id="add-rework-confirm" class="primary" hidden disabled>将勾选页加入队列</button>
     </form>
   </dialog>
 </body>

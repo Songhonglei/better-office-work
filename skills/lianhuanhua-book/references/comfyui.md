@@ -13,7 +13,7 @@
 | `{{seed}}` | 基础 seed + 页号，数值 |
 | `{{width}}` / `{{height}}` | 输出画幅，数值 |
 | `{{output_prefix}}` | 按书和页区分的输出名称 |
-| `{{reference_1}}` / `{{reference_2}}` / `{{reference_3}}` | 该页已声明 reference 的角色图，按 cast 顺序；调用 upload/image 后填入 LoadImage 输入 |
+| `{{reference_1}}` / `{{reference_2}}` / `{{reference_3}}` | 按 `cast` 顺序取角色图，再按 `page_refs` 顺序取同册参考图，上传后填入 `LoadImage` |
 
 工作流必须自行包含有效的参考图条件节点（例如已测试过的模型专用编辑或参考条件图节点）。仅上传人物图并不能自动保证模型使用参考图。text-to-image 工作流不应放 reference 占位符；多人物与纯风景场景可选择不同工作流。请使用 batch_size=1 并选择实际 SaveImage 输出节点。示例 workflows/example.api.json 仅说明格式，不假定你安装了其中的 checkpoint。
 
@@ -28,7 +28,7 @@ python pipeline/comfyui.py --slug my-book --page 0 --preset qwen-q4
 python pipeline/comfyui.py --slug my-book --page 1 --preset qwen-q6
 ```
 
-预设根据该页角色声明的 reference 自动选择工作流，输出节点为 8，参考图按 cast 顺序与角色名字绑定。新模板的 `output.fit: "strict"` 让有参考图和无参考图的页都按 `generation` 的宽高采样。人物参考由视觉编码器读取，独立采样画布保持分镜指定的横幅。生成宽和高须为 32 的倍数。旧的补边模式仍沿用 992 的参考分辨率和第一张参考图的比例。
+预设根据角色与跨页参考的总数自动选择工作流，输出节点为 8，最多三张。新模板的 `output.fit: "strict"` 让有参考图和无参考图的页都按 `generation` 的宽高采样。参考图由视觉编码器读取，独立采样画布保持分镜指定的横幅。生成宽和高须为 32 的倍数。旧的补边模式仍沿用 992 的参考分辨率和第一张参考图的比例。
 
 如仅需验证接口，可在新项目中复制 `stories/_smoke.example.json` 为 `stories/smoke-book.json`，按上方命令将 slug 改为 smoke-book，先测试第 0 页。它是开发用两页草稿，并非完整成书。
 
@@ -52,6 +52,34 @@ python pipeline/comfyui.py --slug my-book --page 3 --workflow workflows/my.api.j
 ```
 
 批量只处理缺失页，逐页串行，跳过已有图与尚未恢复的任务。整页返工用 `--page N --candidate`，在 `progress checklist` 中可找到候选。任务提交前记录 UUID prompt ID、工作流指纹、seed、参考图槽及上下文；接收输出时记录服务器给出的排队和执行时间。`--resume` 只查原任务 ID。旧服务若自行生成不同 ID，则在收到响应后记录服务器 ID；响应丢失时应先检查队列。任务已确认失败且服务器不再运行时，用 `progress forget-job --page N --note "原因"` 保留异常记录并允许重试。
+
+### 跨页实图参考和样张验收
+
+先查来源页的已批准版本。以《画皮》第 13 页为例，从第 12 页阅读图裁出门楣、挂点和拂尘。参考区尽量避开需要变化的部分和无关人物。将下方 `approved-id` 替换为来源归档版本号，再把 `page_refs` 写入目标页。
+
+```json
+{
+  "page_refs": [{
+    "page": 12,
+    "version": "approved-id",
+    "box": [0.52, 0.017, 0.752, 0.922],
+    "preserve": "同一竖纹木门、门楣木钉、短绳、短直竹柄和向下垂的白马尾。",
+    "change": "门板近闭，只留细缝，遮住床、灯和帐。女郎在外侧台阶处仰望。"
+  }]
+}
+```
+
+省略 `box` 时使用归档整图。生成时校验来源图哈希，把实图和本页变化一起送进工作流。候选保存来源页、源版本、图像哈希及实际使用的参考图副本。实图参考提供视觉约束，验收时仍要逐项对照。自定义工作流须连接声明的跨页参考槽。
+
+验收时分别记录道具数量、连接点和本页的场景变化。《画皮》第 13 页的 Q6 样张画出了近闭的寝门，同时画出了两个女郎和两柄拂尘，悬挂点也移到了门环。该候选已退回。看清门缝和室内是否被遮住，再逐项对照第 12 页的木钉、短绳、竹柄和白马尾。
+
+在故事中设置 `samples` 和 `sample_gate: true` 后，先用 `--samples` 补缺。已有样张需要重试时，用 `--page N --candidate`。用下列命令查看样张现状，按 `checks` 记录可见证据后选择通过的版本。待选、过期或未通过的样张会拦住含其它页的 `--pages` 和 `--all` 提交。单页候选和只读探测仍可运行。
+
+```bash
+python pipeline/progress.py --slug my-book checklist --samples
+python pipeline/comfyui.py --slug my-book --page 13 --preset qwen-q6 --candidate --dry-run
+python pipeline/comfyui.py --slug my-book --page 13 --preset qwen-q6 --candidate
+```
 
 ## 4. 局部修订
 

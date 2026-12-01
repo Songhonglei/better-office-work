@@ -130,7 +130,8 @@ def detail_rules(story, page):
 
 
 def visual_checks(story, page):
-    return BASE_CHECKS | detail_rules(story, page) if "continuity" in story else {}
+    sample = story.get("sample_gate") and page["no"] in story.get("samples", [])
+    return BASE_CHECKS | detail_rules(story, page) if "continuity" in story or sample else {}
 
 
 def page_numbers(values, count, name):
@@ -188,6 +189,9 @@ def validate_story(story, slug, complete=True):
         raise ValueError("A finished book must have 12–20 pages, including cover")
     continuity = shared_rules(story.get("continuity", {}), len(pages))
     page_numbers(story.get("samples", []), len(pages), "samples")
+    if "sample_gate" in story and (type(story["sample_gate"]) is not bool
+                                  or (story["sample_gate"] and not story.get("samples"))):
+        raise ValueError("sample_gate requires a nonempty samples list when enabled")
     for i, p in enumerate(pages):
         if not isinstance(p, dict):
             raise ValueError(f"Page {i} must be an object")
@@ -223,6 +227,24 @@ def validate_story(story, slug, complete=True):
             if (not isinstance(box, list) or len(box) != 4 or any(type(v) not in (int, float) for v in box)
                     or not (0 <= box[0] < box[2] <= 1 and 0 <= box[1] < box[3] <= 1)):
                 raise ValueError(f"Page {i}: review_focus boxes use normalized left, top, right, bottom")
+        references = p.get("page_refs", [])
+        if not isinstance(references, list):
+            raise ValueError(f"Page {i}: page_refs must be an array")
+        for ref in references:
+            if (not isinstance(ref, dict) or not {"page", "version", "preserve", "change"} <= ref.keys()
+                    or ref.keys() - {"page", "version", "preserve", "change", "box"}):
+                raise ValueError(f"Page {i}: page_refs need page, version, preserve and change")
+            page_numbers([ref["page"]], len(pages), f"Page {i} reference")
+            if ref["page"] == i:
+                raise ValueError(f"Page {i}: a cross-page reference must come from another page")
+            identifier(ref["version"], "reference version")
+            text_field(ref, "preserve")
+            text_field(ref, "change")
+            if "box" in ref:
+                box = ref["box"]
+                if (not isinstance(box, list) or len(box) != 4 or any(type(v) not in (int, float) for v in box)
+                        or not (0 <= box[0] < box[2] <= 1 and 0 <= box[1] < box[3] <= 1)):
+                    raise ValueError(f"Page {i}: page_refs box uses normalized left, top, right, bottom")
         if "who" in p:
             who = p["who"]
             if (not isinstance(who, list) or any(not isinstance(n, str) or n not in names for n in who)

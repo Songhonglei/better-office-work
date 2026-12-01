@@ -15,6 +15,7 @@ import uuid
 from PIL import Image
 
 from common import ROOT, atomic_json, detail_rules, file_sha, get_page, load_story, read_json
+from impact import apply_preview, preview
 from progress import book_dir, entry, find_version, locked, manifest, now, version_dir
 from rework import ACTIVE, change_task, enqueue, queue_view
 
@@ -60,9 +61,10 @@ def book_view(story):
             label = shared.get("label", key) if isinstance(shared, dict) else key
             common_rule = shared["rule"] if isinstance(shared, dict) else shared
             detail = details.setdefault(key, dict(id=key, label=label, rule=common_rule, pages=[]))
+            detail["shared"] = key in story.get("continuity", {})
             page_rule = page.get("track", {}).get(key, "") if shared else rule
             detail["pages"].append(dict(no=number, rule=page_rule, has_crop=key in page.get("review_focus", {})))
-        pages.append(dict(no=number, title=page["title"], caption=page["caption"] if number else "",
+        pages.append(dict(no=number, title=page["title"], caption=page["caption"] if number or page.get("show_caption") else "",
                           selected=choice["id"] if choice else None, baseline=row["selected"],
                           versions=versions, notes=state["notes"].get(str(number), []), details=list(rules)))
     reader = f"/read/{story['slug']}/" if (ROOT / "site/read" / story["slug"] / "index.html").is_file() else None
@@ -227,6 +229,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             command = json.loads(self.rfile.read(length))
             story = load_story(self.slug, complete=False)
             if self.path == "/api/rework":
+                if isinstance(command, dict) and command.get("action") == "preview":
+                    return self.json(preview(story, command))
+                if isinstance(command, dict) and command.get("action") == "apply-preview":
+                    return self.json(apply_preview(self.slug, command))
                 return self.json(change_queue(story, command))
             change_review(story, command)
             return self.json(book_view(story))

@@ -119,6 +119,20 @@ input[type=checkbox] { accent-color: var(--seal); }
 #region-target img { display: block; width: 100%; height: auto; user-select: none; }
 #region-box { position: absolute; pointer-events: none; border: 2px solid #076d5e; box-shadow: 0 0 0 100vmax #1d333b50; }
 #clear-region, #add-rework-confirm { justify-self: start; }
+.impact-edit { display: grid; gap: 6px; }
+#impact-mode, #impact-detail { justify-self: start; max-width: 100%; }
+#impact-text { box-sizing: border-box; width: 100%; min-height: 84px; resize: vertical; }
+#impact-before { overflow-wrap: anywhere; color: var(--muted); }
+#impact-before p { margin: 4px 0; }
+.impact-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+#impact-status { font-size: 13px; color: var(--muted); }
+#impact-status.error { color: var(--seal); }
+#impact-pages { margin: 0; list-style: none; padding: 0; }
+.impact-row { border-top: 1px solid var(--rule); padding: 8px 0; overflow-wrap: anywhere; }
+.impact-row label { display: flex; align-items: flex-start; gap: 6px; }
+.impact-row p, .impact-row a { font-size: 13px; }
+.impact-row p { padding-left: 21px; color: var(--muted); }
+.impact-row a { display: inline-block; margin-left: 21px; }
 
 @media (max-width: 940px) {
   .page-work { grid-template-columns: minmax(0, 1fr); }

@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 import comfyui
 import comfyui_edit
 import common
+import impact
 import progress
 import make_prompts
 import review_workbench
@@ -84,6 +85,60 @@ class Pipeline(unittest.TestCase):
         self.assertIn('id="p11"', read.read_text())
         self.assertTrue((self.root/"site/assets"/self.slug/"011.jpg").exists())
         self.assertFalse((self.root/"site/assets"/self.slug/"progress.json").exists())
+
+    def test_impact_caption_previews_review_and_reuses_exact_original_after_confirmation(self):
+        self.fill_processed()
+        self.approve_all()
+        row = progress.manifest(self.story)["pages"]["1"]
+        source = progress.find_version(row)
+        review_workbench.change_review(self.story, dict(action="annotate", page=1, version=source["id"],
+                                                      message="澄清旁白所指的物件"))
+        note = review_workbench.review_state(self.story)["notes"]["1"][0]
+        request = dict(page=1, version=source["id"], note=note["id"], mode="caption", text="新的旁白。")
+        before = {p: p.read_bytes() for p in (self.path, self.images / "progress.json", self.images / "001.jpg")}
+        preview = impact.preview(self.story, request)
+        self.assertEqual(preview["rows"][0]["recommendation"], "review")
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        with self.assertRaisesRegex(ValueError, "先核对"):
+            impact.apply_preview(self.slug, dict(request, token=preview["token"], selected=[1]))
+        request["image_matches"] = True
+        preview = impact.preview(self.story, request)
+        result = impact.apply_preview(self.slug, dict(request, token=preview["token"], selected=[1]))
+        revised = common.load_story(self.slug)
+        self.assertEqual(revised["pages"][1]["caption"], "新的旁白。")
+        status, picked = progress.state(revised, revised["pages"][1])
+        self.assertEqual((status, picked["id"]), ("approved", result["version"]))
+        self.assertEqual(picked["raw_sha256"], source["raw_sha256"])
+        self.assertEqual((self.images / "001.jpg").read_bytes(), before[self.images / "001.jpg"])
+        self.assertTrue((progress.version_dir(revised, 1, source) / "original.image").is_file())
+        self.assertFalse(rework.queue_path(revised).exists())
+
+    def test_impact_shared_detail_previews_all_pages_and_queues_only_current_selection(self):
+        self.story["continuity"] = {"whisk": {"rule": "旧挂法", "pages": [2, 3, 4]}}
+        self.save_story()
+        self.fill_processed()
+        ledger = progress.manifest(self.story)
+        source = ledger["pages"]["2"]["selected"]
+        review_workbench.change_review(self.story, dict(action="annotate", page=2, version=source,
+                                                      detail="whisk", message="核对挂点"))
+        note = review_workbench.review_state(self.story)["notes"]["2"][0]
+        request = dict(page=2, version=source, note=note["id"], mode="detail", detail="whisk",
+                       scope="page", preset="qwen-q6", text="新挂法")
+        preview = impact.preview(self.story, request)
+        self.assertEqual([r["page"] for r in preview["rows"]], [2, 3, 4])
+        self.assertTrue(all(r["recommendation"] == "review" for r in preview["rows"]))
+        self.assertFalse(rework.queue_path(self.story).exists())
+        with self.assertRaisesRegex(ValueError, "只选择"):
+            impact.apply_preview(self.slug, dict(request, token=preview["token"], selected=[5]))
+        result = impact.apply_preview(self.slug, dict(request, token=preview["token"], selected=[3]))
+        queued = rework.queue_data(self.story)["tasks"]
+        self.assertEqual([t["page"] for t in queued], [3])
+        self.assertEqual(result["tasks"], [queued[0]["id"]])
+        self.assertEqual(queued[0]["source_version"], ledger["pages"]["3"]["selected"])
+        self.assertEqual(queued[0]["proposed_rule"], "新挂法")
+        self.assertEqual(common.load_story(self.slug)["continuity"], self.story["continuity"])
+        with self.assertRaisesRegex(ValueError, "重新预览"):
+            impact.apply_preview(self.slug, dict(request, token=preview["token"], selected=[3]))
 
     def test_caption_layout_preserves_visual_approvals(self):
         self.story["pages"][0]["caption"] = "Cover caption by request only"
@@ -326,6 +381,55 @@ class Pipeline(unittest.TestCase):
         self.assertLess(result.stdout.index(f"{self.slug}/003"), result.stdout.index(f"{self.slug}/000"))
         self.assertNotIn(f"{self.slug}/001", result.stdout)
         self.assertFalse((self.images / "progress.json").exists())
+
+    def test_cross_page_reference_uses_pinned_approved_archive_and_snapshots_crop(self):
+        source = progress.ingest(self.story, 0, png("gray"))
+        self.story["cast"][0]["reference"] = "alice.png"
+        path = self.images / "cast" / "alice.png"
+        path.parent.mkdir()
+        path.write_bytes(png())
+        page = self.story["pages"][1]
+        page["page_refs"] = [{"page": 0, "version": source["id"], "box": [.25, .25, .75, .75],
+                              "preserve": "timber lintel and hanging loop", "change": "close the door"}]
+        self.save_story()
+        command = ("comfyui", "--slug", self.slug, "--page", "1", "--preset", "qwen-q4", "--dry-run")
+        self.assertIn("approved archive", self.cli(*command, success=False).stderr)
+        progress.review(self.story, 0, "approved", "Synthetic reference")
+        progress.ingest(self.story, 0, png("black"))
+        graph = json.loads(self.cli(*command).stdout)
+        self.assertEqual(graph["4"]["inputs"]["images.image_2"], ["10", 0])
+        self.assertEqual(graph["10"]["inputs"]["image"], f"page-000-{source['id']}.png")
+        self.assertIn("close the door", graph["4"]["inputs"]["prompt"])
+        self.assertIn("<image2>", graph["4"]["inputs"]["prompt"])
+        result = progress.ingest(self.story, 1, png("blue"), select_version=False)
+        ref = result["context"]["page_references"][0]
+        self.assertEqual(ref["source_sha256"], source["image_sha256"])
+        crop = progress.version_dir(self.story, 1, result) / "references" / "02.png"
+        self.assertEqual(common.file_sha(crop), ref["sha256"])
+        with Image.open(crop) as image:
+            self.assertEqual(image.size, (160, 128))
+            self.assertEqual(image.getpixel((20, 20)), (128, 128, 128))
+        archive = progress.version_dir(self.story, 0, source) / "render.jpg"
+        archive.write_bytes(b"changed")
+        self.assertIn("intact, approved archive", self.cli(*command, success=False).stderr)
+
+    def test_opt_in_sample_gate_blocks_batch_before_server_call_until_approved(self):
+        self.story.update(samples=[1], sample_gate=True)
+        self.save_story()
+        progress.ingest(self.story, 1, png())
+        result = self.cli("comfyui", "--slug", self.slug, "--preset", "qwen-q4", "--pages", "2",
+                          "--server", "http://127.0.0.1:1", success=False)
+        self.assertIn("01 (pending)", result.stderr)
+        checklist = self.cli("progress", "--slug", self.slug, "checklist", "--samples")
+        self.assertEqual([row["page"] for row in json.loads(checklist.stdout)], [1])
+        checks = {key: {"status": "pass", "note": "Synthetic visual check"}
+                  for key in common.visual_checks(self.story, self.story["pages"][1])}
+        self.assertEqual(set(checks), {"scene", "composition"})
+        progress.review(self.story, 1, "approved", "Synthetic sample", checks)
+        comfyui.check_sample_gate(self.story, [2])
+        self.story["pages"][1]["scene"] += " changed"
+        with self.assertRaisesRegex(ValueError, "01 \\(stale\\)"):
+            comfyui.check_sample_gate(self.story, [2])
 
     def test_local_edit_composes_only_within_mask(self):
         base = Image.new("RGB", (320, 256), "white")

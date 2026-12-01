@@ -4,6 +4,7 @@ const $ = id => document.getElementById(id);
 let book, pageNo = 0, shown, compared, detailId, pin, picking = false, busy = false, noticeTimer;
 let queue = { worker_active: false, tasks: [] }, queueBusy = false;
 let activeTask, cropView = false, dialogNote, region, dragStart;
+let impactResult, impactBusy = false, impactEpoch = 0;
 
 const taskStatus = { queued: "待运行", running: "运行中", paused: "可续跑", candidate_ready: "候选稿待审",
     failed: "失败", stale: "分镜已变更", cancelled: "已撤回" };
@@ -254,9 +255,10 @@ function paintRegion() {
         [box.style.left, box.style.top, box.style.width, box.style.height] =
             [region[0], region[1], region[2] - region[0], region[3] - region[1]].map(v => `${v * 100}%`);
     }
-    const local = $("rework-scope").value === "local";
+    const drawing = $("impact-mode").value !== "caption";
+    const local = drawing && $("rework-scope").value === "local";
     $("region-picker").hidden = !local;
-    $("add-rework-confirm").disabled = local && (!region || region[2] - region[0] < .01 || region[3] - region[1] < .01);
+    $("preview-impact").disabled = impactBusy || (local && (!region || region[2] - region[0] < .01 || region[3] - region[1] < .01));
     $("region-status").textContent = region ? "已圈选范围，可拖动重选。" : "在图上拖动，框住要修改的部分。";
 }
 
@@ -267,8 +269,115 @@ function openScope(page, note) {
     $("region-image").src = imageUrl(page.no, note.version);
     $("rework-scope").value = "local";
     $("rework-preset").value = "qwen-q4";
-    paintRegion();
+    $("impact-mode").value = "page";
+    $("impact-mode").querySelector('[value="caption"]').disabled = !page.no && !page.caption;
+    const details = book.details.filter(d => d.shared && d.pages.some(p => p.no === page.no));
+    $("impact-detail").replaceChildren(...details.map(d => option(d.id, d.label)));
+    $("impact-mode").querySelector('[value="detail"]').disabled = !details.length;
+    if (details.some(d => d.id === note.detail)) $("impact-detail").value = note.detail;
+    changeImpactMode();
     $("rework-dialog").showModal();
+}
+
+function impactMessage(text, error = false) {
+    const label = $("impact-status");
+    label.textContent = text;
+    label.hidden = !text;
+    label.classList.toggle("error", error);
+}
+
+function clearImpact() {
+    impactEpoch++;
+    impactResult = undefined;
+    $("impact-pages").hidden = true;
+    $("impact-pages").replaceChildren();
+    $("add-rework-confirm").hidden = true;
+    $("add-rework-confirm").disabled = true;
+    impactMessage("");
+    paintRegion();
+}
+
+function changeImpactMode() {
+    const mode = $("impact-mode").value;
+    const caption = mode === "caption";
+    $("impact-edit").hidden = mode === "page";
+    $("impact-detail").hidden = $("impact-detail-label").hidden = mode !== "detail";
+    $("match-caption").hidden = !caption;
+    $("rework-model-controls").hidden = caption;
+    $("image-matches").checked = false;
+    $("impact-before").open = false;
+    $("impact-text-label").textContent = caption ? "新旁白" : "本轮拟用的共用要求";
+    const original = caption ? book.pages[dialogNote.page].caption
+        : book.details.find(d => d.id === $("impact-detail").value)?.rule || "";
+    $("impact-before-text").textContent = original;
+    $("impact-text").value = original;
+    if (mode === "detail") $("rework-scope").value = "page";
+    clearImpact();
+}
+
+function impactRequest() {
+    const mode = $("impact-mode").value;
+    const scope = $("rework-scope").value;
+    return { ...dialogNote, mode, scope, preset: $("rework-preset").value,
+        box: mode !== "caption" && scope === "local" ? region?.map(n => Number(n.toFixed(6))) : null,
+        text: $("impact-text").value, detail: $("impact-detail").value, image_matches: $("image-matches").checked };
+}
+
+async function impactCall(request) {
+    const reply = await fetch("/api/rework", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request) });
+    const result = await reply.json();
+    if (!reply.ok) throw new Error(result.error);
+    return result;
+}
+
+function updateImpactSelection() {
+    const checked = $("impact-pages").querySelectorAll("input:checked:not(:disabled)").length;
+    $("add-rework-confirm").disabled = impactBusy || !impactResult || !checked;
+}
+
+function displayImpact(view) {
+    const list = $("impact-pages");
+    const label = { caption: "只改文案 · 复用原图", review: "需要复审", page: "建议整页重画", local: "建议局部修图" };
+    list.replaceChildren(...view.rows.map(row => {
+        const item = node("li", undefined, "impact-row");
+        item.dataset.page = row.page;
+        const title = node("label");
+        const select = node("input");
+        select.type = "checkbox";
+        select.value = row.page;
+        select.disabled = Boolean(row.blocked || (view.mode === "caption" && row.recommendation === "review"));
+        select.addEventListener("change", updateImpactSelection);
+        title.append(select, node("strong", pageLabel(book.pages[row.page])));
+        const action = view.mode === "detail" ? (row.scope === "local" ? "勾选后局部修图" : "勾选后整页重画") : "";
+        item.append(title, node("p", [row.reason, label[row.recommendation], action, taskStatus[row.phase] || "暂无任务"].filter(Boolean).join(" · ")));
+        if (row.detail) item.append(node("p", row.detail));
+        if (row.blocked) item.append(node("p", row.blocked));
+        if (row.version) {
+            const link = node("a", "查看原图");
+            link.href = imageUrl(row.page, row.version);
+            link.target = "_blank";
+            link.rel = "noopener";
+            item.append(link);
+        }
+        return item;
+    }));
+    list.hidden = false;
+    const button = $("add-rework-confirm");
+    button.textContent = view.mode === "caption" ? "保存旁白并复用原图" : "将勾选页加入队列";
+    button.hidden = !view.rows.some(row => !row.blocked && (view.mode !== "caption" || row.recommendation === "caption"));
+    impactMessage(view.mode === "detail" ? `${view.rows.length} 页需核对。勾选要加入队列的页。`
+        : `${view.rows.length} 页受影响。`);
+    $("impact-status").scrollIntoView({ block: "nearest" });
+}
+
+function setImpactBusy(value) {
+    impactBusy = value;
+    for (const id of ["close-rework", "impact-mode", "impact-detail", "impact-text", "image-matches", "rework-scope", "rework-preset", "clear-region"]) {
+        $(id).disabled = value;
+    }
+    paintRegion();
+    updateImpactSelection();
 }
 
 function regionPoint(event) {
@@ -278,11 +387,11 @@ function regionPoint(event) {
 }
 
 $("region-target").addEventListener("pointerdown", e => {
-    if (!$("region-image").naturalWidth) return;
+    if (impactBusy || !$("region-image").naturalWidth) return;
     dragStart = regionPoint(e);
     region = [...dragStart, ...dragStart];
     e.currentTarget.setPointerCapture(e.pointerId);
-    paintRegion();
+    clearImpact();
 });
 $("region-target").addEventListener("pointermove", e => {
     if (!dragStart) return;
@@ -293,18 +402,60 @@ $("region-target").addEventListener("pointermove", e => {
 for (const event of ["pointerup", "pointercancel"]) {
     $("region-target").addEventListener(event, () => { dragStart = undefined; });
 }
-$("rework-scope").addEventListener("change", paintRegion);
-$("clear-region").addEventListener("click", () => { region = undefined; paintRegion(); });
+$("rework-scope").addEventListener("change", clearImpact);
+$("rework-preset").addEventListener("change", clearImpact);
+$("impact-mode").addEventListener("change", changeImpactMode);
+$("impact-detail").addEventListener("change", changeImpactMode);
+$("impact-text").addEventListener("input", clearImpact);
+$("image-matches").addEventListener("change", clearImpact);
+$("clear-region").addEventListener("click", () => { region = undefined; clearImpact(); });
 $("close-rework").addEventListener("click", () => $("rework-dialog").close());
+$("rework-dialog").addEventListener("cancel", e => { if (impactBusy) e.preventDefault(); });
+$("preview-impact").addEventListener("click", async () => {
+    clearImpact();
+    const epoch = impactEpoch;
+    setImpactBusy(true);
+    try {
+        const result = await impactCall({ action: "preview", ...impactRequest() });
+        if (epoch !== impactEpoch) return;
+        impactResult = result;
+        displayImpact(result);
+    } catch (error) {
+        if (epoch === impactEpoch) impactMessage(error.message, true);
+    } finally {
+        setImpactBusy(false);
+    }
+});
 $("rework-form").addEventListener("submit", async e => {
     e.preventDefault();
-    const scope = $("rework-scope").value;
-    const box = scope === "local" ? region?.map(n => Number(n.toFixed(6))) : null;
-    $("add-rework-confirm").disabled = true;
-    if (await updateQueue({ action: "enqueue", ...dialogNote, scope, box, preset: $("rework-preset").value }, "已加入返工队列")) {
+    if (!impactResult || impactBusy) return;
+    const selected = [...$("impact-pages").querySelectorAll("input:checked:not(:disabled)")].map(input => Number(input.value));
+    if (!selected.length) return;
+    setImpactBusy(true);
+    try {
+        const result = await impactCall({ action: "apply-preview", ...impactRequest(), token: impactResult.token, selected });
         $("rework-dialog").close();
-        $("rework").scrollIntoView({ block: "start" });
-    } else paintRegion();
+        clearImpact();
+        if (result.applied === "caption") {
+            const response = await fetch("/api/book");
+            const current = await response.json();
+            if (!response.ok) throw new Error(current.error);
+            book = current;
+            shown = result.version;
+            render();
+            notify("旁白已保存，原图已复用");
+        } else {
+            await fetchQueue();
+            notify(`${result.pages.length} 页已加入队列`);
+            $("rework").scrollIntoView({ block: "start" });
+        }
+    } catch (error) {
+        clearImpact();
+        impactMessage(error.message, true);
+        if (!$("rework-dialog").open) notify(error.message, true);
+    } finally {
+        setImpactBusy(false);
+    }
 });
 
 function renderQueue() {
