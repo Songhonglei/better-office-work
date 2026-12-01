@@ -276,6 +276,11 @@ def review(story, no, decision, note, checks=None, version_id=None, promote=Fals
             save(story, data)
 
 
+def pending_candidates(row, fingerprint):
+    return [v["id"] for v in row["versions"] if v["id"] != row["selected"]
+            and v["review"] == "pending" and v["context_sha256"] == fingerprint]
+
+
 def checklist(story, pages, version_id=None):
     data = manifest(story)
     output = []
@@ -292,8 +297,7 @@ def checklist(story, pages, version_id=None):
         output.append(dict(page=p["no"], title=p["title"], selected=row["selected"], status=status,
                            version=v["id"] if v else None, current=bool(current), rules=rules,
                            results={key: results.get(key, {"status": "unverified", "note": ""}) for key in rules},
-                           candidates=[x["id"] for x in row["versions"] if x["id"] != row["selected"]
-                                       and x["review"] == "pending" and x["context_sha256"] == fingerprint],
+                           candidates=pending_candidates(row, fingerprint),
                            job=row.get("job", {}).get("prompt_id")))
         if ctx.get("page_references"):
             output[-1]["page_references"] = ctx["page_references"]

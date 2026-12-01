@@ -16,7 +16,7 @@ from PIL import Image
 
 from common import ROOT, atomic_json, detail_rules, file_sha, get_page, load_story, read_json
 from impact import apply_preview, preview
-from progress import book_dir, entry, find_version, locked, manifest, now, version_dir
+from progress import book_dir, context, entry, find_version, locked, manifest, now, pending_candidates, version_dir
 from rework import ACTIVE, change_task, enqueue, queue_view
 
 
@@ -48,6 +48,10 @@ def book_view(story):
         number = page["no"]
         row = entry(ledger, number)
         choice = active_version(row, state["choices"].get(str(number)))
+        candidates = []
+        if any(v["review"] == "pending" and v["id"] != row["selected"] for v in row["versions"]):
+            _, fingerprint = context(story, page)
+            candidates = pending_candidates(row, fingerprint)
         versions = []
         for v in row["versions"]:
             meta = v.get("metadata", {})
@@ -66,7 +70,8 @@ def book_view(story):
             detail["pages"].append(dict(no=number, rule=page_rule, has_crop=key in page.get("review_focus", {})))
         pages.append(dict(no=number, title=page["title"], caption=page["caption"] if number or page.get("show_caption") else "",
                           selected=choice["id"] if choice else None, baseline=row["selected"],
-                          versions=versions, notes=state["notes"].get(str(number), []), details=list(rules)))
+                          versions=versions, candidates=candidates, notes=state["notes"].get(str(number), []),
+                          details=list(rules)))
     reader = f"/read/{story['slug']}/" if (ROOT / "site/read" / story["slug"] / "index.html").is_file() else None
     return dict(title=story["title"], reader=reader, pages=pages,
                 details=[detail for detail in details.values() if len(detail["pages"]) > 1])

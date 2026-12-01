@@ -100,7 +100,7 @@ function renderRail() {
         const tasks = queue.tasks.filter(t => t.page === page.no);
         if (filter === "notes") return page.notes.some(n => !n.resolved);
         if (filter === "working") return tasks.some(t => ["queued", "running", "paused"].includes(t.status));
-        if (filter === "candidate") return tasks.some(awaiting);
+        if (filter === "candidate") return page.candidates.length || tasks.some(awaiting);
         return true;
     });
     rail.replaceChildren(...pages.map(page => {
@@ -223,10 +223,24 @@ function render() {
     $("page-title").textContent = pageLabel(page);
     $("previous").disabled = pageNo === 0;
     $("next").disabled = pageNo === book.pages.length - 1;
+    updateReviewShortcut();
     renderRail();
     renderProof(page);
     renderNotes(page);
     renderDetails();
+}
+
+function showImportedCandidate(number, version) {
+    changePage(number);
+    shown = version;
+    $("compare").checked = true;
+    history.replaceState(null, "", `#p${number}~${version}`);
+    render();
+    $("artwork").scrollIntoView({ block: "start" });
+}
+
+function updateReviewShortcut() {
+    $("next-to-review").disabled = !(book.pages.some(page => page.candidates.length) || queue.tasks.some(awaiting));
 }
 
 async function viewCandidate(task) {
@@ -467,7 +481,7 @@ function renderQueue() {
     $("rework-status").textContent = queue.worker_active ? "正在处理一页" : queue.tasks.length ? `${waiting} 项待运行` : "可从任一批注加入返工任务。";
     const actionable = queue.tasks.filter(t => ["queued", "running", "paused"].includes(t.status) || awaiting(t)).length;
     $("queue-count").textContent = actionable ? `(${actionable})` : "";
-    $("next-to-review").disabled = !queue.tasks.some(awaiting);
+    updateReviewShortcut();
     $("rework-tasks").replaceChildren(...queue.tasks.map(task => {
         const li = node("li", undefined, "rework-task");
         li.dataset.task = task.id;
@@ -601,9 +615,18 @@ $("run-rework").addEventListener("click", () => updateQueue({ action: "run" }, "
 $("toggle-region").addEventListener("click", () => { cropView = !cropView; picking = false; renderProof(currentPage()); renderNotes(currentPage()); });
 $("page-filter").addEventListener("change", renderRail);
 $("next-to-review").addEventListener("click", () => {
-    const candidates = queue.tasks.filter(awaiting).sort((a, b) => a.page - b.page || b.created.localeCompare(a.created));
-    const next = candidates.find(t => t.page > pageNo) || candidates[0];
-    if (next) viewCandidate(next);
+    const tasks = queue.tasks.filter(awaiting);
+    const candidates = book.pages.flatMap(page => {
+        const queued = tasks.filter(task => task.page === page.no);
+        const imported = page.versions
+            .filter(version => page.candidates.includes(version.id) && !queued.some(task => task.candidate === version.id))
+            .map(version => ({page: page.no, candidate: version.id, created: version.created}));
+        return [...queued, ...imported];
+    }).sort((a, b) => a.page - b.page || b.created.localeCompare(a.created));
+    const next = candidates.find(item => item.page > pageNo) || candidates[0];
+    if (!next) return;
+    if (next.id) viewCandidate(next);
+    else showImportedCandidate(next.page, next.candidate);
 });
 for (const button of document.querySelectorAll("[data-jump]")) {
     button.addEventListener("click", () => $(button.dataset.jump).scrollIntoView({ block: "start" }));
@@ -626,9 +649,12 @@ async function openBook() {
         $("work-tabs").hidden = false;
         const match = /^#p(\d+)(?:~([a-f0-9]+))?$/.exec(location.hash);
         const deepTask = match && queue.tasks.find(t => t.page === Number(match[1]) && t.id === match[2] && t.candidate);
-        changePage(match && book.pages[Number(match[1])] ? Number(match[1]) : 0);
+        const number = match && book.pages[Number(match[1])] ? Number(match[1]) : 0;
+        const deepVersion = match && book.pages[number].versions.find(v => v.id === match[2]);
+        changePage(number);
         renderQueue();
         if (deepTask) await viewCandidate(deepTask);
+        else if (deepVersion) showImportedCandidate(number, deepVersion.id);
         setInterval(() => { if (!document.hidden) fetchQueue(); }, 1700);
     } catch (error) {
         notify(error.message || "工作台加载失败", true);
