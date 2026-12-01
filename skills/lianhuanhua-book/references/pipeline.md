@@ -11,6 +11,7 @@ assets/images/<slug>/
   prompts/NN.txt               当前提示词
   progress.json                 页级状态、细节审核、选中版本、ComfyUI 任务与时间
   edit-inputs/<job-id>/        局部裁图、蒙版、输入工作流、模型输出
+  partner-jobs/<job-id>/      Partner Node 的请求快照与下载图
   versions/NNN/<version-id>/
     original.image             原始生成文件（原字节）
     render.jpg                 输出成品
@@ -27,7 +28,7 @@ site/                          仅构建产物
 python pipeline/make_prompts.py --slug my-book
 python pipeline/make_prompts.py --slug my-book --page 3
 python pipeline/post_process.py --slug my-book
-python pipeline/progress.py --slug my-book import --page 3 --file candidate.png --backend imagegen
+python pipeline/progress.py --slug my-book import --page 3 --file candidate.png --backend manual --candidate
 python pipeline/progress.py --slug my-book status
 python pipeline/progress.py --slug my-book checklist --page 3
 python pipeline/progress.py --slug my-book versions --page 3
@@ -36,14 +37,14 @@ python pipeline/progress.py --slug my-book rollback --page 3 --version VERSION
 python pipeline/progress.py --slug my-book approve --page 3 --note "逐项核对通过" --checks-file review-03.json
 python pipeline/verify.py --slug my-book --require-approved
 python pipeline/build_site.py --require-approved
-./serve.sh 8788
+python pipeline/serve.py 8788
 ```
 
 ## 进度恢复
 
 状态：missing、untracked、generating、pending、approved、rejected、stale、missing_or_changed。状态从指纹与选中图片实时判断，脚本退出和重启后保留记录。回退不会删除历史；过时版本仍是 stale。手工导入图片的提示词对应关系由导入者确认，历史输入来源记为 legacy-import。已有成品无版本记录时，重新导入原图、视觉审核后才能交付。原始图片保留，不在原文件上裁剪。
 
-重复相同原始页码会在写入前报错。ComfyUI 每次推理一张图，等待时可以审完工页。用命令行操作进度和版本目录，保持系统写入协调。ComfyUI 超时后按任务 ID 续作，服务器明确不再运行该任务时才使用 `forget-job`。
+重复相同原始页码会在写入前报错。ComfyUI 每次推理一张图，等待时可以审完工页。用命令行操作进度和版本目录，保持系统写入协调。ComfyUI 超时后按任务 ID 续作。本地 Qwen 任务可在确认已结束后使用 `forget-job`。Partner Node 任务在核对终止状态和账务后用 `settle-paid` 结案。
 
 ## 验收、预览、发布
 
@@ -52,6 +53,8 @@ python pipeline/build_site.py --require-approved
 把 site/ 目录作为静态站部署，部署前使用 --require-approved，不自动发布。页面使用 0 封面、连续正文、深链接 #p12。网站不复制原图、定妆照、工作流或版本记录。
 
 ## 迁移
+
+- 在副本更新 `pipeline/`、`templates/` 和 `workflows/` 中的运行文件。自定义工作流、样式和模板保留后逐项合并。保留故事、图片、`progress.json`、版本归档和待跑任务。用 `status` 对照原选稿和审核状态，成书后再切换正式项目。
 
 - 方图画册重制为原生横版时，保留旧项目，在新目录复制分镜及角色参考。把生成与交付设为同宽高比，启用 `output.fit: "strict"`，再跑横版样张和逐页审图。导入会检查旧方图的比例。
 

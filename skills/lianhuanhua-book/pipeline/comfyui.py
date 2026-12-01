@@ -11,15 +11,22 @@ from urllib import request, parse, error
 from common import ROOT, generation_settings, get_page, identifier, load_story, output_settings, read_json, sha
 from progress import _ingest, book_dir, context, entry, locked, manifest, now, page_reference_images, save, state
 
+GPT_PRESET = "gpt-image"
 TOKEN = re.compile(r"\{\{([a-zA-Z0-9_]+)\}\}")
 
+class NoRedirect(request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class Client:
-    def __init__(self, base):
+    def __init__(self, base, *, sensitive=False):
         url = parse.urlsplit(base)
         if url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1") or url.path not in ("", "/") or url.query or url.fragment or url.username:
             raise ValueError("Use a local ComfyUI URL, e.g. http://127.0.0.1:8188")
         self.base = base.rstrip("/")
-        self.opener = request.build_opener(request.ProxyHandler({}))
+        self.sensitive = sensitive
+        self.opener = request.build_opener(request.ProxyHandler({}), NoRedirect())
 
     def call(self, route, body=None, headers=None, binary=False):
         req = request.Request(self.base + route, data=body, headers=headers or {})
@@ -27,10 +34,22 @@ class Client:
             with self.opener.open(req, timeout=30) as response:
                 data = response.read()
         except error.HTTPError as e:
+            if self.sensitive:
+                e.close()
+                raise RuntimeError(f"ComfyUI HTTP {e.code}") from None
             raise RuntimeError(f"ComfyUI HTTP {e.code}: {e.read(4000).decode(errors='replace')}") from e
         except OSError as e:
+            if self.sensitive:
+                raise RuntimeError(f"Cannot reach local ComfyUI at {self.base}") from None
             raise RuntimeError(f"Cannot reach local ComfyUI at {self.base}: {e}") from e
-        return data if binary else json.loads(data)
+        if binary:
+            return data
+        try:
+            return json.loads(data)
+        except (ValueError, UnicodeError):
+            if not self.sensitive:
+                raise
+            raise RuntimeError("Invalid JSON from local ComfyUI") from None
 
     def upload(self, path):
         return self.upload_bytes(path.read_bytes(), path.suffix.lower())
@@ -43,10 +62,16 @@ class Client:
         result = self.call("/upload/image", data, {"Content-Type": "multipart/form-data; boundary=" + boundary})
         return "/".join(x for x in (result.get("subfolder"), result["name"]) if x)
 
-    def submit(self, workflow, prompt_id):
-        payload = json.dumps({"prompt": workflow, "client_id": uuid.uuid4().hex, "prompt_id": prompt_id}).encode()
-        result = self.call("/prompt", payload, {"Content-Type": "application/json"})
-        if result.get("node_errors") or not result.get("prompt_id"):
+    def submit(self, workflow, prompt_id, *, account_key=None):
+        payload = {"prompt": workflow, "client_id": uuid.uuid4().hex, "prompt_id": prompt_id}
+        if account_key is not None:
+            if not self.sensitive:
+                raise ValueError("Use the sensitive ComfyUI client for Partner Node authentication")
+            payload["extra_data"] = {"api_key_comfy_org": account_key}
+        result = self.call("/prompt", json.dumps(payload).encode(), {"Content-Type": "application/json"})
+        if not isinstance(result, dict) or result.get("node_errors") or not result.get("prompt_id"):
+            if self.sensitive:
+                raise RuntimeError("ComfyUI did not confirm the Partner Node job")
             raise RuntimeError("ComfyUI rejected workflow: " + json.dumps(result, ensure_ascii=False))
         return result["prompt_id"]
 
@@ -77,6 +102,7 @@ class Client:
                     raise ValueError(f"{label}: expected a number")
                 if spec in ("INT", "FLOAT") and not options.get("min", value) <= value <= options.get("max", value):
                     raise ValueError(f"{label}: {value!r} is outside the server's supported range")
+        return schemas
 
     def wait(self, prompt_id, timeout, interval=2):
         deadline = time.monotonic() + timeout
@@ -86,6 +112,8 @@ class Client:
                 record = history[prompt_id]
                 status = record.get("status", {})
                 if status.get("status_str") == "error":
+                    if self.sensitive:
+                        raise RuntimeError("ComfyUI reported Partner Node execution failure")
                     raise RuntimeError("ComfyUI reported execution failure: " + json.dumps(status)[:4000])
                 if status.get("completed") or record.get("outputs"):
                     return record
@@ -230,6 +258,8 @@ def run_page(args, story, page, client, template, workflow_hash):
         print(f"Page {no:02d}: server node, choice and range checks passed (no generation)")
         return
     job = row.get("job")
+    if job and job.get("provider_route") == "comfy_partner":
+        raise ValueError("Resume this Partner Node job with --preset gpt-image")
     if job and not args.resume:
         raise ValueError(f"Page {no} already has job {job['prompt_id']}; use --resume")
     if args.resume:
@@ -245,7 +275,10 @@ def run_page(args, story, page, client, template, workflow_hash):
             raise ValueError("Resume using the original server and output node")
     else:
         if isinstance(client, Client):
-            client.probe(rendered)
+            schemas = client.probe(rendered)
+            if any(info.get("api_node") or info.get("category", "").startswith(("partner/", "api/"))
+                   for info in schemas.values()):
+                raise ValueError("Partner Nodes require the guarded gpt-image preset")
         # Upload only the reference inputs actually consumed by this workflow.
         for key in used & refs.keys():
             values[key] = client.upload(refs[key])
@@ -291,15 +324,15 @@ def main():
     p.add_argument("--slug", required=True)
     workflow_selection = p.add_mutually_exclusive_group(required=True)
     workflow_selection.add_argument("--workflow", type=pathlib.Path)
-    workflow_selection.add_argument("--preset", choices=("qwen-q4", "qwen-q6"),
-                                    help="Select local Qwen workflows with up to 3 total references")
+    workflow_selection.add_argument("--preset", choices=("qwen-q4", "qwen-q6", GPT_PRESET),
+                                    help="Select a local Qwen preset or the experimental GPT Image Partner Node")
     selection = p.add_mutually_exclusive_group(required=True)
     selection.add_argument("--page", type=int)
     selection.add_argument("--pages", type=int, nargs="+", help="Generate the requested missing pages in order")
     selection.add_argument("--samples", action="store_true", help="Generate only the story's declared missing samples")
     selection.add_argument("--all", action="store_true", help="Generate missing pages serially; skip existing or queued pages")
     p.add_argument("--output-node", help="Required for custom workflow, defaults to 8 for Qwen presets")
-    p.add_argument("--server", default="http://127.0.0.1:8188")
+    p.add_argument("--server", help="Local ComfyUI URL (default: http://127.0.0.1:8188)")
     p.add_argument("--seed", type=int, default=1000)
     p.add_argument("--timeout", type=int, default=900)
     p.add_argument("--resume", action="store_true")
@@ -309,6 +342,13 @@ def main():
     preview = p.add_mutually_exclusive_group()
     preview.add_argument("--dry-run", action="store_true")
     preview.add_argument("--probe", action="store_true", help="Check server nodes, choices and numeric ranges without queueing")
+    preview.add_argument("--estimate", action="store_true", help="Show the Partner Node price estimate without queueing")
+    p.add_argument("--model", help="GPT Image model ID")
+    p.add_argument("--quality", choices=("low", "medium", "high"), help="GPT Image quality")
+    p.add_argument("--size", help="GPT Image size as WIDTHxHEIGHT")
+    p.add_argument("--allow-paid", action="store_true", help="Explicitly authorize a new paid submission")
+    p.add_argument("--budget-credits", type=int, help="Positive whole-credit reservation for an authorized GPT request")
+    p.add_argument("--max-jobs", type=int, help="Maximum number of authorized paid submissions")
     args = p.parse_args()
     if args.timeout <= 0 or args.seed < 0 or ((args.resume or args.candidate) and args.page is None):
         p.error("Positive timeout, nonnegative seed and --page for resume required")
@@ -319,19 +359,27 @@ def main():
     if args.revision_note and (args.resume or not args.candidate or not args.revision_note.strip() or len(args.revision_note) > 2000):
         p.error("Revision notes apply to new candidates and must be 1–2000 characters")
     story = load_story(args.slug, complete=False)
+    gpt = args.preset == GPT_PRESET
+    if not gpt and (args.estimate or args.allow_paid or any(
+            value is not None for value in (args.model, args.quality, args.size, args.budget_credits, args.max_jobs))):
+        p.error("GPT Image options require --preset gpt-image")
     if not args.preset and not args.output_node:
         p.error("Custom workflow requires --output-node")
     if args.preset and not args.output_node:
         args.output_node = "8"
-    client = Client(args.server)
     numbers = ([args.page] if args.page is not None else story.get("samples", []) if args.samples else
                args.pages if args.pages else [p["no"] for p in story["pages"]])
     if not numbers or len(set(numbers)) != len(numbers):
         p.error("Choose one or more unique pages; --samples requires story.samples")
     for number in numbers:
         get_page(story, number)
-    if (args.pages or args.all) and not (args.dry_run or args.probe):
+    if (args.pages or args.all) and not (args.dry_run or args.probe or args.estimate):
         check_sample_gate(story, numbers)
+    if gpt:
+        from comfyui_gpt import run
+        return run(args, story, numbers, Client, receive_image)
+    args.server = args.server or "http://127.0.0.1:8188"
+    client = Client(args.server)
     if not args.dry_run:
         client.call("/system_stats")
     for number in numbers:

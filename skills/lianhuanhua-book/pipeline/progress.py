@@ -6,7 +6,7 @@ import io
 import json
 import pathlib
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from math import ceil, floor
 
 from PIL import Image, ImageOps
@@ -33,11 +33,15 @@ def save(story, data):
 
 
 @contextmanager
-def locked(story):
+def locked(story, filename=".progress.lock", *, nonblocking=False):
     directory = book_dir(story)
     directory.mkdir(parents=True, exist_ok=True)
-    with (directory / ".progress.lock").open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with (directory / filename).open("a") as lock:
+        flags = fcntl.LOCK_EX | (fcntl.LOCK_NB if nonblocking else 0)
+        try:
+            fcntl.flock(lock, flags)
+        except BlockingIOError:
+            raise ValueError("Another Partner Node command is active in this book") from None
         yield
 
 
@@ -163,9 +167,16 @@ def _ingest(story, no, raw, backend, metadata, select_version):
     ):
         if not any(x["raw_sha256"] == raw_digest and x["context_sha256"] == fingerprint for x in row["versions"]):
             raise ValueError("Raw image was generated under an older prompt; regenerate or explicitly import and review")
-    task_id = (metadata or {}).get("task_id")
-    existing = next((v for v in row["versions"] if v["raw_sha256"] == raw_digest and v["context_sha256"] == fingerprint
-                     and (not task_id or v.get("metadata", {}).get("task_id") == task_id)), None)
+    metadata = metadata or {}
+    task_id = metadata.get("task_id")
+    if metadata.get("provider_route") == "comfy_partner":
+        existing = next((v for v in row["versions"] if v["metadata"].get("prompt_id") == metadata["prompt_id"]
+                         and v["metadata"].get("provider_route") == "comfy_partner"), None)
+        if existing and (existing["raw_sha256"] != raw_digest or existing["context_sha256"] != fingerprint):
+            raise ValueError("Paid job is already archived with different inputs or output")
+    else:
+        existing = next((v for v in row["versions"] if v["raw_sha256"] == raw_digest and v["context_sha256"] == fingerprint
+                         and (not task_id or v.get("metadata", {}).get("task_id") == task_id)), None)
     if existing:
         # A rerun of the legacy batch must not undo a newer manual selection.
         if backend == "legacy-import" and selected and selected["id"] != existing["id"]:
@@ -178,7 +189,7 @@ def _ingest(story, no, raw, backend, metadata, select_version):
     jpg = canvas(story, page, raw)
     v = dict(id=uuid.uuid4().hex[:12], created=now(), backend=backend,
              raw_sha256=raw_digest, image_sha256=sha(jpg), context_sha256=fingerprint,
-             context=ctx, metadata=metadata or {}, review="pending")
+             context=ctx, metadata=metadata, review="pending")
     folder = version_dir(story, no, v)
     # Keep the exact original bytes; the format is recorded by the image itself.
     atomic_bytes(folder / "original.image", raw)
@@ -292,7 +303,8 @@ def main():
     imp.add_argument("--page", type=int, required=True)
     imp.add_argument("--file", type=pathlib.Path, required=True)
     imp.add_argument("--backend", default="manual")
-    for name in ("approve", "reject", "versions", "rollback", "forget-job"):
+    imp.add_argument("--candidate", action="store_true", help="Keep the existing page selection")
+    for name in ("approve", "reject", "versions", "rollback", "forget-job", "settle-paid"):
         p = sub.add_parser(name)
         p.add_argument("--page", required=True, type=int)
         if name in ("approve", "reject"):
@@ -305,13 +317,21 @@ def main():
             p.add_argument("--version", required=True)
         if name == "forget-job":
             p.add_argument("--note", required=True, help="Confirm server job is no longer running")
+        if name == "settle-paid":
+            p.add_argument("--billing", required=True, choices=("charged", "not-charged"))
+            p.add_argument("--note", required=True, help="Record how terminal task and billing status were confirmed")
     args = parser.parse_args()
     story = load_story(args.slug, complete=False)
     if args.command == "status":
         data = manifest(story)
         for p in story["pages"]:
             status, v = state(story, p, data)
-            print(f"{p['no']:02d} {p['title']}: {status} {v['id'] if v else ''}")
+            job = data["pages"].get(str(p["no"]), {}).get("job", {})
+            partner = ""
+            if job.get("provider_route") == "comfy_partner":
+                partner = (f" [gpt-image {job['status']}, {job['prompt_id']}, "
+                           f"{job['reserved_credits']} credits reserved]")
+            print(f"{p['no']:02d} {p['title']}: {status} {v['id'] if v else ''}{partner}")
     elif args.command == "checklist":
         if args.version and args.page is None:
             parser.error("--version requires --page")
@@ -322,7 +342,7 @@ def main():
         print(json.dumps(checklist(story, pages, args.version), ensure_ascii=False, indent=2))
     elif args.command == "import":
         v = ingest(story, args.page, args.file.read_bytes(), args.backend,
-                   {"source_file": args.file.name})
+                   {"source_file": args.file.name}, select_version=not args.candidate)
         print(v["id"])
     elif args.command in ("approve", "reject"):
         results = read_json(args.checks_file) if args.checks_file else None
@@ -330,17 +350,27 @@ def main():
                results, args.version, getattr(args, "select", False))
     else:
         get_page(story, args.page)
-        with locked(story):
+        paid_lock = locked(story, ".partner.lock", nonblocking=True) if args.command == "settle-paid" else nullcontext()
+        with paid_lock, locked(story):
             data = manifest(story)
             row = entry(data, args.page)
             if args.command == "versions":
                 for v in row["versions"]:
                     print(v["id"], v["created"], v["backend"], v["review"],
                           "(selected)" if row["selected"] == v["id"] else "")
-            elif args.command == "forget-job":
-                if not row.get("job"):
-                    raise ValueError("No saved job to forget")
-                row.setdefault("abandoned_jobs", []).append(dict(row.pop("job"), reason=args.note, abandoned=now()))
+            elif args.command in ("forget-job", "settle-paid"):
+                job = row.get("job")
+                if not job or not args.note.strip():
+                    raise ValueError("A saved job and a reconciliation note are required")
+                paid = job.get("provider_route") == "comfy_partner"
+                if paid and args.command == "forget-job":
+                    raise ValueError("Use settle-paid only after confirming the job has stopped and reconciling billing")
+                if not paid and args.command == "settle-paid":
+                    raise ValueError("No saved Partner Node job to settle")
+                record = dict(row.pop("job"), reason=args.note, abandoned=now())
+                if paid:
+                    record["billing_status"] = args.billing
+                row.setdefault("abandoned_jobs", []).append(record)
                 save(story, data)
             else:
                 v = find_version(row, args.version)
