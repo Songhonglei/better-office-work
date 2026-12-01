@@ -1,13 +1,14 @@
 # workbuddy-checkin-daemon
 
-> WorkBuddy「Buddy 加油站」每日签到 + 派猫猫旅行全自动闭环 —— **token 不落地**，跨 Windows / macOS / Linux。
+> WorkBuddy「Buddy 加油站」每日签到 + 派猫猫旅行 + 成长计划活跃地图连登奖励全自动闭环 —— **token 不落地**，跨 Windows / macOS / Linux。
 
-路径：`skills/workbuddy-checkin-daemon` ｜ 版本：v1.0.2 ｜ 许可：MIT
+路径：`skills/workbuddy-checkin-daemon` ｜ 版本：v1.1.0 ｜ 许可：MIT
 
 ## Features
 
 - **签到**：查状态 → 未签则领取，接口幂等，重复运行不会重复发积分
 - **派猫猫旅行**：`arrived` 自动领旅行积分、`idle` 自动选地点派遣（含每日上限判断）
+- **活跃地图领奖**：7 / 14 / 28 天连登奖励，解锁就自动兑换；补登卡按保守策略使用，补不满不消耗
 - **零凭据**：不读、不解密、不传输任何 token；走客户端 wbipc 本地通道，由守护进程代发请求
 - **零依赖**：纯 Python 标准库（3.8+），不需要 `pip install`
 - **跨平台**：Windows 命名管道 / macOS / Linux Unix socket 同一份代码
@@ -49,11 +50,17 @@ dir %USERPROFILE%\.workbuddy\wbipc\endpoint.json # Windows
 ## 快速开始
 
 ```bash
-# 签到 + 派猫猫旅行全自动闭环（默认）
+# 签到 + 派猫猫旅行 + 活跃地图领奖（默认）
 python3 ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py
 
-# 只签到，跳过旅行
+# 只签到 + 活跃地图领奖，跳过旅行
 python3 ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py --no-travel
+
+# 只签到 + 旅行，跳过活跃地图
+python3 ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py --no-growth
+
+# 限制本次最多消耗几张补登卡（默认 2）
+python3 ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py --max-makeup 1
 ```
 
 Windows 把 `python3` 换成 `python`、路径换成 `%USERPROFILE%\.workbuddy\...`。
@@ -74,13 +81,20 @@ Windows `%USERPROFILE%\.workbuddy\binaries\python\versions\*\python.exe`。
 | `balance` | 当前积分余额（接口返回时才有） |
 | `travel.state` | `idle` 空闲 / `traveling` 旅行中 / `arrived` 已到达待领取 |
 | `travel.auto_log` | 本次旅行闭环实际动作（领取 / 派遣 / 跳过原因） |
+| `growth.action` | `redeemed` 已兑换 / `made_up` 已补登仍无可兑 / `nothing_claimable` 暂无可兑 / `redeem_failed` 兑换失败 / `error` |
+| `growth.streak_days` | 当月连登天数 |
+| `growth.tiers` | 三档状态（`7d`/`14d`/`28d`，含 `status`、所需天数、奖励） |
+| `growth.makeup_cards` | 补登卡余额 |
+| `growth.redeemed` | 本次兑换明细（积分 / 能量 / 补登卡 / 抽奖次数） |
+| `growth.made_up` | 本次补登的日期与结果 |
+| `growth.auto_log` | 本次活跃地图动作的可读说明 |
 
 ## 每日 9 点自动签到（WorkBuddy 自带自动化）
 
 在 WorkBuddy 中创建 recurring 自动化（不要用 crontab / 系统计划任务），提示词模板：
 
 ```text
-请使用 Bash 工具运行以下命令，完成 WorkBuddy 每日自动签到 + 派猫猫旅行闭环
+请使用 Bash 工具运行以下命令，完成 WorkBuddy 每日自动签到 + 派猫猫旅行 + 活跃地图连登奖励
 （通过 WorkBuddy 守护进程 wbipc 管道代理请求，token 不落地）：
 
 python ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py
@@ -93,9 +107,13 @@ python ~/.workbuddy/skills/workbuddy-checkin-daemon/scripts/wb_checkin_daemon.py
 4. 再读 travel 字段补一句旅行情况：traveling → Buddy 正在 location_name 旅行，
    约 remaining_text 后到达；arrived → 已到达，auto_log 显示领取结果；
    auto_log 逐条照实转述；travel.available=false → 只说「旅行状态未能获取」。
+5. 最后读 growth 字段：redeemed → 说明兑了哪档、到账多少积分/能量/补登卡/抽奖次数；
+   made_up → 说明补登了哪几天、是否解锁并兑换；redeem_failed → 照实转述服务端 msg；
+   nothing_claimable → 一句话说明连登天数与三档各差几天；available=false → 只说未能获取。
 
-硬性约束：严禁打印或猜测任何 token/ticket 凭据；不要重试超过 1 次；
-不要修改脚本或 ~/.workbuddy 下任何登录态/密钥文件；汇报用中文，简洁。
+硬性约束：严禁打印或猜测任何 token/ticket/幂等 token；不要重试超过 1 次；
+不要修改脚本或 ~/.workbuddy 下任何登录态/密钥文件；不得绕过补登保守策略手工多补；
+汇报用中文，简洁。
 ```
 
 rrule：`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`
@@ -103,6 +121,27 @@ rrule：`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`
 > Windows 用户把提示词里的 `python ~/.workbuddy/...` 换成
 > `python %USERPROFILE%\.workbuddy\skills\workbuddy-checkin-daemon\scripts\wb_checkin_daemon.py`。
 > 自动化必须建在 WorkBuddy 自带的自动化里（调度与执行都在本机），云端 / crontab / 计划任务都不可行。
+
+## 活跃地图连登奖励
+
+随签到一起处理成长计划「活跃地图」的三档连登奖励：
+
+| 档位 | 门槛 | 奖励 |
+|---|---|---|
+| 入门档 | 连登 7 天 | +2 能量、+1 补登卡、+1 抽奖 |
+| 进阶档 | 连登 14 天 | +50 积分、+3 能量、+1 补登卡、+1 抽奖 |
+| 巅峰档 | 连登 28 天 | +150 积分、+5 能量、+1 补登卡、+1 抽奖 |
+
+流程：`GET /activity/growth/streak` 读状态 → 有档位可兑则 `POST /activity/growth/redeem`
+（幂等 token 为 `redeem-<tier>-<hex>`）→ 若无档位可兑且当月缺口能被现有补登卡一次补齐，
+则 `POST /activity/growth/makeup-cards/use` 逐日补登，重读状态后再兑。
+
+规则要点（官方口径）：连登指「当天在端内发起过一次有效对话」，只登录 / 签到 / 切页面不算；
+每档每月限兑 1 次，连登天数每月清零，可兑档位以当月**最长**连续天数为准；补登卡只能补当月
+断掉的天数，永久有效、上限 4 张。
+
+补登卡是稀缺资源，脚本采用保守策略：**补不满整段缺口就一张都不消耗**，`--max-makeup`
+可再压低本次上限（默认 2）。
 
 ## 常见问题
 
@@ -118,13 +157,15 @@ rrule：`FREQ=DAILY;BYHOUR=9;BYMINUTE=0`
 ## 安全设计
 
 - 零凭据读取：不打开、不解析、不传输登录态文件；ticket 只用于本机管道握手，不产生网络外发。
-- 只调用 5 个已验证端点（签到状态 / 领取 / 旅行状态 / 旅行领取 / 旅行派遣），不触碰兑换、抽奖等接口。
+- 只调用 8 个已验证端点（签到状态 / 领取 / 旅行状态 / 旅行领取 / 旅行派遣 / 连登状态 /
+  补登卡使用 / 连登奖励兑换），不触碰抽奖、盲盒等其他接口。
+- 补登卡按保守策略使用，补不满整段缺口不消耗。
 - 签到接口幂等，重复运行不会重复发积分。
 - 纯 Python 标准库，无第三方依赖，无遥测。
 
 ## 版本
 
-见 [CHANGELOG.md](./CHANGELOG.md)（当前 v1.0.2）。
+见 [CHANGELOG.md](./CHANGELOG.md)（当前 v1.1.0）。
 
 > 从技能市场安装的副本会带一个 `_skillhub_meta.json`（市场安装元数据）；从本仓库拷贝的目录不含该文件，属正常现象。
 

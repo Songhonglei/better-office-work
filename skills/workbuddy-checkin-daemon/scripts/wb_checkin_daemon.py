@@ -42,6 +42,15 @@ PATH_TRAVEL_CONFIG = "/activity/growth/buddy/travel/config"
 PATH_TRAVEL_CLAIM = "/activity/growth/buddy/travel/claim"
 PATH_TRAVEL_DEPART = "/activity/growth/buddy/travel/depart"
 
+# 成长计划「活跃地图」连登奖励
+PATH_STREAK = "/activity/growth/streak"
+PATH_MAKEUP = "/activity/growth/makeup-cards/use"
+PATH_REDEEM = "/activity/growth/redeem"
+
+TIER_LABEL = {"7d": "入门档", "14d": "进阶档", "28d": "巅峰档"}
+# 只要不是明确未解锁/已领取，就尝试兑换（服务端会二次校验，失败不产生副作用）
+NOT_CLAIMABLE_STATES = {"", "locked", "claimed", "redeemed"}
+
 TRAVEL_STATE_TEXT = {
     "idle": "空闲（可派遣）",
     "traveling": "旅行中",
@@ -285,7 +294,172 @@ def _extract_balance(*bodies):
     return None
 
 
-def run(no_travel=False):
+def _summarize_streak(data):
+    """把 /activity/growth/streak 的响应压成便于汇报的结构。"""
+    rs = data.get("redemption_status") or {}
+    cards = data.get("makeup_cards") or {}
+    streak = data.get("streak") or {}
+    tiers = []
+    for t in (rs.get("tiers") or []):
+        if not isinstance(t, dict):
+            continue
+        tier = t.get("tier")
+        tiers.append({
+            "tier": tier,
+            "label": TIER_LABEL.get(tier, tier),
+            "days": t.get("days"),
+            "status": rs.get("tier_%s_status" % tier),
+            "credit": t.get("credit"),
+            "energy": t.get("energy"),
+        })
+    return {
+        "streak_days": streak.get("days"),
+        "month_total_days": streak.get("month_total_days"),
+        "next_tier": streak.get("next_tier"),
+        "next_tier_remaining": streak.get("next_tier_remaining"),
+        "makeup_dates": streak.get("makeup_dates") or [],
+        "makeup_cards": cards.get("balance"),
+        "makeup_cards_max": cards.get("max"),
+        "tiers": tiers,
+    }
+
+
+def _apply_growth_state(growth, info):
+    for key in ("streak_days", "next_tier", "next_tier_remaining", "makeup_cards"):
+        growth[key] = info.get(key)
+    growth["tiers"] = info["tiers"]
+
+
+def _run_growth(client, channel, max_makeup=2, check_only=False):
+    """活跃地图连登奖励：读状态 -> 必要时补登 -> 兑换可领档位。
+
+    保守策略：补登只在「缺口天数 <= 可补日期数 且 <= 持卡数 且 <= max_makeup」时执行，
+    补不满整段缺口就一张都不消耗，避免把补登卡浪费在半截链上。
+    """
+    growth = {
+        "available": True,
+        "action": None,
+        "streak_days": None,
+        "next_tier": None,
+        "next_tier_remaining": None,
+        "makeup_cards": None,
+        "tiers": [],
+        "redeemed": [],
+        "made_up": [],
+        "auto_log": [],
+    }
+    st, body = _api(client, channel, "GET", PATH_STREAK)
+    if st != 200 or body.get("code") != 0:
+        growth["available"] = False
+        growth["auto_log"].append("活跃地图状态未能获取（HTTP %s）" % st)
+        return growth
+
+    info = _summarize_streak(body.get("data") or {})
+    _apply_growth_state(growth, info)
+    tiers = info["tiers"]
+    claimable = [t for t in tiers
+                 if str(t.get("status") or "").lower() not in NOT_CLAIMABLE_STATES]
+
+    # 1) 无可兑档位时，评估能否用补登卡补齐下一档
+    if not claimable and not check_only:
+        gap = info.get("next_tier_remaining")
+        dates = info.get("makeup_dates") or []
+        cards = info.get("makeup_cards") or 0
+        try:
+            gap = int(gap)
+        except (TypeError, ValueError):
+            gap = 0
+        if gap and dates and cards:
+            need = min(gap, len(dates), cards, max_makeup)
+            if need >= gap:
+                for d in dates[:need]:
+                    mst, mbody = _api(client, channel, "POST", PATH_MAKEUP,
+                                      json.dumps({"target_date": d}).encode())
+                    ok = mst == 200 and mbody.get("code") == 0
+                    growth["made_up"].append({"date": d, "ok": ok})
+                    if not ok:
+                        growth["auto_log"].append(
+                            "补登 %s 失败: %s" % (d, json.dumps(mbody, ensure_ascii=False)[:100]))
+                if growth["made_up"]:
+                    st2, body2 = _api(client, channel, "GET", PATH_STREAK)
+                    if st2 == 200 and body2.get("code") == 0:
+                        info = _summarize_streak(body2.get("data") or {})
+                        _apply_growth_state(growth, info)
+                        tiers = info["tiers"]
+                        claimable = [t for t in tiers
+                                     if str(t.get("status") or "").lower()
+                                     not in NOT_CLAIMABLE_STATES]
+            else:
+                growth["auto_log"].append(
+                    "补登未执行：缺口 %s 天，可补 %s 天、持卡 %s 张，补不满不消耗"
+                    % (gap, len(dates), cards))
+
+    # 2) 兑换可领档位
+    for t in claimable:
+        if check_only:
+            growth["redeemed"].append({"tier": t["tier"], "label": t["label"],
+                                       "dry_run": True})
+            continue
+        token = "redeem-%s-%s" % (t["tier"], secrets.token_hex(8))
+        rst, rbody = _api(client, channel, "POST", PATH_REDEEM,
+                          json.dumps({"tier": t["tier"], "client_token": token}).encode())
+        msg = str(rbody.get("msg") or "")[:120]
+        if rst == 200 and rbody.get("code") == 0:
+            d = rbody.get("data") or {}
+            growth["redeemed"].append({
+                "tier": t["tier"], "label": t["label"], "ok": True,
+                "credit": d.get("credit_granted"),
+                "energy": d.get("energy_granted"),
+                "cards": d.get("cards_granted"),
+                "chances": d.get("chances_granted"),
+            })
+        elif rst == 409 and "duplicate" in msg.lower():
+            growth["redeemed"].append({"tier": t["tier"], "label": t["label"],
+                                       "ok": True, "already": True,
+                                       "msg": "本月已兑换过"})
+        else:
+            growth["redeemed"].append({"tier": t["tier"], "label": t["label"],
+                                       "ok": False, "http": rst, "msg": msg})
+
+    # 3) 汇总结论
+    ok_list = [r for r in growth["redeemed"] if r.get("ok")]
+    if ok_list:
+        growth["action"] = "redeemed"
+        parts = []
+        for r in ok_list:
+            if r.get("already"):
+                parts.append("%s（本月已兑换过）" % r["label"])
+                continue
+            bits = []
+            if r.get("credit"):
+                bits.append("+%s 积分" % r["credit"])
+            if r.get("energy"):
+                bits.append("+%s 能量" % r["energy"])
+            if r.get("cards"):
+                bits.append("+%s 补登卡" % r["cards"])
+            if r.get("chances"):
+                bits.append("+%s 抽奖" % r["chances"])
+            parts.append("%s（%s）" % (r["label"], " ".join(bits) or "已发放"))
+        growth["auto_log"].append("已兑换 " + "、".join(parts))
+    elif growth["redeemed"]:
+        growth["action"] = "redeem_failed"
+        growth["auto_log"].append("兑换未成功: %s"
+                                  % json.dumps(growth["redeemed"], ensure_ascii=False)[:160])
+    elif growth["made_up"]:
+        growth["action"] = "made_up"
+        growth["auto_log"].append("已补登 %s 天，仍无可兑档位" % len(growth["made_up"]))
+    else:
+        growth["action"] = "nothing_claimable"
+        locked = [t for t in tiers if str(t.get("status") or "").lower() == "locked"]
+        lack = "、".join("%s还差 %s 天" % (t["label"], t["days"] - (info.get("streak_days") or 0))
+                         for t in locked if isinstance(t.get("days"), int))
+        growth["auto_log"].append(
+            "连登 %s 天，暂无可兑档位%s"
+            % (info.get("streak_days"), ("（%s）" % lack) if lack else ""))
+    return growth
+
+
+def run(no_travel=False, no_growth=False, max_makeup=2):
     result = {
         "status": "ok",
         "action": None,
@@ -295,6 +469,7 @@ def run(no_travel=False):
         "credit_gained": 0,
         "balance": None,
         "travel": None,
+        "growth": None,
     }
     client = WbipcClient()
     try:
@@ -404,6 +579,18 @@ def run(no_travel=False):
                 travel["available"] = False
                 travel["auto_log"].append("旅行流程异常: %s" % str(t_err)[:150])
             result["travel"] = travel
+
+        # 3) 成长计划活跃地图连登奖励（失败不影响签到结论）
+        if not no_growth:
+            try:
+                result["growth"] = _run_growth(client, channel, max_makeup=max_makeup)
+            except Exception as g_err:
+                result["growth"] = {
+                    "available": False,
+                    "action": "error",
+                    "auto_log": ["成长地图流程异常: %s" % str(g_err)[:150]],
+                }
+
         if result["msg"] == "" and result["travel"]:
             result["msg"] = "签到状态: %s" % result.get("action")
         return result
@@ -412,9 +599,17 @@ def run(no_travel=False):
 
 
 def main():
-    no_travel = "--no-travel" in sys.argv
+    argv = sys.argv[1:]
+    no_travel = "--no-travel" in argv
+    no_growth = "--no-growth" in argv
+    max_makeup = 2
+    if "--max-makeup" in argv:
+        try:
+            max_makeup = int(argv[argv.index("--max-makeup") + 1])
+        except (IndexError, ValueError):
+            max_makeup = 2
     try:
-        result = run(no_travel=no_travel)
+        result = run(no_travel=no_travel, no_growth=no_growth, max_makeup=max_makeup)
         print(json.dumps(result, ensure_ascii=False))
         sys.exit(0)
     except Exception as err:

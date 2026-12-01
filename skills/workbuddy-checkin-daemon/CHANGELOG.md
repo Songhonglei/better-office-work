@@ -5,6 +5,18 @@ All notable changes to this skill will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-01
+
+### Added
+- 成长计划「活跃地图」连登奖励：`GET /activity/growth/streak` 读三档状态，解锁档位自动
+  `POST /activity/growth/redeem` 兑换（幂等 token `redeem-<tier>-<hex>`；409 且 msg 含
+  `duplicate` 视为本月已兑，不是失败）
+- 补登卡保守补登：仅当「当月缺口 ≤ 可补日期数 且 ≤ 持卡数 且 ≤ max_makeup」时
+  才 `POST /activity/growth/makeup-cards/use`，补完重读状态再兑；补不满整段缺口一张都不消耗
+- 新增 `--no-growth`（跳过活跃地图）与 `--max-makeup N`（默认 2）参数
+- 输出 JSON 新增 `growth` 字段：`action` / `streak_days` / `tiers` / `makeup_cards` /
+  `redeemed` / `made_up` / `auto_log`
+
 ## [1.0.2] - 2026-11-25
 
 ### Changed
