@@ -13,7 +13,8 @@
 | negative | 可选，作品特定的排除要求 |
 | cast | 人物数组，name 唯一，anchor 为外貌与服饰；可选 reference 为 cast/ 中相对文件名 |
 | samples / sample_gate | 优先试画的页码。可选 `sample_gate: true` 会要求选择当前已批准的样张，再提交含其他页的 ComfyUI 批量任务 |
-| pages | 按 no 从 0 连续编号，不得重复，0 是 cover，其余 page；完成作品 12–20 页含封面 |
+| page_count | 可选：用户指定总页数（含封面）的整数（如 `28`），或允许范围（如 `{"min":25,"max":30}`）；未指定默认为 12–20。最终验收按此字段校验，无固定上限，至少 2 页；草稿可未完成。 |
+| pages | 按 no 从 0 连续编号，不得重复，0 是 cover，其余 page；完成作品满足 page_count（省略时 12–20 页） |
 | output | 可选输出参数，见下 |
 | generation | 模型生成宽高，省略时继承 output。新建横版连环画用 1248×832 起步 |
 
