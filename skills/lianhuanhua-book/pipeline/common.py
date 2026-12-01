@@ -185,8 +185,20 @@ def validate_story(story, slug, complete=True):
     pages = story.get("pages")
     if not isinstance(pages, list) or not pages:
         raise ValueError("pages must be a nonempty array")
-    if complete and not 12 <= len(pages) <= 20:
-        raise ValueError("A finished book must have 12–20 pages, including cover")
+    # Explicit user scope overrides the default, while draft prompts can be partial.
+    page_count = story.get("page_count", {"min": 12, "max": 20})
+    if type(page_count) is int:
+        low = high = page_count
+    elif (isinstance(page_count, dict) and set(page_count) == {"min", "max"}
+          and type(page_count["min"]) is int and type(page_count["max"]) is int):
+        low, high = page_count["min"], page_count["max"]
+    else:
+        raise ValueError("page_count must be an integer or an object with integer min and max")
+    if not 2 <= low <= high:
+        raise ValueError("page_count requires 2 <= min <= max, including cover")
+    if complete and not low <= len(pages) <= high:
+        target = str(low) if low == high else f"{low}–{high}"
+        raise ValueError(f"A finished book must have {target} pages, including cover (got {len(pages)})")
     continuity = shared_rules(story.get("continuity", {}), len(pages))
     page_numbers(story.get("samples", []), len(pages), "samples")
     if "sample_gate" in story and (type(story["sample_gate"]) is not bool
