@@ -1,49 +1,27 @@
 ---
 name: lianhuanhua-book
-description: 将故事改编成可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、ImageGen 或本机 ComfyUI 逐页出图、跨页细节核对、批注、候选稿对照、单页返工续跑和静态阅读器。用户要求小人书、故事插图、连续角色一致性，或审图与修订既有连环画时使用。
+description: 将故事改编为可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、跨页连续性、逐页审图、候选稿修订和静态阅读器。可导入任意出图工具的成图，也可通过可用的 ComfyUI 工作流生成。
 ---
 
-# 连环画故事书 v1.5.6
+# 连环画故事书
 
-## 工作流程
+## 建立项目和分镜
 
-1. 确定作品范围、输出形式、画风、时代和生成方式；用户明确指定的页数或范围优先，写入故事的 `page_count`（含封面，单个整数或 `{"min":25,"max":30}`），没有指定才默认 12–20 页；不强迫单张插图任务进入整本流程。保留用户故事的情节和风格意图。
-2. 初始化独立项目，避免覆盖已有素材。使用 `python3 <skill>/pipeline/init_project.py <新目录>`，在新目录执行后续命令。使用独立 Python 3 虚拟环境及 `requirements.txt` 安装 Pillow；已有兼容环境可直接复用。
-3. 从 `stories/_template.json` 建分镜。传统小人书默认 3:2 横版，生成 1248×832，交付 1536×1024，启用 `output.fit: "strict"`。用户指定其他版式时，让生成与交付比例一致。每页显式指定 `who`，纯景物用空数组。角色锚点写明名字、年龄、脸型、衣饰和视觉差异，通过角色 `reference` 指向 `assets/images/<slug>/cast/` 下的参考图。逐页明确关键事件和画面应呈现的动作或后果。见 [故事结构](references/story-schema.md)和[文案与关键情节](references/storytelling.md)。
-4. 确定画风、定妆与反复出现的道具或场景。用 `continuity` 记录共用细节，用 `checks` 记录本页易错点，用 `samples` 指定优先试画的页。样张选取有代表性的风险画面。开启 `sample_gate` 后，批量出图前须选定已审过的当前样张。见 [逐页跟进](references/continuity.md)。
-5. 生成提示词：`python pipeline/make_prompts.py --slug <slug>`；支持 `--page N`。输出 `prompts/NN.txt`。
-6. 逐页出图并归档：
-   - ImageGen：用本页提示词和该页角色定妆照生成，导出到项目，然后运行 `python pipeline/progress.py --slug <slug> import --page N --file <图片> --backend imagegen`。
-   - ComfyUI：已有本机 Qwen-Image-Local 时用 `--preset qwen-q4` / `qwen-q6`，角色与跨页参考合计最多 3 张。用 `page_refs` 固定来源页和已审版本，可裁到道具或结构。写清沿用的细节及本页变化。`--samples` 跑缺少的样张，`--pages` 按段串行，`--all` 补缺。用 `--candidate` 提交整页候选，或用 `comfyui_edit.py` 局部修订。见 [ComfyUI 适配](references/comfyui.md)。
-   - 其他模型：导入实际生成的图，记录模型名称；旧版编号原图可用 `post_process.py` 导入。
-7. 出一页、审一页。用 `progress.py ... checklist --page N` 对照画面和邻页，记录每项可见证据。新项目通过 `approve --checks-file` 提交全部通过项，返工通过 `reject` 保留问题。核对人物视线对象、肢体方向、道具支点和门槛等空间关系。未观察到的细节记为待核，不因程序校验通过而放行。
-   - 整册审图时可开 [工作台](references/review-workbench.md)。从批注预览受影响的页面和待处理任务。确认图文一致后可复用原图更新旁白，插图只为勾选页创建局部或整页返工任务。完成后并排看原稿和候选的同一处。待跑任务按优先级排序，ComfyUI 超时后从原任务继续。正式出版前另行选稿和验收。
-8. 用户追加要求时，更新对应的共用或单页规则并用 `checklist` 定位受影响页。需要保留机位、背景和人物姿态的细节走 `comfyui_edit.py` 蒙版修订。需要重新安排整页构图或动作链的批注可转返工队列。归档候选后并排复审，检查目标细节和邻页衔接，通过后用 `approve --version <候选> --select` 切换；正式阅读稿由重新建站更新。续作使用 `status` 和对应生成器的 `--resume`。
-9. 成书执行 `python pipeline/verify.py --slug <slug> --require-approved`；执行 `python pipeline/build_site.py --require-approved`，成功后使用 `./serve.sh 8788` 本地预览。仅用户明确要求时再发布静态站。程序验收与视觉验收是两回事。
+1. 确定作品范围、输出形式、画风、时代和画面比例。整册的 `page_count` 含封面，可以是整数或 `{"min":25,"max":30}`，默认 12–20 页。单张插图按单张范围处理。
+2. 在能访问项目文件并运行 Python 的环境，用 `python pipeline/init_project.py <新目录>` 从 Skill 目录初始化，目标保存到 Skill 目录之外。进入项目后按 README 安装依赖，CLI 使用 Python 3.10+ 和 Pillow。已有项目继续使用原归档。如果当前只能处理文本，交付分镜、逐页提示词、参考图顺序和审图清单，供有文件权限的环境入档。
+3. 从 `stories/_template.json` 建分镜。每页指定 `who`，空镜用空数组。每个角色记录年龄、脸型、衣饰和视觉差异，定妆图放在 `assets/images/<slug>/cast/`。把关键情节画成可看见的动作、对象和结果。传统小人书默认 3:2 横版，默认本机生成 1248×832、交付 1536×1024，启用 `output.fit: "strict"`。以用户指定的画幅为准。 [故事结构](references/story-schema.md) · [逐页文案](references/storytelling.md)
+4. 把跨页细节写进 `continuity`，单页风险写进 `checks`。用 `samples` 选择会暴露主要风险的样张，例如有人物参考的画面、空镜和关键动作。启用 `sample_gate` 的作品先审并选定当前样张。通过 `python pipeline/make_prompts.py --slug <slug>` 输出逐页提示词，可用 `--page N` 指定单页。 [连续性](references/continuity.md) · [提示词经验](references/prompt-playbook.md)
 
-## 文案与排版
+## 生成或导入图片
 
-- 写清影响剧情的动作、受事和结果。关键事实首次揭晓时，用能唯一指向实物或伤势的词，例如器官写「心脏」。交稿前连读相邻三页，核对指代、先后和因果，保留原定的揭晓时机。
-- 封面通常只排插图和书名，旁白默认隐藏。正文写成完整段落并左对齐，文字区的左右边缘分别从插图边缘向内两个汉字宽，随阅读宽度自然折行。默认古籍风阅读样式：书名与正文优先楷体（Kaiti SC / STKaiti / KaiTi），缺少时回退宋体；正文深墨棕色，桌面 22px、行高 2、字距 .045em；窄屏 18px、行高 1.95、字距 .025em。用户指定字体或排版时优先尊重。正文内容宜在常规桌面宽度自然显示超过两行。偏短时补充本页动作、环境、人物反应或承接下一页的线索，保留画面事实和故事节奏。
-- 书架和阅读页保留作品名称、真实署名与必要来源。省略工具、模型和创作过程署名，除非用户指定展示。交付前在桌面和窄屏各核对排版与翻页。
+- 任意出图工具都可交付图片。把本页提示词和角色、道具或跨页参考按顺序交给可用的出图工具，再用 `python pipeline/progress.py --slug <slug> import --page N --file <图片> --backend <真实来源>` 入档。替换已选稿时加 `--candidate`。严格模式要求原图比例与交付一致。
+- 已有本地 ComfyUI 模型时，可用 `qwen-q4`、`qwen-q6` 或已验证的 API 格式工作流。Qwen 预设支持合计 0–3 张角色和跨页参考。用 `page_refs` 固定已审版本，按需裁出道具或局部结构。用提供的 CLI 串行跑样张和缺页。 [本地 ComfyUI](references/comfyui.md)
+- 用户选择自己的 OpenAI API 项目付费时，使用 `pipeline/openai_images.py`。先查看美元估价，按单页预算授权后提交，结果沿用同一套审图和选稿。 [OpenAI Images API 直连](references/openai-images.md)
+- 明确选择 GPT Image 时，可试用 ComfyUI Partner Node，云端处理提示词和参考图。先离线预览，再检查本地节点与价格，取得该页的付费授权后提交。该入口目前为实验功能，适配范围、预算单位和按原任务号续跑的方法见专用说明。 [GPT Image Partner Node](references/gpt-image.md)
 
-## 出图要点
+## 审图、修订和交付
 
-- 角色名称与锚点一一对应；两人以上写出年龄、脸型、身高、服装等明显区别。
-- 参考图按当页角色选择；纯景物无需人物参考。优先使用定妆照，与画面构图参考分开。
-- 动作可画、视线有明确对象、物件数量与持有者清楚、明暗与景别有根据；不强行沿用古代场景或主角素衣限制。
-- 决定剧情走向的袭击、受伤等场面，保留能读懂的动作和伤势线索。按作品基调选景别，可用适量血迹、衣物破损或倒地姿态交代后果，把视觉重点放在人物反应、动作和环境上。将关键画面线索写入该页 `checks`，详见 [关键场面的分镜与审图](references/storytelling.md#关键场面的分镜与审图)。
-- 横版先审一张有角色参考的样张和一张空镜，确认原图比例与交付一致。检查两侧是否有场景信息和空间层次，避免人物压在画面中央而左右出现成片空带。`strict` 会拒绝比例不符的原图。旧版的方形原图可继续用于旧版画册，横版重制时按原生横幅逐页出图。
-- 保留原始生成结果与历史版本，不为小瑕疵重画整本；只重新生成需要修改的页面。
-- ComfyUI 保持串行生成。等待出图时可以审核其他已完成页，避免让检查占用生成时间。
-- 超时先按已保存的 ComfyUI 编号查看队列或历史并恢复。生成完成、画面审过、已更新阅读稿是三个验收点，分别记录。
-
-## 参考
-
-- [故事结构与规格](references/story-schema.md)
-- [文案与关键情节](references/storytelling.md)
-- [逐页跟进与修订](references/continuity.md)
-- [整册审图工作台](references/review-workbench.md)
-- [出图经验](references/prompt-playbook.md)
-- [流水线、续作、发布](references/pipeline.md)
-- [本地 ComfyUI](references/comfyui.md)
+- 逐页用 `progress.py ... checklist --page N` 对照分镜、参考图和相邻页。记录可见证据，包括人物视线对象、肢体方向、道具支点和空间关系。关键受伤场面按基调交代动作和伤势线索。未观察到的细节记为待核。通过后用 `approve --checks-file` 记录审核，需要修正时用 `reject` 并留下原因。
+- 修改共用或单页规则后，预览影响范围。保留原始生成图及历史版本，只为受影响页制作候选。固定机位、背景和人物姿态的局部修订可走本地 ComfyUI 蒙版；整页构图或动作链变化走整页候选。复审并对照局部后，用 `approve --version <候选> --select` 更新正式选稿。超时从保存的任务号续跑。 [审图工作台](references/review-workbench.md) · [续作和归档](references/pipeline.md)
+- 封面通常只展示书名和插图。正文左对齐，交稿前连读相邻三页，核对指代、因果和剧情揭晓时机。书架和阅读页保留真实署名与必要来源。 [文案和排版](references/storytelling.md)
+- 全册逐项通过后，运行 `python pipeline/verify.py --slug <slug> --require-approved` 与 `python pipeline/build_site.py --require-approved`，再用 `python pipeline/serve.py 8788` 预览。核对桌面与窄屏排版及翻页。测试窄屏批注、圈选或候选稿切换时，参照 [手机宽度实测](references/mobile-local-check.md)。按用户要求发布静态站。

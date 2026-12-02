@@ -1,8 +1,12 @@
-# lianhuanhua-book v1.5.6
+# lianhuanhua-book v1.6.0
 
 把故事做成可翻读的系列插图与图文连环画。默认成人和儿童均可阅读的通用故事结构，面向传统白描及其他原创画风。
 
-## 快速开始
+## 安装与快速开始
+
+复制完整的 `lianhuanhua-book` 目录到客户端支持的位置，例如 Claude Code 的 `.claude/skills/` 或 OpenCode 的 `.opencode/skills/`。也可从任意目录直接调用此包的 Python 脚本。命令行流程使用 Python 3.10+ 和 Pillow，可在 macOS 与 Linux 的本地文件系统运行。原生 Windows 的进度锁待验证，可用 WSL 内的项目目录尝试。
+
+以下流程使用本地图片与 Python。从技能目录运行初始化，把画册建在技能目录之外。
 
 ```bash
 python3 pipeline/init_project.py /path/to/new-book
@@ -15,17 +19,20 @@ cp stories/_series.example.json stories/_series.json
 # 按故事补全分镜
 python pipeline/make_prompts.py --slug example-story
 # 生成图片后逐页导入
-python pipeline/progress.py --slug example-story import --page 0 --file cover.png --backend imagegen
+python pipeline/progress.py --slug example-story import --page 0 --file cover.png --backend manual
 python pipeline/progress.py --slug example-story status
 # 看图逐项写入审核记录后选用
 python pipeline/progress.py --slug example-story checklist --page 0
 python pipeline/progress.py --slug example-story approve --page 0 --note "画面复核通过" --checks-file review-00.json
+# 导入并审核所有其余页后验收与建站
 python pipeline/verify.py --slug example-story --require-approved
 python pipeline/build_site.py --require-approved
-./serve.sh 8788
+python pipeline/serve.py 8788
 ```
 
-ComfyUI 本地适配见 [references/comfyui.md](references/comfyui.md)。已有模型和工作流优先，不要求额外安装模型。另支持 ImageGen 和其他模型导入。
+用 [逐页审核 JSON 示例](references/pipeline.md#逐页审核记录) 填写 `review-00.json`。预览分镜可随时生成提示词，正式建站要求页数与故事设置一致且每页都已审核。已有选稿时，用 `import --candidate` 存成候选。
+
+本地 Qwen 与自定义工作流见 [ComfyUI 适配](references/comfyui.md)。云端生成可用 [OpenAI Images API 直连](references/openai-images.md) 或 [ComfyUI Partner Node](references/gpt-image.md)，费用归属所选服务的账户。
 
 默认成书 12–20 页（含封面），用户指定时在 `page_count` 写入总页数（如 `28`）或范围（如 `{"min":25,"max":30}`），优先按此验收。默认阅读排版为古籍风楷体、宋体回退，正文桌面 22px / 窄屏 18px，左对齐、宽松行字距。
 

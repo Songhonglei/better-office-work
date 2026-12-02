@@ -31,7 +31,7 @@
   var cur = 0;
   var lock = false;
   var loaded = {};
-  var userNavigated = false;
+  var aligningLink = false;
 
   function updateUI() {
     if (countEl) countEl.textContent = label(cur) + " / " + label(total - 1);
@@ -53,7 +53,7 @@
   }
 
   function goTo(i, smooth) {
-    userNavigated = true;
+    aligningLink = false;
     i = Math.max(0, Math.min(total - 1, i));
     cur = i;
     if (single) {
@@ -136,10 +136,11 @@
   // 连续模式：滚动定位当前页
   var ticking = false;
   window.addEventListener("scroll", function () {
-    if (single || lock || ticking) return;
+    if (single || lock || aligningLink || ticking) return;
     ticking = true;
     window.requestAnimationFrame(function () {
       ticking = false;
+      if (single || lock || aligningLink) return;
       var probe = 150;
       var idx = 0;
       for (var i = 0; i < total; i++) {
@@ -178,19 +179,19 @@
   if (m) {
     var target = Math.max(0, Math.min(total - 1, parseInt(m[1], 10)));
     cur = target;
+    aligningLink = true;
     updateUI();
     try { history.scrollRestoration = "manual"; } catch (e) {}
-    if (raw.charAt(0) !== "p") {
+    if (raw !== "p" + target) {
       try { history.replaceState(null, "", "#p" + target); } catch (e) {}
     }
-    var userScrolled = false;
-    var markUser = function () { userScrolled = true; };
+    var markUser = function () { aligningLink = false; };
     ["wheel", "touchmove"].forEach(function (ev) {
       window.addEventListener(ev, markUser, { passive: true, once: true });
     });
     var doAlign = function () {
       var el = spreads[target];
-      if (!el || userScrolled || userNavigated) return;
+      if (!el || !aligningLink) return;
       var html = document.documentElement;
       var prev = html.style.scrollBehavior;
       html.style.scrollBehavior = "auto";
@@ -198,7 +199,9 @@
       html.style.scrollBehavior = prev;
       updateUI();
     };
-    [80, 400, 900, 1500, 2400].forEach(function (t) { window.setTimeout(doAlign, t); });
+    var alignmentTimes = [80, 400, 900, 1500, 2400];
+    alignmentTimes.forEach(function (t) { window.setTimeout(doAlign, t); });
+    window.setTimeout(function () { aligningLink = false; }, alignmentTimes[alignmentTimes.length - 1] + 100);
     window.addEventListener("load", function () { window.setTimeout(doAlign, 120); });
   } else {
     updateUI();
