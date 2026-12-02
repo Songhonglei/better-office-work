@@ -15,6 +15,10 @@
 | Tool | Description |
 |---|---|
 | [Pomodoro Timer](./tools/Pomodoro%20Timer/) | 星环番茄钟：星空/破晓双主题、艺术椭圆进度环、瀑布背景、打断追踪、完成彩蛋；提供 [GitHub Pages 在线版](https://songhonglei.github.io/better-office-work/)、macOS 原生 App 与单文件 HTML 三种形态 |
+| [HTML 转 macOS 屏保和壁纸](./tools/html-to-macos-screensaver/) | 将 HTML 页面打包为 macOS 屏保，或生成静态和动态壁纸 |
+| [本地日记](./tools/local-diary/) | 在浏览器里编辑、搜索和保存本地 Markdown 日记 |
+| [微信公众号每日汇总](./tools/wechat-daily-read/) | 管理公众号并查看已导入文章的每日汇总 |
+| [微信公众号链接提取](./tools/wechat-link-grabber/) | 从文本或剪贴板提取公众号文章链接并去重 |
 
 ## Better Open Montage · 本地视频工作流
 
