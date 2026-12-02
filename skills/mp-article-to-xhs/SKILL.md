@@ -6,7 +6,7 @@ description: >
   裁掉公众号水印，生成「上图下文」3:4 卡片，默认只推送到小红书草稿箱（只有用户明确要求才直接发布）。
   已处理过的文章自动跳过，绝不重发。
   触发词：公众号转小红书、文章生成笔记、生成小红书图文、mp2xhs、把这篇公众号做成卡片。
-version: 1.4.1
+version: 1.5.0
 bins: [node, python3, ego-browser]
 python: [Pillow, PIL]
 depends_on_skills: [xhs-image-note-release]
@@ -94,7 +94,7 @@ python3 $SK/scripts/pipeline.py pick --mode url --value https://mp.weixin.qq.com
 python3 $SK/scripts/pipeline.py fetch --url "<URL>" --out ./<slug>
 
 # ③ 写 cards.json（这一步由 AI 完成，见「卡片规范」）
-# ④ 校验图片完整性（不通过会非零退出，必须拦住）
+# ④ 校验图片完整性 + 风格-字体匹配（不通过会非零退出，必须拦住）
 python3 $SK/scripts/pipeline.py check --out ./<slug> --cards ./<slug>/cards.json [--exclude clean/img2.jpg]
 
 # ⑤ 渲染 → 推草稿箱（默认，不对外发布）
@@ -129,7 +129,7 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" -
 |---|---|---|---|
 | 1 | 任意 | 参数错误 / 依赖缺失 / 前置未满足 | 看 stderr，补参数或装依赖 |
 | 2 | `fetch` | 图片下载不全（页面有 N 张，只下到 M 张） | **不要往下走**，查 `<slug>/article.json` 的 `imgFailed`，必要时手工滚动重抓 |
-| 3 | `check` | 图片完整性校验没过（漏图 / 重复 / 引用了不存在的文件） | 按 `problems` 逐条改 `<slug>/cards.json`；合规剔除要显式 `--exclude` |
+| 3 | `check` | 校验没过（漏图 / 重复 / 引用了不存在的文件 / **风格与字体不符**） | 按 `problems` 逐条改 `<slug>/cards.json`；合规剔除要显式 `--exclude` |
 
 ### pick 三种模式
 
@@ -169,7 +169,8 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" -
   "account": "@雨夜心灯",
   "tag": "历史冷知识",
   "seal": "夜",
-  "typeface": "classic",
+  "style": "古风雅致",
+  "typeface": "kai",
   "pages": [
     {"kicker": "", "title": ["行1","行2"], "note": ["说明1","说明2"],
      "image": "clean/img1.jpg", "pic_h": 640}
@@ -181,6 +182,8 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" -
 - `pic_h` 图区高度，默认 640；横幅头图建议 560，避免裁掉两侧主体
 
 提炼要求：
+
+**硬性要求：`style` 和 `typeface` 必填，且字体必须贴合内容风格。** `style` 是内容气质（如「古风雅致」「历史人文」「现代科普」「抒情随笔」），`typeface` 从对应允许集里选；两者不配对 `check` 直接不过。风格-字体对照见下文「风格-字体对照」，**它是检查项，不是建议**。
 
 | 位置 | 作用 | 字数 |
 |---|---|---|
@@ -199,11 +202,12 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" -
 
 ### 字体方案（按内容气质选，别一套用到底）
 
-八套 preset，靠「字族 + 字重 + 字距」区分气质。前三套纯系统字体，后面几套用 webfont 加性格：
+九套 preset，靠「字族 + 字重 + 字距」区分气质。前四套纯系统字体，后面几套用 webfont 加性格：
 
 | 方案 | 标题 | 正文 | 气质 | 适合的内容 |
 |---|---|---|---|---|
 | `classic` | 宋体 600 | 宋体 | 古雅、书卷 | 历史、人文、旧事、考据 |
+| `kai` | 楷体 700 | 楷体 | 楷体书卷、手写笔意 | **古风雅致**、诗文、水墨、题跋 |
 | `modern` | 黑体 600 | 宋体 | 清楚、现代 | 知识科普、考古、人物、清单 |
 | `soft` | 细宋 300 | 黑体 | 轻、留白、抒情 | 随笔、感悟、生活、情绪 |
 | `gufeng` ⭐默认 | 站酷小薇 400 | 宋体 | 圆润古意、器物感 | 文化、古建、器物、旧朝 |
@@ -214,17 +218,33 @@ python3 $SK/scripts/pipeline.py mark --url "<URL>" --title "<公众号标题>" -
 
 - 优先级：命令行 `--typeface` > `<slug>/cards.json` 顶层 `"typeface"` > 颜色主题默认（ink/gold → `gufeng`）
 
-**八套方案 ≠ 八个字体文件**，实际来源只有三类：
+**九套方案 ≠ 九个字体文件**，实际来源只有三类：
 
 | 来源 | 涉及方案 | 说明 |
 |---|---|---|
-| 系统自带（宋体 Songti SC / 苹方 PingFang SC） | `classic` `modern` `soft` | 不下载任何东西，靠 CSS 字体栈跨平台 fallback |
+| 系统自带（宋体 Songti SC / 楷体 Kaiti SC / 苹方 PingFang SC） | `classic` `kai` `modern` `soft` | 不下载任何东西，靠 CSS 字体栈跨平台 fallback |
 | **本地缓存 TTF（3 个）** | `gufeng`(站酷小薇) `qingke`(庆科黄油) `brush`(马善政) | 单字重、体积 6–8MB，首次下载后离线可用，也能做全量字形审计 |
 | CDN 子集（按需分片） | `mags`(思源宋+Playfair) `dossier`(思源宋+IBM Plex Mono) | 思源宋全量 25MB 且是可变字重，缓存整包不划算，走 `fonts.font.im` 子集 |
 
 所以「三款缓存字体」就是上表第二行；思源宋、Playfair、IBM Plex Mono 走 CDN，没有本地文件（要审计就用 `font_audit.py` 单独指定全量文件路径）。
-- 判断口径：偏叙事怀旧 → `classic`/`gufeng`；偏讲清楚一个知识点 → `modern`；偏情绪和留白 → `soft`；标题短又有书法味 → `brush`
-- 前三套纯系统字体，字体栈写了跨平台 fallback（macOS 宋体/苹方 → Linux 思源/Noto → Windows 雅黑/宋体），换机器不会直接崩
+**风格-字体对照（`check` 强制校验的检查项）**
+
+`cards.json` 的 `style` 按关键词归到风格桶（先具体后宽泛，首个命中生效），`typeface` 必须在允许集里：
+
+| style 关键词（任一命中） | 风格桶 | 允许的 typeface |
+|---|---|---|
+| 金句 / 书法 / 题字 / 毛笔 | 书法金句 | `brush` `kai` |
+| 古风 / 雅致 / 古典 / 国风 / 诗文 / 水墨 | 古风雅致 | `kai` `gufeng` `classic` `brush` |
+| 随笔 / 抒情 / 感悟 / 情绪 / 散文 / 生活 | 抒情随笔 | `soft` `kai` `brush` |
+| 器物 / 文物 / 标签 / 海报 / 清单 | 器物清单 | `qingke` `gufeng` `modern` |
+| 科普 / 知识 / 考古 / 现代 / 教程 / 攻略 | 现代科普 | `modern` `qingke` `dossier` |
+| 考据 / 档案 / 卷宗 / 数据 / 年代 / 年表 | 考据档案 | `dossier` `classic` `mags` |
+| 西文 / 杂志 / 编辑 / 年份 / 外文 | 西文编辑 | `mags` |
+| 历史 / 人文 / 旧事 / 人物 / 朝代 / 故事 | 历史人文 | `classic` `gufeng` `kai` `mags` `dossier` |
+
+- `style` 命中不了任何关键词 → check 不过（没法证明字体贴风格，就当不贴）
+- 渲染时 `--typeface` 可临时覆盖，但**检查以 cards.json 为准**——定了风格就把字写进 cards.json
+- 前四套纯系统字体，字体栈写了跨平台 fallback（macOS 宋体/苹方 → Linux 思源/Noto → Windows 雅黑/宋体），换机器不会直接崩
 - **中文字体本地缓存**（v1.3.0）：`gufeng` / `qingke` / `brush` 用到的站酷小薇、庆科黄油、马善政首次渲染时自动下载到 `~/.cache/mp2xhs/fonts/`（jsDelivr 源，OFL 授权），之后直接内嵌 `@font-face` 指本机文件——**离线也能渲染**，单页约 10s
 - `mags` / `dossier` 用到的思源宋、Playfair、IBM Plex Mono 字重多、体积大，走 `https://fonts.font.im` 按需子集；CDN 挂掉自动落到本地宋体/黑体，不糊版
 - 下载失败不会中断出图：`ensure_local_font()` 打一行提示就回落到 CDN，两处都断则用系统字体

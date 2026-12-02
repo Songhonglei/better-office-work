@@ -34,6 +34,8 @@ SERIF_STACK = ("'Songti SC','STSong','Source Han Serif SC','Noto Serif CJK SC',"
 SANS_STACK = ("'PingFang SC','Hiragino Sans GB','Source Han Sans SC','Noto Sans CJK SC',"
               "'Microsoft YaHei','WenQuanYi Micro Hei',sans-serif")
 MONO_STACK = ("'IBM Plex Mono','SF Mono',Menlo,Consolas,monospace")
+KAI_STACK = ("'Kaiti SC','STKaiti','楷体-简','KaiTi','KaiTi_GB2312','LXGW WenKai',"
+             "'BiauKai','Source Han Serif SC','Noto Serif SC',serif")
 
 # 有性格的中文字体走本地缓存：首次渲染时下载一次存到 ~/.cache/mp2xhs/fonts，
 # 之后每个页面直接引用本地文件（file://），既快又能离线渲染。
@@ -116,6 +118,12 @@ TYPEFACES = {
     "classic": dict(
         title=SERIF_STACK, body=SERIF_STACK, label=SANS_STACK,
         title_weight=600, title_spacing="2px", body_spacing="0.8px",
+        label_spacing="8px", kicker_spacing="6px",
+    ),
+    # 楷体书卷：楷体-简标题正文，笔意手写感最重。古风、雅致、诗文
+    "kai": dict(
+        title=KAI_STACK, body=KAI_STACK, label=SANS_STACK,
+        title_weight=700, title_spacing="2px", body_spacing="0.8px",
         label_spacing="8px", kicker_spacing="6px",
     ),
     # 资讯现代：黑体标题压阵 + 宋体正文好读。知识科普、考古、人物

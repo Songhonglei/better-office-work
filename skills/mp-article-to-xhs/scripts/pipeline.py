@@ -33,6 +33,29 @@ except ImportError:
     sys.exit("[ERROR] 需要 Pillow，未找到 " + PILLOW_PY)
 
 
+# 风格 → 允许的字体方案（硬性要求：字体必须贴合内容风格，check 强制校验）
+# 风格关键词按「先具体后宽泛」匹配，首个命中的规则生效；style 命中不了任何关键词算检查不过。
+STYLE_RULES = [
+    (("金句", "书法", "题字", "毛笔"),            ("brush", "kai"),                          "书法金句"),
+    (("古风", "雅致", "古典", "国风", "诗文", "水墨"), ("kai", "gufeng", "classic", "brush"),     "古风雅致"),
+    (("随笔", "抒情", "感悟", "情绪", "散文", "生活"), ("soft", "kai", "brush"),                  "抒情随笔"),
+    (("器物", "文物", "标签", "海报", "清单"),      ("qingke", "gufeng", "modern"),            "器物清单"),
+    (("科普", "知识", "考古", "现代", "教程", "攻略"), ("modern", "qingke", "dossier"),           "现代科普"),
+    (("考据", "档案", "卷宗", "数据", "年代", "年表"), ("dossier", "classic", "mags"),            "考据档案"),
+    (("西文", "杂志", "编辑", "年份", "外文"),      ("mags",),                                 "西文编辑"),
+    (("历史", "人文", "旧事", "人物", "朝代", "故事"), ("classic", "gufeng", "kai", "mags", "dossier"), "历史人文"),
+]
+
+
+def match_style(style):
+    """按关键词把 style 归到风格桶，返回 (风格名, 允许字体集)；命中不了返回 (None, None)"""
+    s = (style or "").strip()
+    for keys, faces, label in STYLE_RULES:
+        if any(k in s for k in keys):
+            return label, faces
+    return None, None
+
+
 def read_json(path, what="文件"):
     """读 JSON 并给出人话错误，避免用户对着 traceback 猜"""
     try:
@@ -274,11 +297,32 @@ def cmd_check(args):
     if len(used_unique) > len(cards["pages"]):
         problems.append("图片数超过页数")
 
+    # 风格-字体匹配（硬性要求：字体选取必须符合内容风格）
+    style = (cards.get("style") or "").strip()
+    typeface = (cards.get("typeface") or "").strip()
+    style_label = None
+    if not style:
+        problems.append('cards.json 缺 "style"：必须声明内容风格（如「古风雅致」），字体要贴合风格选')
+    if not typeface:
+        problems.append('cards.json 缺 "typeface"：必须显式指定字体方案，不允许吃默认值')
+    if style and typeface:
+        style_label, allowed = match_style(style)
+        if style_label is None:
+            problems.append(
+                f'style「{style}」匹配不到风格关键词，无法校验字体；'
+                f'对照 SKILL.md「风格-字体对照」换说法（如 古风雅致/历史人文/现代科普/抒情随笔）')
+        elif typeface not in allowed:
+            problems.append(
+                f'字体与风格不符：style「{style}」→{style_label}，'
+                f'允许 {list(allowed)}，实际 {typeface}；换 typeface 或修正 style')
+
     print(json.dumps({
         "img_total": total, "img_downloaded": downloaded,
         "img_used": len(used_unique), "used_files": used_unique,
         "excluded": excluded,
-        "pages": len(cards["pages"]), "ok": not problems, "problems": problems,
+        "pages": len(cards["pages"]),
+        "style": style, "style_label": style_label, "typeface": typeface,
+        "ok": not problems, "problems": problems,
     }, ensure_ascii=False, indent=1))
     if problems:
         sys.exit(3)
@@ -537,7 +581,7 @@ def main():
     p.add_argument("--out", required=True)
     p.add_argument("--theme", default="ink")
     p.add_argument("--typeface", default=None,
-                   help="字体方案，透传给 mp2xhs_card.py 校验：classic/modern/soft/"
+                   help="字体方案，透传给 mp2xhs_card.py 校验：classic/kai/modern/soft/"
                         "gufeng/qingke/brush/mags/dossier（不在此处限定 choices，"
                         "避免新增字体时两处不同步；不给则用 cards.json 顶层或主题默认）")
     p.add_argument("--only", type=int, default=0, help="只渲染第 N 页（调样式时省时间）")
