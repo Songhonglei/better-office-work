@@ -18,6 +18,7 @@ MiniMax H3 is the Hailuo 3.0 family. The first-party API identifier is
 | fal.ai | `minimax_fal_video` | Hosted gateway; T2V, I2V, reference-to-video |
 | Runway | `runway_video`, `model: "hailuo3"` | Hosted; 768P or 2K, 5–15 seconds |
 | ComfyUI Partner Node | `comfyui_video`, `model_family: "minimax_h3_api"` | Hosted and billed in Comfy credits |
+| MacH3 Metal | `mach3_metal_video` | Local h3.c Metal T2V with a recoverable job record. See the [MacH3 workflow](../../../docs/local-workflow.md#7-并列选择-mach3-metal-与-token-plan-wan3). |
 | ComfyUI open weights | `comfyui_video`, `model_family: "minimax_h3_local"` | Local GPU with official workflow and model stack |
 
 For local ComfyUI, export the official workflow in API format and pass

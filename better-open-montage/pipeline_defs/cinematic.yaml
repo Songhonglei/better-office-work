@@ -27,7 +27,6 @@ orchestration:
   budget_default_usd: 2.00
   max_revisions_per_stage: 3
   max_send_backs: 3
-  max_wall_time_minutes: 12
 
 extensions:
   custom_scripts: true
@@ -73,7 +72,7 @@ stages:
       - At least 3 genuinely different cinematic directions identified
     success_criteria:
       - Schema-valid research_brief artifact
-      - At least 8 web searches executed
+      - Factual claims and key visual references supported by relevant sources
       - Visual references include specific URLs and descriptions
 
   - name: proposal

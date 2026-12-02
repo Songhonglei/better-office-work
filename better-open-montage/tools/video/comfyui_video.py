@@ -315,7 +315,7 @@ class ComfyUIVideo(BaseTool):
         self._last_progress_log = now
         value, max_value = data.get("value"), data.get("max")
         if value is not None and max_value:
-            print(f"[comfyui_video] step {value}/{max_value}")
+            print(f"[comfyui_video] job {data.get('prompt_id', 'unknown')} step {value}/{max_value}", flush=True)
 
     def get_status(self) -> ToolStatus:
         if not self._client.is_available():
@@ -520,9 +520,9 @@ class ComfyUIVideo(BaseTool):
             else:
                 workflow, output_node = self._build_t2v(inputs, seed, output_path)
 
-            provenance = self._workflow_provenance(
-                inputs, custom_workflow, output_node, operation, workflow, model_family
-            )
+            resume_options = {}
+            if inputs.get("_resume_client_id"):
+                resume_options["resume_client_id"] = inputs["_resume_client_id"]
             paths = self._client.generate(
                 workflow,
                 output_node=output_node,
@@ -531,11 +531,19 @@ class ComfyUIVideo(BaseTool):
                 interval=10,
                 resume_prompt_id=inputs.get("resume_prompt_id"),
                 on_progress=self._log_progress,
+                **resume_options,
             )
+            actual_workflow = getattr(self._client, "last_workflow", None)
+            provenance = self._workflow_provenance(
+                inputs, custom_workflow, output_node, operation, actual_workflow or workflow, model_family
+            )
+            if inputs.get("resume_prompt_id") and not actual_workflow:
+                provenance["workflow_hash_sha256"] = None
+                provenance["workflow_hash_status"] = "unavailable_from_history"
 
         except ComfyUIError as exc:
             data = {"prompt_id": exc.prompt_id} if exc.prompt_id else {}
-            if exc.prompt_id:
+            if exc.prompt_id and "did not complete within" in str(exc):
                 error_msg = (
                     f"{exc}\n\nThis job was NOT cancelled and is very likely still "
                     f"running server-side. To recover it without resubmitting, call "

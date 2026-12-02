@@ -300,6 +300,13 @@ class VideoSelector(BaseTool):
                 "items": {"type": "object"},
                 "description": "Optional provenance metadata for custom workflow dependencies.",
             },
+            "job_path": {"type": "string", "description": "Persistent job JSON for Token Plan Wan3 or MacH3 Metal."},
+            "job_action": {"type": "string", "enum": ["run", "submit", "status", "resume"], "description": "MacH3 job lifecycle; defaults to run."},
+            "queue_when_busy": {"type": "boolean", "description": "Explicitly enqueue MacH3 behind current ComfyUI work."},
+            "resume_prompt_id": {"type": "string", "description": "Resume an existing ComfyUI task without resubmitting."},
+            "width": {"type": "integer", "description": "Optional explicit local workflow width."},
+            "height": {"type": "integer", "description": "Optional explicit local workflow height."},
+            "audio": {"type": "boolean", "description": "Wan3 native audio toggle; independent TTS may require false."},
             "output_path": {"type": "string"},
         },
     }
@@ -600,6 +607,9 @@ class VideoSelector(BaseTool):
         from tools.provider_routing import filter_explicit_route
 
         candidates = filter_explicit_route(inputs, candidates)
+        allowed = set(inputs.get("allowed_providers") or [])
+        if allowed:
+            candidates = [tool for tool in candidates if tool.provider in allowed]
         exact_model = inputs.get("model")
         if exact_model:
             model_matches = [

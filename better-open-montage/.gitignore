@@ -151,3 +151,6 @@ assets/logo.png
 /.agents/skills/hyperframes-animation/examples/
 /.agents/skills/hyperframes-registry/examples/
 /.agents/skills/remotion-to-hyperframes/assets/test-corpus/
+
+# Local render caches
+.cache/

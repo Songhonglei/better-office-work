@@ -135,3 +135,91 @@ Token Plan 精确消耗由服务 `usage` 留证，美元换算未知时估算填
 看板启动会校验 `projects_root`，已有其他目录服务时使用空闲端口，不停止旧服务。
 检查点调用使用 `write_checkpoint(PROJECTS_DIR, project_id, ...)`；`init_project()` 返回的
 单个项目目录不能作为 `pipeline_dir`。
+
+### 审定稿字幕与镜头时间轴
+
+字幕字形来自审定稿；TTS 与 ASR 原始响应保留作校验。经人工核实的同音字可在
+`--normalization-json` 显式登记。按波形或试听核实的局部时间调整用
+`prepare --timing-review <review.json>`，格式为
+`{"asr_sha256":"<原始 ASR 文件哈希>","changes":[{"cue":1,"text":"陈塘关，","startMs":740,"evidence":"已检查弱字头波形"}]}`。
+`cue` 从1起算，时间是包含旁白插入偏移的全局毫秒。原始 ASR 不改动。
+
+Atelier 可用 `narration_revision.py props --project <project> --plan <plan.json> --public-dir <public> --output <props.json>`
+一次生成 `shots`、逐条 `captions`、帧率和时长。计划包含 `fps`、`audio` 与按顺序排列的
+`shots`（每项 `id`、`src`、可选 `source_in_seconds`/`source_out_seconds`）。
+首镜从第0帧开始，后续镜头用 `start_cue` 绑定当前字幕，可用 `lead_ms` 提前切画。
+在 public 中放当前混音和已审看片段。编排工具用 FFprobe 验证素材时长，
+与烧录字幕共用量化规则。定制组件用 `calculateMetadata` 读取 `fps` 和 `durationInFrames`，
+将 `sourceStartFrame` 传给 `trimBefore`，将 `playbackRate` 传给视频组件。
+合成仍按同步 Skill 逐项验收。
+
+## 7. 并列选择 MacH3 Metal 与 Token Plan Wan3
+
+两项均注册为 `video_generation`，由 `video_selector` 发现；显式选择
+`preferred_tool`，不静默切模型。`h3_max_video` 是另一个云端服务，不是本机 MacH3。
+
+| 选择 | 精确工具名 | 当前接入范围 | 调用与计时 |
+|---|---|---|---|
+| 本地 MacH3 Metal | `mach3_metal_video` | MiniMax-H3 / h3.c，T2V，base8步或turbo6步，原生音频 | 已配置 ComfyUI 的 H3c 节点；0.25至15秒、24fps、17帧网格，必须实测返回长度 |
+| Token Plan Wan3 | `token_plan_wan3_video` | `wan3.0-video` 文生视频，多镜头 | 保留已有套餐客户端；2至30整数秒、480P/720P/1080P，异步任务需继续查询和下载 |
+
+本地模型与权重保留在原安装位置，不导入本仓库。依赖为 requirements.txt、
+现有 MacH3 Metal ComfyUI 服务、h3.c引擎和模型；不需在OpenMontage内重装PyTorch。
+服务默认沿用 `COMFYUI_VIDEO_SERVER_URL` / `COMFYUI_SERVER_URL` / localhost:8188。
+服务、模型与当前任务继续由 ComfyUI 管理。共享队列忙时默认拒绝新提交。
+MacH3原生有声，若采用独立TTS必须在剪辑中明确静音/混音；同步流程保持不变。
+
+示例仅表达已授权生成时的参数；查询可选项用 `operation: rank`，不会生成：
+
+```python
+from tools.tool_registry import registry
+registry.discover()
+registry.get('video_selector').execute({
+    'operation': 'rank', 'prompt': '雪夜茶盏',
+    'allowed_providers': ['mach3_metal', 'token_plan'],
+})
+# 本地生成参数：preferred_tool='mach3_metal_video', prompt=..., output_path=...,
+# duration=5, mode='base'或'turbo', resolution='544P'或'768P', aspect_ratio='16:9'
+# 可用width/height明确覆盖尺寸，必须为32的倍数，64至2048；高尺寸不保证内存充足。
+# 云端生成参数：preferred_tool='token_plan_wan3_video', prompt=...,
+# job_path='projects/<id>/artifacts/wan3-job.json', duration=30, resolution='1080P'
+```
+
+Turbo分支需要本机已安装Turbo LoRA，不自动下载。
+MacH3当前适配器只暴露文生视频，底层支持的首尾帧、参考及续拍尚未作为该入口开放。
+需要角色一致性时，可用已安装节点的原生工作流验证参考图或续拍，再决定是否批量生成。
+
+Wan3的 `status` / `download` 操作直接调用 `registry.get('token_plan_wan3_video')`，
+传同一 `job_path`；下载另传 `output_path`。PENDING/RUNNING仅表示提交成功，不代表已有视频。
+凭据优先环境 TOKEN_PLAN_API_KEY；也可在环境或本机.env中设 TOKEN_PLAN_ENV_FILE，指向
+已有私密.env。使用 `--env-file` 的旧客户端仍保留。套餐美元换算未知，不当作免费。
+
+MacH3 默认在队列忙时停止。明确需要排队时传 `queue_when_busy: true`，
+任务排在已有 ComfyUI 任务之后，由服务串行执行；不会中断当前任务或立即卸载其模型。
+每镜使用唯一的 `job_path`。通过选择器传 `job_action: submit` 可先保存提交记录并返回；
+`run` 同步等待。用同一 `job_path` 执行 `status` 查 queued/running/completed/failed，
+执行 `resume` 等待并把 MP4 保存到 `output_path`。例如：
+
+```python
+selector = registry.get("video_selector")
+request = {
+    "preferred_tool": "mach3_metal_video",
+    "prompt": "红绫在风中展开",
+    "output_path": "projects/<id>/assets/video/sea.mp4",
+    "job_path": "projects/<id>/artifacts/sea-job.json",
+    "mode": "turbo", "duration": 4, "job_action": "submit",
+}
+submitted = selector.execute(request)
+status = selector.execute({**request, "job_action": "status"})
+clip = selector.execute({**request, "job_action": "resume"})
+```
+
+提交成功只表示服务器接单。记录保存服务器地址、客户端 ID、原始工作流及哈希；
+`submission_unknown` 时用记录里的工作流去 ComfyUI 核对队列或历史，确认结果前保留记录。
+旧项目仍可用 `resume_prompt_id`；哈希从原任务历史读取。WebSocket 优先使用已安装的
+`websocket-client` 或 `requirements.txt` 自带的 `websockets`，断线时读 REST 历史。
+结果分别记录服务器排队、推理和下载秒数，进度消息集中在正常等待入口。
+
+MacH3 T2V 的估时以同机器同规格试片为准。本机一次 960×544 Turbo 实测中，
+4秒请求约5分钟、8秒请求约13分钟，另计排队和渲染。用实测素材长度剪辑，
+在成本较高时优先验证最难镜头与角色连续性。

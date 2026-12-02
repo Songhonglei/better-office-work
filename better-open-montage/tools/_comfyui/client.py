@@ -11,6 +11,7 @@ import json
 import os
 import random
 import time
+import tempfile
 import uuid
 from pathlib import Path
 from typing import Any, Callable
@@ -134,6 +135,7 @@ class ComfyUIClient:
         # Populated by generate(): splits queue / execution / download so
         # callers don't have to treat wall time as GPU time.
         self.last_timing: dict[str, Any] | None = None
+        self.last_workflow: dict | None = None
 
     def _capability_url(self) -> str | None:
         if self._capability_env_var:
@@ -267,6 +269,87 @@ class ComfyUIClient:
             raise ComfyUIError(f"No prompt_id in response: {data}")
         return prompt_id
 
+    def submit_recorded(self, workflow: dict, output_node: str, path: Path) -> dict:
+        """Reserve a job record before POST; write the accepted ID before waiting."""
+        from tools._comfyui.metadata import workflow_hash
+
+        record = {
+            "state": "submitting",
+            "server_url": self.server_url,
+            "client_id": self.client_id,
+            "workflow": workflow,
+            "workflow_sha256": workflow_hash(workflow),
+            "output_node": output_node,
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            with path.open("x", encoding="utf-8") as stream:
+                json.dump(record, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+        except FileExistsError as exc:
+            raise ComfyUIError(f"Job record already exists: {path}. Use status or resume.") from exc
+        # If POST or the following write fails, the reservation prevents a blind retry.
+        record["prompt_id"] = self.submit(workflow)
+        record["state"] = "submitted"
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "w", encoding="utf-8", dir=path.parent, delete=False
+            ) as stream:
+                temporary = Path(stream.name)
+                json.dump(record, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            temporary.replace(path)
+        except OSError as exc:
+            raise ComfyUIError(f"Accepted job could not be saved to {path}: {exc}", record["prompt_id"]) from exc
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        return record
+
+    def read_job(self, path: Path) -> dict:
+        from tools._comfyui.metadata import workflow_hash
+
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if record["server_url"] != self.server_url:
+            raise ComfyUIError("Job record belongs to a different ComfyUI server.")
+        if workflow_hash(record["workflow"]) != record["workflow_sha256"]:
+            raise ComfyUIError("Job workflow hash mismatch.")
+        return record
+
+    def job_status(self, prompt_id: str) -> dict:
+        """Check queue/history without submitting or downloading."""
+        try:
+            entry = self._history_entry(prompt_id)
+        except ComfyUIError as exc:
+            return {"state": "failed", "error": str(exc)}
+        if entry is not None:
+            return {
+                "state": "completed" if entry.get("outputs") else "unknown",
+                "execution_seconds": history_execution_seconds(entry),
+            }
+        response = requests.get(f"{self.server_url}/queue", timeout=5)
+        response.raise_for_status()
+        queue = response.json()
+        for key, state in (("queue_running", "running"), ("queue_pending", "queued")):
+            jobs = queue.get(key, [])
+            for index, job in enumerate(jobs, 1):
+                if job[1] == prompt_id:
+                    return {"state": state, **({"queue_position": index} if state == "queued" else {})}
+        # A job can finish between the first history probe and the queue read.
+        try:
+            entry = self._history_entry(prompt_id)
+        except ComfyUIError as exc:
+            return {"state": "failed", "error": str(exc)}
+        if entry is not None:
+            return {
+                "state": "completed" if entry.get("outputs") else "unknown",
+                "execution_seconds": history_execution_seconds(entry),
+            }
+        return {"state": "unknown"}
+
     def poll(
         self,
         prompt_id: str,
@@ -333,7 +416,7 @@ class ComfyUIClient:
         late. *on_progress*, if given, is called with each ``progress``
         message's ``data`` dict (``value``, ``max``, ``node``, ``prompt_id``).
 
-        Requires the optional ``websocket-client`` package. Any transport
+        Uses websocket-client if installed, or the core websockets dependency. Any transport
         failure (missing dependency, connection refused, dropped socket,
         malformed frame) propagates as a plain exception — callers should
         catch it and fall back to :meth:`poll`, which is what :meth:`generate`
@@ -342,7 +425,6 @@ class ComfyUIClient:
         :meth:`poll`, so ``resume_prompt_id`` recovery works the same way
         regardless of which wait strategy was used.
         """
-        import websocket  # websocket-client; optional, see docstring
 
         # History is authoritative and websocket events are not replayed. The
         # job may already have finished between submit() and this wait call.
@@ -353,11 +435,22 @@ class ComfyUIClient:
         ws_url = self.server_url.replace("http://", "ws://", 1).replace(
             "https://", "wss://", 1
         )
-        conn = websocket.create_connection(
-            f"{ws_url}/ws?clientId={self.client_id}", timeout=10
-        )
+        url = f"{ws_url}/ws?clientId={self.client_id}"
         try:
+            import websocket
+        except ImportError:
+            from websockets.sync.client import connect
+
+            conn = connect(url, open_timeout=10, close_timeout=2)
+            def receive():
+                return conn.recv(timeout=interval)
+            timeout_errors = (TimeoutError,)
+        else:
+            conn = websocket.create_connection(url, timeout=10)
             conn.settimeout(interval)
+            receive = conn.recv
+            timeout_errors = (websocket.WebSocketTimeoutException,)
+        try:
             deadline = time.time() + timeout
             finished = False
             # Close the remaining race between the first history probe and
@@ -368,8 +461,8 @@ class ComfyUIClient:
                 return entry
             while time.time() < deadline:
                 try:
-                    raw = conn.recv()
-                except websocket.WebSocketTimeoutException:
+                    raw = receive()
+                except timeout_errors:
                     entry = self._history_entry_if_reachable(prompt_id)
                     if entry is not None:
                         return entry
@@ -424,8 +517,8 @@ class ComfyUIClient:
     ) -> dict:
         """Wait for *prompt_id*, preferring the websocket feed over polling.
 
-        Falls back to :meth:`poll` when ``websocket-client`` isn't installed
-        or the websocket can't be established/maintained. A genuine
+        Falls back to :meth:`poll` when neither WebSocket transport is available
+        or the connection cannot be established or maintained. A genuine
         :class:`ComfyUIError` (execution error or deadline reached) is never
         swallowed by the fallback — only transport-level failures are. The
         fallback gets whatever's left of *timeout*, not a fresh budget, so a
@@ -492,6 +585,7 @@ class ComfyUIClient:
         interval: int = 5,
         resume_prompt_id: str | None = None,
         on_progress: Callable[[dict], None] | None = None,
+        resume_client_id: str | None = None,
     ) -> list[Path]:
         """Submit → wait → download.  Returns list of artifact paths.
 
@@ -509,18 +603,32 @@ class ComfyUIClient:
         (server-side, when history timestamps are present) and ``download_s``.
         """
         self.last_timing = None
+        self.last_workflow = None
         t0 = time.perf_counter()
         prompt_id = resume_prompt_id or self.submit(workflow)
         t_submitted = time.perf_counter()
-        if resume_prompt_id:
+        if resume_prompt_id and not resume_client_id:
             # A prompt resumed by a new client instance was submitted with the
             # original instance's client_id, so its websocket events are not
             # guaranteed to reach this socket. Poll authoritative history.
             entry = self.poll(prompt_id, timeout=timeout, interval=interval)
         else:
-            entry = self._wait(
-                prompt_id, timeout=timeout, interval=interval, on_progress=on_progress
-            )
+            original_client_id = self.client_id
+            if resume_client_id:
+                self.client_id = resume_client_id
+            try:
+                entry = self._wait(
+                    prompt_id, timeout=timeout, interval=interval, on_progress=on_progress
+                )
+            finally:
+                self.client_id = original_client_id
+        prompt = entry.get("prompt")
+        if isinstance(prompt, (tuple, list)) and len(prompt) > 2 and isinstance(prompt[2], dict):
+            self.last_workflow = prompt[2]
+            if resume_client_id and self.last_workflow != workflow:
+                raise ComfyUIError("ComfyUI history workflow differs from the saved submission.", prompt_id)
+        elif not resume_prompt_id or resume_client_id:
+            self.last_workflow = workflow
         t_polled = time.perf_counter()
 
         outputs = entry.get("outputs", {})
@@ -556,11 +664,26 @@ class ComfyUIClient:
             paths.append(target)
         t_downloaded = time.perf_counter()
         exec_s = history_execution_seconds(entry)
+        queued_s = None
+        if isinstance(prompt, (tuple, list)) and len(prompt) > 3 and isinstance(prompt[3], dict):
+            created = _timestamp_seconds(prompt[3].get("create_time"))
+            messages = (entry.get("status") or {}).get("messages") or []
+            for message in messages:
+                if isinstance(message, (tuple, list)) and len(message) >= 2:
+                    kind, payload = message[:2]
+                else:
+                    continue
+                if kind == "execution_start" and isinstance(payload, dict):
+                    started = _timestamp_seconds(payload.get("timestamp"))
+                    if created is not None and started is not None and started >= created:
+                        queued_s = round(started - created, 3)
+                    break
         self.last_timing = {
             "prompt_id": prompt_id,
             "submit_s": round(t_submitted - t0, 3),
             "client_queue_and_poll_s": round(t_polled - t_submitted, 3),
             "comfy_prompt_exec_s": exec_s,
+            "comfy_queue_s": queued_s,
             "download_s": round(t_downloaded - t_polled, 3),
             "poll_interval_s": interval,
             "timing_source": "history_messages" if exec_s is not None else "poll_wall",

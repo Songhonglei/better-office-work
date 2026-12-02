@@ -9,7 +9,7 @@ import unittest
 import wave
 from unittest import mock
 
-from scripts.narration_revision import active_revision, mix, prepare, validate_render_inputs
+from scripts.narration_revision import active_revision, digest, mix, prepare, validate_render_inputs
 from scripts.review_caption_frames import extract
 from scripts.token_plan_video import record_status
 from tools.video.video_compose import VideoCompose
@@ -93,6 +93,25 @@ class NarrationRevisionTests(unittest.TestCase):
         self.args.normalization_json=normal
         path=prepare(self.args)
         self.assertIn('normalization_json',json.loads(path.read_text())['files'])
+
+    def test_approved_spelling_and_explicit_timing_repair_remain_separate_from_asr(self):
+        native = json.loads(self.native.read_text())
+        native['events'][0]['output']['sentence']['words'][0]['text'] = '你号。'
+        self.native.write_text(json.dumps(native))
+        equivalents = self.root / 'equivalents.json'
+        equivalents.write_text(json.dumps({'你号': '你好'}))
+        self.args.normalization_json = equivalents
+        review = self.root / 'timing-review.json'
+        asr_hash = digest(self.asr)
+        review.write_text(json.dumps({'asr_sha256': asr_hash, 'changes': [
+            {'cue': 1, 'text': '你好。', 'startMs': 350, 'evidence': 'Waveform onset'}
+        ]}))
+        self.args.timing_review = review
+        manifest = json.loads(prepare(self.args).read_text())
+        pages = json.loads(Path(manifest['files']['timing']['path']).read_text())['caption_pages']
+        self.assertEqual((pages[0]['word'], pages[0]['startMs']), ('你好。', 350))
+        self.assertEqual(digest(self.asr), asr_hash)
+        self.assertEqual(manifest['files']['timing_review']['sha256'], digest(review))
 
     def test_revision_mutation_during_render_fails_after_render(self):
         from tools.base_tool import ToolResult

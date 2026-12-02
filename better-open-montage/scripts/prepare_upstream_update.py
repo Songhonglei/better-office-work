@@ -19,7 +19,8 @@ def git(checkout: Path, *args: str) -> bytes:
 
 
 def excluded_resource(path: str, metadata: dict) -> bool:
-    return (Path(path).suffix.lower() in metadata["excluded_video_extensions"]
+    return (".cache" in Path(path.lower()).parts
+            or Path(path).suffix.lower() in metadata["excluded_video_extensions"]
             or any(fnmatch.fnmatchcase(path.lower(), pattern.lower())
                    for pattern in metadata.get("excluded_path_globs", [])))
 
@@ -54,6 +55,7 @@ def prepare(checkout: Path, metadata: dict, target_ref: str) -> tuple[bytes, dic
     if not extensions or any(not ext.startswith(".") or not ext[1:].isalnum() for ext in extensions):
         raise ValueError("Invalid video extension filter")
     paths = [".", *(f":(exclude,icase,glob)**/*{ext}" for ext in extensions)]
+    paths.append(":(exclude,icase,glob)**/.cache/**")
     paths.extend(f":(exclude,icase,glob){pattern}" for pattern in metadata.get("excluded_path_globs", []))
     paths.extend(f":(exclude,literal){path}" for path in metadata.get("local_owned_paths", []))
     for alias in metadata.get("skill_links", {}):

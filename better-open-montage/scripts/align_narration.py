@@ -6,6 +6,7 @@ Dependencies: numpy and ffmpeg. Inputs are cached JSON/audio; no cloud requests.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -56,20 +57,24 @@ def aligned_phrases(request: dict, synthesis: dict, asr: dict, offset_ms: int,
         previous_end = end
     if recognized != approved:
         raise ValueError("ASR word text does not cover the approved script")
-    phrases, current = [], ""
-    for word in words:
-        text = word["text"]
-        leading = text[:len(text) - len(text.lstrip(PUNCTUATION))]
-        if leading and current:
-            phrases.append(current + leading.strip())
-            current = ""
-        body = text.lstrip(PUNCTUATION)
-        current += body
-        if body and body[-1] in PUNCTUATION:
-            phrases.append(current)
-            current = ""
-    if current:
-        phrases.append(current)
+    # Use approved punctuation and spelling. Provider tokens only establish timing.
+    script = request["input"]["text"]
+    phrases = []
+    start = 0
+    for index, character in enumerate(script):
+        numeric_separator = (
+            character in ".,"
+            and 0 < index < len(script) - 1
+            and script[index - 1].isdigit() and script[index + 1].isdigit()
+        )
+        if character in PUNCTUATION and not numeric_separator:
+            phrase = script[start:index + 1].strip()
+            if phrases and not normalize(phrase, replacements):
+                phrases[-1] += phrase
+            else:
+                phrases.append(phrase)
+            start = index + 1
+    phrases.append(script[start:].strip())
     result, cursor = [], 0
     for phrase in phrases:
         text = normalize(phrase, replacements)
@@ -83,6 +88,35 @@ def aligned_phrases(request: dict, synthesis: dict, asr: dict, offset_ms: int,
         cursor = stop
     if cursor != len(approved):
         raise ValueError("Caption phrases do not cover the script")
+    return result
+
+
+def apply_reviewed_timings(pages: list[dict], review: dict, asr_path: Path) -> list[dict]:
+    """Apply explicitly reviewed global edges to the ASR-derived cue list."""
+    if review["asr_sha256"] != hashlib.sha256(asr_path.read_bytes()).hexdigest():
+        raise ValueError("Timing review refers to a different ASR response")
+    result = [page.copy() for page in pages]
+    seen = set()
+    for change in review["changes"]:
+        cue = change["cue"]
+        if type(cue) is not int or not 1 <= cue <= len(result) or cue in seen:
+            raise ValueError("Timing review requires unique, valid one-based cue numbers")
+        seen.add(cue)
+        page = result[cue - 1]
+        if page["word"] != change["text"] or not change["evidence"].strip():
+            raise ValueError("Timing review requires the exact approved cue text and evidence")
+        if not any(key in change for key in ("startMs", "endMs")):
+            raise ValueError("Timing review must specify at least one revised edge")
+        for key in ("startMs", "endMs"):
+            if key in change:
+                if type(change[key]) is not int:
+                    raise ValueError("Reviewed edges must be integer milliseconds")
+                page[key] = change[key]
+    previous_end = 0
+    for page in result:
+        if not 0 <= previous_end <= page["startMs"] < page["endMs"]:
+            raise ValueError("Reviewed cue edges must be ordered and non-overlapping")
+        previous_end = page["endMs"]
     return result
 
 
@@ -100,6 +134,7 @@ def main() -> None:
     parser.add_argument("--duration", type=float, default=30)
     parser.add_argument("--offset-ms", type=int, default=600)
     parser.add_argument("--normalization-json", type=Path, help='Explicit verified text equivalents, e.g. {"三十三":"33"}')
+    parser.add_argument("--timing-review", type=Path, help="Reviewed cue-edge changes bound to the original ASR hash")
     args = parser.parse_args()
     if not math.isfinite(args.duration) or args.duration <= 0 or args.offset_ms < 0:
         parser.error("Duration must be finite and positive; offset must be nonnegative")
@@ -111,6 +146,8 @@ def main() -> None:
     replacements = load(args.normalization_json) if args.normalization_json else {}
     request, synthesis, asr = map(load, (args.tts_request, args.tts_response, args.asr_response))
     pages = aligned_phrases(request, synthesis, asr, args.offset_ms, replacements)
+    if args.timing_review:
+        pages = apply_reviewed_timings(pages, load(args.timing_review), args.asr_response)
     try:
         decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", str(args.audio), "-map", "0:a:0",
                                   "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
@@ -136,7 +173,8 @@ def main() -> None:
                                       for i, p in enumerate(pages, 1)) + "\n")
     outputs[2].write_text(json.dumps({"caption_pages": pages, "offset_ms": args.offset_ms,
                                       "decoded_samples": len(samples), "sample_rate": RATE,
-                                      "source": "native TTS text checked against independent ASR; measured ASR clause boundaries"}, ensure_ascii=False, indent=2))
+                                      "source": "Approved script and measured ASR clause boundaries",
+                                      "reviewed_timing": bool(args.timing_review)}, ensure_ascii=False, indent=2))
     outputs[3].write_text(json.dumps({"word_timestamps": [{"word": p["word"], "start": p["startMs"] / 1000,
                                       "end": p["endMs"] / 1000} for p in pages], "text": request["input"]["text"],
                                       "timestamp_source": "asr", "normalization": replacements}, ensure_ascii=False, indent=2))

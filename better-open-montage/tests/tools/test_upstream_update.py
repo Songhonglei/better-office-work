@@ -27,7 +27,8 @@ class FilteredUpgradeTests(unittest.TestCase):
                           ".agents/skills/manimce-best-practices/examples/new.py",
                           ".agents/skills/hyperframes-animation/examples/new.html",
                           ".agents/skills/hyperframes-registry/examples/new.js",
-                          ".agents/skills/remotion-to-hyperframes/assets/test-corpus/new.js"]
+                          ".agents/skills/remotion-to-hyperframes/assets/test-corpus/new.js",
+                          ".cache/webpack/new.pack"]
             upstream, target = Path(tmp)/"upstream", Path(tmp)/"target"
             init(upstream)
             git(upstream, "remote", "add", "origin", "https://github.com/OpenMontageInc/OpenMontage.git")
