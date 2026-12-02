@@ -179,7 +179,15 @@ CHECK: Output validation
 | Max send-backs per stage pair | 1 |
 | Max total send-backs | 3 |
 | Max total budget | Configurable (default $2) |
-| Max total wall-time | 12 minutes |
+| Time estimate | Set from measured provider throughput, queue and planned shot lengths |
+
+For local GPU runs, budget queue wait, generation and rendering separately. Use a
+short representative shot to check the hardest motion and character design when
+the model, preset or style is unproven. Reuse a measured comparable run when one
+exists. Plan source windows from the measured narration beats and native frame
+count, with only the trim margin the shot needs. If character continuity matters,
+test the installed model's reference/continuation mode on one transition before
+committing the remaining shots. See [local MacH3 workflow](../../../docs/local-workflow.md#7-并列选择-mach3-metal-与-token-plan-wan3).
 
 ## Common Pitfalls
 

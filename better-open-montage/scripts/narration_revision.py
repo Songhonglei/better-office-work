@@ -128,10 +128,13 @@ def prepare(args) -> Path:
     if not math.isfinite(args.duration) or args.duration <= 0 or args.offset_ms < 0:
         raise ValueError('duration must be finite and positive; offset-ms must be nonnegative')
     inputs = {name: getattr(args, name).resolve() for name in ['audio', 'tts_request', 'tts_response', 'asr_response']}
-    if getattr(args, 'normalization_json', None):
-        inputs['normalization_json'] = args.normalization_json.resolve()
+    for name in ('normalization_json', 'timing_review'):
+        if getattr(args, name, None):
+            inputs[name] = getattr(args, name).resolve()
     initial = {name: {'path': str(path), 'sha256': digest(path)} for name, path in inputs.items()}
     comparison = timing_comparison(read(inputs['tts_request']), read(inputs['tts_response']), read(inputs['asr_response']), args.offset_ms, read(inputs['normalization_json']) if 'normalization_json' in inputs else {})
+    if 'timing_review' in inputs:
+        comparison['reviewed_cue_edges'] = read(inputs['timing_review'])['changes']
     directory = project / 'revisions' / args.revision
     if not directory.resolve().is_relative_to(project):
         raise ValueError('Revision path escapes project')
@@ -224,6 +227,73 @@ def validate_render_inputs(inputs: dict) -> None:
             raise ValueError('Atelier props.captions must use the active revision measured pages')
 
 
+def measured_props(project: Path, plan: dict, public_dir: Path) -> dict:
+    """Build one Remotion timebase from active captions and reviewed source windows."""
+    import wave
+
+    from scripts.verify_media_sync import probe_video
+
+    _, manifest = active_revision(project)
+    if not manifest.get("mix"):
+        raise ValueError("Prepare the active narration mix before building render props")
+    captions = read(Path(manifest["files"]["timing"]["path"]))["caption_pages"]
+    with wave.open(manifest["files"]["narration"]["path"], "rb") as audio:
+        samples, sample_rate = audio.getnframes(), audio.getframerate()
+    fps = plan.get("fps", 30)
+    if type(fps) is not int or fps < 1 or samples * fps % sample_rate:
+        raise ValueError("Use an integer FPS and a narration duration divisible into whole frames")
+    total = samples * fps // sample_rate
+    public_dir = public_dir.resolve()
+
+    def public_file(name: str) -> Path:
+        path = (public_dir / name).resolve()
+        if Path(name).is_absolute() or not path.is_relative_to(public_dir) or not path.is_file():
+            raise ValueError(f"Expected a staged asset under the public directory: {name}")
+        return path
+
+    audio_name = plan.get("audio", "mix.wav")
+    if digest(public_file(audio_name)) != manifest["mix"]["sha256"]:
+        raise ValueError("Public audio does not match the active mix")
+    sources = plan["shots"]
+    if not sources:
+        raise ValueError("Supply at least one shot")
+    starts = [0]
+    for row in sources[1:]:
+        cue = row["start_cue"]
+        lead = row.get("lead_ms", 0)
+        if type(cue) is not int or not 1 <= cue <= len(captions) or type(lead) is not int:
+            raise ValueError("Expected a one-based start_cue and integer lead_ms")
+        edge = captions[cue - 1]["startMs"] - lead
+        starts.append((edge * fps + 999) // 1000)
+    ends = starts[1:] + [total]
+    shots = []
+    ids = set()
+    for row, start, end in zip(sources, starts, ends):
+        sid = row["id"]
+        if sid in ids or not 0 <= start < end <= total:
+            raise ValueError(f"Duplicate shot ID or invalid timeline window: {sid}")
+        ids.add(sid)
+        duration, native_fps = probe_video(public_file(row["src"]))
+        source_in = float(row.get("source_in_seconds", 0))
+        source_out = float(row.get("source_out_seconds", duration))
+        if not 0 <= source_in < source_out <= duration + 1e-6:
+            raise ValueError(f"Shot source window is outside measured video: {sid}")
+        safe_out = min(source_out, duration - 1 / native_fps)
+        source_start = math.ceil(source_in * fps - 1e-7)
+        if end - start > 1 and safe_out <= source_start / fps:
+            raise ValueError(f"Insufficient source frames for {sid}")
+        rate = (safe_out * fps - source_start) / (end - start - 1) if end - start > 1 else 1.0
+        shots.append({
+            "id": sid, "src": row["src"], "startFrame": start,
+            "durationFrames": end - start, "sourceStartFrame": source_start,
+            "playbackRate": rate,
+        })
+    return {
+        "shots": shots, "captions": captions, "audio": audio_name,
+        "fps": fps, "durationInFrames": total, "narration_revision": manifest["revision"],
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='operation', required=True)
@@ -233,6 +303,7 @@ def main() -> int:
     for flag in ['audio', 'tts-request', 'tts-response', 'asr-response']:
         prepare_parser.add_argument('--' + flag, type=Path, required=True, help='Existing cached input file')
     prepare_parser.add_argument('--normalization-json', type=Path, help='Optional verified text equivalents JSON; no automatic substitutions')
+    prepare_parser.add_argument('--timing-review', type=Path, help='Reviewed global cue edges with ASR hash and evidence')
     prepare_parser.add_argument('--duration', type=float, required=True, help='Exact complete timeline duration in seconds')
     prepare_parser.add_argument('--offset-ms', type=int, default=600, help='Leading silence in milliseconds, default600')
     mix_parser = sub.add_parser('mix', help='Mix active narration via the registered local audio_mixer')
@@ -241,10 +312,18 @@ def main() -> int:
     mix_parser.add_argument('--music-volume', type=float, default=.3, help='Music gain0..1 before ducking, default0.3')
     check_parser = sub.add_parser('check', help='Validate active manifest and all retained input/output hashes')
     check_parser.add_argument('--project', type=Path, required=True)
+    props_parser = sub.add_parser('props', help='Build Remotion props from measured cue anchors and probed shot windows')
+    props_parser.add_argument('--project', type=Path, required=True)
+    props_parser.add_argument('--plan', type=Path, required=True)
+    props_parser.add_argument('--public-dir', type=Path, required=True)
+    props_parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.operation == 'prepare': result = str(prepare(args))
         elif args.operation == 'mix': result = str(mix(args.project, args.music, args.music_volume))
+        elif args.operation == 'props':
+            atomic_json(args.output, measured_props(args.project, read(args.plan), args.public_dir))
+            result = str(args.output)
         else:
             _, result = active_revision(project_root(args.project))
         print(json.dumps({'operation': args.operation, 'result': result}, ensure_ascii=False))

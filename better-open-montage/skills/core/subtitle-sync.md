@@ -187,7 +187,8 @@ normalization such as `33` versus `三十三`, and correct omissions/repetitions
 
 - Record the actual voice provider/model/voice, rate and supported performance
   instructions. Audition pronunciation, pauses and the intended emotional arc
-  before a full render. Natural storytelling requires performance direction;
+  using a short representative excerpt ahead of expensive shots when possible.
+  Natural storytelling requires performance direction;
   EQ, compression or loudness normalization cannot create expressive phrasing.
 - Use the approved provider/model and the user's available plan. Do not assume
   a free default voice can satisfy an expressive narration brief, or prescribe
@@ -196,6 +197,11 @@ normalization such as `33` versus `三十三`, and correct omissions/repetitions
   anchor's clause, global time, shot/action and intended transition. Review the
   opening, middle and ending plus **every semantic shot change**. Equal total
   lengths do not establish that the correct image accompanies the sentence.
+- Caption text comes from the approved script. Keep raw TTS/ASR responses; record
+  confirmed equivalences and reviewed cue-edge changes separately. For local
+  narration revisions, use the [measured props workflow](../../docs/local-workflow.md#审定稿字幕与镜头时间轴)
+  to build shot and caption frame ranges from the same cue timing.
+
 - In Remotion, inspect caption entrance and exit behavior. For strict timed
   captions, `CaptionOverlay` supports `lingerMs: 0, animateEntrance: false`.
   Other renderers need equivalent controls. Inspect the encoded output, not

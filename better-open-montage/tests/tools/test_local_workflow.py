@@ -86,7 +86,8 @@ class LocalWorkflowTests(unittest.TestCase):
                           ".agents/skills/manimce-best-practices/examples/added.py",
                           ".agents/skills/hyperframes-animation/examples/added.html",
                           ".agents/skills/hyperframes-registry/examples/added.js",
-                          ".agents/skills/remotion-to-hyperframes/assets/test-corpus/added.js"]
+                          ".agents/skills/remotion-to-hyperframes/assets/test-corpus/added.js",
+                          ".cache/webpack/added.pack"]
             for name in sample_paths:
                 path=source/name
                 path.parent.mkdir(parents=True,exist_ok=True)
