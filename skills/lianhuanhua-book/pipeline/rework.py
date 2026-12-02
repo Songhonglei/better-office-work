@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from PIL import Image, ImageFilter, ImageOps
 
-from common import ROOT, atomic_bytes, atomic_json, file_sha, get_page, load_story, read_json, sha
+from common import DEFAULT_QWEN_PRESET, ROOT, atomic_bytes, atomic_json, file_sha, get_page, load_story, read_json, sha
 from comfyui_edit import png, source_image
 from progress import book_dir, context, entry, find_version, locked, manifest, now, version_dir
 
@@ -102,7 +102,7 @@ def store_prepared_tasks(story, data, prepared):
     atomic_json(queue_path(story), data)
 
 
-def enqueue(story, number, version, note_id, rank=3, preset="qwen-q4", scope="page", box=None):
+def enqueue(story, number, version, note_id, rank=3, preset=DEFAULT_QWEN_PRESET, scope="page", box=None):
     get_page(story, number)
     with locked(story):
         notes_file = book_dir(story) / "workbench.json"

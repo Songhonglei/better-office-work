@@ -19,20 +19,20 @@
 
 ## 2. 干跑与单页
 
-针对 Qwen-Image-Local 的现有 Q4_K_M 和 Q6_K 量化工作流，内置八个 API 预设（每种 0、1、2、3 张人物参考图），从已安装的节点及工作流配置转换而来。无需手工准备 API 导出文件：
+针对 Qwen-Image-Local 的现有 Q4_K_M 和 Q6_K 量化工作流，内置八个 API 预设（每种 0、1、2、3 张人物参考图），从已安装的节点及工作流配置转换而来。默认使用 `qwen-q6`，对应 `qwen-image-2.1-UC-Q6_K.gguf`。需要 Q4_K_M 时显式传入 `--preset qwen-q4`。
 
 ```bash
-python pipeline/comfyui.py --slug my-book --page 0 --preset qwen-q4 --dry-run
-python pipeline/comfyui.py --slug my-book --page 0 --preset qwen-q4 --probe
-python pipeline/comfyui.py --slug my-book --page 0 --preset qwen-q4
-python pipeline/comfyui.py --slug my-book --page 1 --preset qwen-q6
+python pipeline/comfyui.py --slug my-book --page 0 --dry-run
+python pipeline/comfyui.py --slug my-book --page 0 --probe
+python pipeline/comfyui.py --slug my-book --page 0
+python pipeline/comfyui.py --slug my-book --page 1 --preset qwen-q4
 ```
 
 预设根据角色与跨页参考的总数自动选择工作流，输出节点为 8，最多三张。新模板的 `output.fit: "strict"` 让有参考图和无参考图的页都按 `generation` 的宽高采样。参考图由视觉编码器读取，独立采样画布保持分镜指定的横幅。生成宽和高须为 32 的倍数。旧的补边模式仍沿用 992 的参考分辨率和第一张参考图的比例。
 
 如仅需验证接口，可在新项目中复制 `stories/_smoke.example.json` 为 `stories/smoke-book.json`，按上方命令将 slug 改为 smoke-book，先测试第 0 页。它是开发用两页草稿，并非完整成书。
 
-本机已有 qwenctl 时，先用 `qwenctl status` 看服务情况。全部受管模型都停止时可用 `qwenctl start image`。有其他模型在运行时，由用户决定是否切换。横版先按新模板用 Q4 跑 1248×832 的单页，检查出图尺寸、左右构图及手部动作，再逐页推进。自定义工作流需要把采样画布绑定实际宽高，严格模式会检查下载原图的比例。
+本机已有 qwenctl 时，先用 `qwenctl status` 看服务情况。全部受管模型都停止时可用 `qwenctl start image`。有其他模型在运行时，由用户决定是否切换。横版先按新模板用默认 Q6_K 跑 1248×832 的单页，检查出图尺寸、左右构图及手部动作，再逐页推进。自定义工作流需要把采样画布绑定实际宽高，严格模式会检查下载原图的比例。
 
 ```bash
 python pipeline/comfyui.py --slug my-book --page 0 --workflow workflows/my.api.json --output-node 9 --dry-run
@@ -46,14 +46,14 @@ dry-run 只解析工作流和校验占位符。probe 从运行中的服务读取
 ## 3. 批量与续作
 
 ```bash
-python pipeline/comfyui.py --slug my-book --preset qwen-q4 --samples
-python pipeline/comfyui.py --slug my-book --preset qwen-q4 --pages 4 5 6
+python pipeline/comfyui.py --slug my-book --samples
+python pipeline/comfyui.py --slug my-book --pages 4 5 6
 python pipeline/comfyui.py --slug my-book --all --workflow workflows/my.api.json --output-node 9
 # 提交后超时、暂停或电脑休眠时
 python pipeline/comfyui.py --slug my-book --page 3 --workflow workflows/my.api.json --output-node 9 --resume
 ```
 
-批量只处理缺失页，逐页串行，跳过已有图与尚未恢复的任务。整页返工用 `--page N --candidate`，在 `progress checklist` 中可找到候选。任务提交前记录 UUID prompt ID、工作流指纹、seed、参考图槽及上下文；接收输出时记录服务器给出的排队和执行时间。`--resume` 只查原任务 ID。旧服务若自行生成不同 ID，则在收到响应后记录服务器 ID；响应丢失时应先检查队列。任务已确认失败且服务器不再运行时，用 `progress forget-job --page N --note "原因"` 保留异常记录并允许重试。
+批量只处理缺失页，逐页串行，跳过已有图与尚未恢复的任务。整页返工用 `--page N --candidate`，在 `progress checklist` 中可找到候选。任务提交前记录 UUID prompt ID、工作流指纹、seed、参考图槽及上下文；接收输出时记录服务器给出的排队和执行时间。`--resume` 只查原任务 ID，沿用提交时的模型预设或工作流，旧 Q4 任务续跑仍传 `--preset qwen-q4`。旧服务若自行生成不同 ID，则在收到响应后记录服务器 ID；响应丢失时应先检查队列。任务已确认失败且服务器不再运行时，用 `progress forget-job --page N --note "原因"` 保留异常记录并允许重试。
 
 ### 跨页实图参考和样张验收
 

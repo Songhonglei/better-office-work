@@ -662,11 +662,36 @@ class Pipeline(unittest.TestCase):
         self.cli("init_project",str(destination))
         self.assertTrue((destination/"serve.sh").is_file())
         self.assertTrue((destination/"workflows/qwen-q4-2ref.api.json").is_file())
+        template = common.read_json(destination / "stories" / "_template.json")
+        self.assertEqual(template["style"], common.DEFAULT_STYLE)
+        self.assertTrue((destination / "styles" / f"{template['style']}.txt").is_file())
         self.cli("init_project", str(destination), success=False)
         nested = self.root / "pipeline" / "nested-book"
         refused = self.cli("init_project", str(nested), success=False)
         self.assertIn("outside the source directory", refused.stderr)
         self.assertFalse(nested.exists())
+
+    def test_prompt_style_defaults_only_when_omitted(self):
+        self.story.pop("style")
+        styles = self.root / "styles"
+        for style in (None, "lianhuanhua-baimiao", "lianhuanhua-antique-painting"):
+            with self.subTest(style=style):
+                if style is not None:
+                    self.story["style"] = style
+                self.save_story()
+                original = self.path.read_bytes()
+                expected = style or common.DEFAULT_STYLE
+                suffix = (styles / f"{expected}.txt").read_text()
+                self.cli("make_prompts", "--slug", self.slug)
+                prompts = self.images / "prompts"
+                landscape_style = make_prompts.CAST_STYLE.sub("", suffix).strip()
+                character_style = make_prompts.CAST_STYLE.sub(r"\1", suffix).strip()
+                self.assertTrue((prompts / "00.txt").read_text().endswith(landscape_style))
+                self.assertTrue((prompts / "01.txt").read_text().endswith(character_style))
+                self.assertEqual(self.path.read_bytes(), original)
+        self.story["style"] = ""
+        self.save_story()
+        self.cli("make_prompts", "--slug", self.slug, success=False)
 
     def test_comfy_submit_lost_response_keeps_id(self):
         class Fake:

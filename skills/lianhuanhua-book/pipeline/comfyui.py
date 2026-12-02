@@ -8,7 +8,7 @@ import time
 import uuid
 from urllib import request, parse, error
 
-from common import ROOT, generation_settings, get_page, identifier, load_story, output_settings, read_json, sha
+from common import DEFAULT_QWEN_PRESET, ROOT, generation_settings, get_page, identifier, load_story, output_settings, read_json, sha
 from progress import COMFY_ROUTE, OPENAI_ROUTE, _ingest, book_dir, context, entry, locked, manifest, now, page_reference_images, save, state
 
 GPT_PRESET = "gpt-image"
@@ -325,10 +325,10 @@ def check_sample_gate(story, numbers):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--slug", required=True)
-    workflow_selection = p.add_mutually_exclusive_group(required=True)
+    workflow_selection = p.add_mutually_exclusive_group()
     workflow_selection.add_argument("--workflow", type=pathlib.Path)
     workflow_selection.add_argument("--preset", choices=("qwen-q4", "qwen-q6", GPT_PRESET),
-                                    help="Select a local Qwen preset or the experimental GPT Image Partner Node")
+                                    help=f"Select a local Qwen preset or the experimental GPT Image Partner Node (default: {DEFAULT_QWEN_PRESET})")
     selection = p.add_mutually_exclusive_group(required=True)
     selection.add_argument("--page", type=int)
     selection.add_argument("--pages", type=int, nargs="+", help="Generate the requested missing pages in order")
@@ -353,6 +353,8 @@ def main():
     p.add_argument("--budget-credits", type=int, help="Positive whole-credit reservation for an authorized GPT request")
     p.add_argument("--max-jobs", type=int, help="Maximum number of authorized paid submissions")
     args = p.parse_args()
+    if args.preset is None and args.workflow is None:
+        args.preset = DEFAULT_QWEN_PRESET
     if args.timeout <= 0 or (args.seed is not None and args.seed < 0):
         p.error("Use a positive timeout and a nonnegative local seed")
     if (args.resume or args.candidate) and args.page is None:

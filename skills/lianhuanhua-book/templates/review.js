@@ -282,7 +282,8 @@ function openScope(page, note) {
     $("origin-note").textContent = note.text;
     $("region-image").src = imageUrl(page.no, note.version);
     $("rework-scope").value = "local";
-    $("rework-preset").value = "qwen-q4";
+    const preset = $("rework-preset");
+    preset.value = preset.querySelector("option[selected]").value;
     $("impact-mode").value = "page";
     $("impact-mode").querySelector('[value="caption"]').disabled = !page.no && !page.caption;
     const details = book.details.filter(d => d.shared && d.pages.some(p => p.no === page.no));

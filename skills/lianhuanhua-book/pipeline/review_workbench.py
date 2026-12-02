@@ -14,7 +14,7 @@ import uuid
 
 from PIL import Image
 
-from common import ROOT, atomic_json, detail_rules, file_sha, get_page, load_story, read_json
+from common import DEFAULT_QWEN_PRESET, ROOT, atomic_json, detail_rules, file_sha, get_page, load_story, read_json
 from impact import apply_preview, preview
 from progress import book_dir, context, entry, find_version, locked, manifest, now, pending_candidates, version_dir
 from rework import ACTIVE, change_task, enqueue, queue_view
@@ -149,7 +149,7 @@ def change_queue(story, command):
     action = command.get("action")
     if action == "enqueue":
         enqueue(story, command.get("page"), command.get("version"), command.get("note"), command.get("priority", 3),
-                preset=command.get("preset", "qwen-q4"), scope=command.get("scope", "page"), box=command.get("box"))
+                preset=command.get("preset", DEFAULT_QWEN_PRESET), scope=command.get("scope", "page"), box=command.get("box"))
     elif action == "priority":
         change_task(story, command.get("task"), rank=command.get("priority"))
     elif action == "cancel":

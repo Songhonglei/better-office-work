@@ -1,6 +1,6 @@
 # lianhuanhua-book v1.6.0
 
-把故事做成可翻读的系列插图与图文连环画。默认成人和儿童均可阅读的通用故事结构，面向传统白描及其他原创画风。
+把故事做成可翻读的系列插图与图文连环画。新建小人书默认采用旧印本灰调，也可选留白白描、古画或其他原创画风。 [画风与审图](references/story-schema.md#插图画风)
 
 ## 安装与快速开始
 
@@ -38,13 +38,13 @@ python pipeline/serve.py 8788
 
 新模板采用 3:2 横版。默认从 1248×832 原图等比例输出 1536×1024，并在导入时检查原图比例。旧作品可继续按原有画幅验收。
 
-已有 Qwen-Image-Local Q4/Q6 及对应 GGUF、文本编码器、VAE 的环境，可直接使用内置预设：
+已有对应 GGUF、文本编码器和 VAE 的环境，默认使用 Qwen-Image 2.1 Q6_K。用 `--preset qwen-q4` 可选择 Q4_K_M。
 
 ```bash
-python pipeline/comfyui.py --slug example-story --page 0 --preset qwen-q4 --dry-run
-python pipeline/comfyui.py --slug example-story --page 0 --preset qwen-q4 --probe
+python pipeline/comfyui.py --slug example-story --page 0 --dry-run
+python pipeline/comfyui.py --slug example-story --page 0 --probe
 # 服务已就绪时再生成
-python pipeline/comfyui.py --slug example-story --page 0 --preset qwen-q4
+python pipeline/comfyui.py --slug example-story --page 0
 ```
 
 ## v1.1–v1.3

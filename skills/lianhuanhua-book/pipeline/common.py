@@ -10,6 +10,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 STORIES = ROOT / "stories"
 IMAGES = ROOT / "assets" / "images"
 STYLES = ROOT / "styles"
+DEFAULT_STYLE = "lianhuanhua-vintage-gray"
+DEFAULT_QWEN_PRESET = "qwen-q6"
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 BASE_CHECKS = {
     "scene": "画面对应本页分镜和旁白，人物、动作、视线与物件能辨认。",
@@ -159,6 +161,8 @@ def shared_rules(values, count):
 def validate_story(story, slug, complete=True):
     if not isinstance(story, dict):
         raise ValueError("Story must be an object")
+    if "style" not in story:
+        story = dict(story, style=DEFAULT_STYLE)
     if identifier(story.get("slug")) != identifier(slug):
         raise ValueError("Story slug must match its filename")
     for k in ("title", "book", "style"):

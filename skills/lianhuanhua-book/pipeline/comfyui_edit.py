@@ -8,7 +8,7 @@ import uuid
 
 from PIL import Image, ImageChops, ImageOps
 
-from common import ROOT, atomic_bytes, atomic_json, file_sha, get_page, identifier, load_story, read_json, sha, visual_checks
+from common import DEFAULT_QWEN_PRESET, ROOT, atomic_bytes, atomic_json, file_sha, get_page, identifier, load_story, read_json, sha, visual_checks
 from comfyui import Client, finish_job, receive_image, submit_job
 from progress import book_dir, context, entry, find_version, manifest, now, version_dir
 
@@ -84,7 +84,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--slug", required=True)
     parser.add_argument("--page", type=int, required=True)
-    parser.add_argument("--preset", choices=("qwen-q4", "qwen-q6"), default="qwen-q4")
+    parser.add_argument("--preset", choices=("qwen-q4", "qwen-q6"),
+                        default=DEFAULT_QWEN_PRESET,
+                        help=f"Local model preset (default: {DEFAULT_QWEN_PRESET})")
     parser.add_argument("--server", default="http://127.0.0.1:8188")
     parser.add_argument("--from-version", help="Defaults to the selected version")
     parser.add_argument("--task-id", help="Associate this candidate with a workbench task")
