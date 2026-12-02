@@ -108,6 +108,10 @@ Recommended metadata keys:
 For narrated/captioned work, follow `skills/core/subtitle-sync.md` and run
 `scripts/verify_media_sync.py` against the **final encoded MP4**, its independently
 prepared full-timeline dry narration, the actual SRT and measured transcript.
+For declared production narration, pass the documented mixed audio and measured
+subtitle source to `video_compose`. Confirm the voice matches the approved sample
+and performance brief. Record intelligibility, names and numbers, breaths and
+emotional transitions separately from the automated sync result.
 For fixed-slot narration include the per-segment manifest. Retain the numerical
 report plus `artifacts/sync-review.json` with encoded cue boundary frame checks,
 semantic shot anchors and actual playback findings. Configure/inspect caption

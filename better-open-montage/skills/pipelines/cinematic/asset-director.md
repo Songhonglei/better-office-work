@@ -103,6 +103,13 @@ and `scripts/token_plan_speech.py`; `scripts/align_narration.py` turns retained
 native/ASR timing into the measured global timeline. Keep these calls inside the
 approved Cinematic custom-scripts asset stage and preserve project checkpoints.
 
+For a narrated production, declare `narration_required` in `project.json` and
+create the production narration evidence in the local workflow guide. Select and
+sample a named voice for this story and write an explicit performance direction.
+When the sample leaves voice or performance ambiguous, ask the user to choose
+before generating the full take. System speech, placeholder voices, and draft
+engines are not production fallbacks.
+
 For narration/dialogue, read `skills/core/subtitle-sync.md` before preparing audio
 and subtitles. Record the actual voice model/voice/performance settings, offer a representative voice early before tightly timed expensive visuals, and audition
 the intended emotional arc, and retain measured word/phrase timing. Decode the
