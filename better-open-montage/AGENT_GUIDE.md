@@ -13,6 +13,14 @@ Cinematic `custom_scripts` route, not a replacement for pipeline/checkpoint
 contracts or a claim that all registry providers are configured. Preserve local
 fixes when merging upstream; README and resource filtering are locally maintained.
 
+For production narration, use a named, content-appropriate voice with a
+representative sample and a recorded performance direction. The configured
+Qwen Token Plan workflow is the first choice for Chinese cinematic narration in
+this checkout. Ask the user to choose when the voice or style remains uncertain.
+System speech, placeholder voices, and draft TTS cannot enter a production
+export. Record and validate the production narration evidence from the local
+workflow guide, and report any listening check that remains outstanding.
+
 ## First Interaction — Onboarding
 
 When the user's first message is vague, exploratory, or asks what you can do ("make me a video", "what can you do?", "help me create something", "I want to make content"), read the onboarding skill **before** doing anything else:

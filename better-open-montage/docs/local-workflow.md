@@ -17,6 +17,27 @@ Key 不要求特定前缀；不要把普通 DashScope 地址与 Token Plan 套�
 声线 `longanlingxin`；识别 `qwen-audio-3.0-asr-flash`。这记录的是本次已验证配置，
 不是所有新项目必须使用的模型，也不代替当前账号权限检查。
 
+### 正式旁白验收
+
+中文纪实片优先走本机已经配置的千问 Token Plan 路线。影片有正式旁白时，
+在 `project.json` 写入 `"narration_required": true`，方案记录明确的模型、音色 ID、
+选择依据以及各段的情绪、重音和停顿。先生成代表性样音，包含片头、情绪转折和收尾。
+样音和文字不足以决定声线或讲述风格时，给用户听候选再确认。禁止用系统朗读、
+占位音色或草稿 TTS 构建正式成片。服务或选定音色失败时说明原因并核实替代方案。
+
+合成前保存 `artifacts/production-narration.json`。其中 `selection` 包含 `provider`、
+`model`、`voice`、`reason`、`performance_direction`、`selection_status`
+（`editor_selected` 或 `user_confirmed`）。`sample` 包含 `audio`、`request`、
+`synthesis`，`takes` 列出每段的 `request`、`synthesis`、`recognition`。
+`mix` 和 `subtitles` 各记录项目内 `path` 和 `sha256`。保留正式稿、真实 TTS
+时间戳和独立识别结果。当前渲染校验使用 Token Plan 的请求和时间戳格式。
+
+`video_compose` 的三个合成入口都会核查生产旁白记录。即使没有显式标记，
+Cinematic 项目的素材清单中声明 `type: narration` 也会触发。校验会阻止系统或
+占位声线、未决选声、缺失样音或 ASR，以及过期或替换过的混音和字幕进入合成。
+成片再核对发音、气口、情绪、混音响度和字幕起止。无法实际试听时，标记听感待试听，
+保留试听文件，区分技术通过和听感确认。
+
 ## 2. 生成与恢复素材
 
 视频请求 JSON 由已审核分镜产生，必须明确 `model`、`input`、`parameters`；保留返回任务 ID：

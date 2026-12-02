@@ -367,8 +367,12 @@ class VideoCompose(BaseTool):
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         operation = inputs["operation"]
         start = time.time()
+        makes_video = operation in {"compose", "render", "remotion_render"}
 
         try:
+            if makes_video:
+                from lib.narration_quality import validate_production_narration
+                validate_production_narration(inputs)
             if operation == "compose":
                 result = self._compose(inputs)
             elif operation == "render":
@@ -386,10 +390,12 @@ class VideoCompose(BaseTool):
         except Exception as e:
             return ToolResult(success=False, error=str(e))
 
-        if operation == "render" and result.success:
+        if makes_video and result.success:
             try:
-                from scripts.narration_revision import validate_render_inputs
-                validate_render_inputs(inputs)
+                validate_production_narration(inputs)
+                if operation == "render":
+                    from scripts.narration_revision import validate_render_inputs
+                    validate_render_inputs(inputs)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 return ToolResult(success=False, error=f"Narration changed during render; review output before use: {exc}",
                                   data=result.data, artifacts=result.artifacts)
@@ -536,7 +542,7 @@ class VideoCompose(BaseTool):
         inputs["subtitle_style"] = resolved_sub_style
 
         ed_subs = edit_decisions.get("subtitles", {})
-        if ed_subs.get("source") and not subtitle_path:
+        if inputs.get("options", {}).get("subtitle_burn", True) and ed_subs.get("source") and not subtitle_path:
             subtitle_path = ed_subs["source"]
 
         temp_dir = output_path.parent / ".compose_tmp"
