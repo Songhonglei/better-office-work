@@ -132,6 +132,7 @@ python3 scripts/humanize_gate.py /abs/answer.txt
 - **无人值守例外**：定时任务自动触发、当前会话无法向用户提问时，**默认按「不配图」发布**（最保守、不改变正文），并在日报写 `ILLUSTRATION: 不配图（无人值守默认）`；不要在无人值守时自行选网络图或生成图。交互式任务一律照常询问。
 - 默认 1–2 张（上限 `config.publish_gates.illustration.max_images`，默认 2）。
 - 选了配图 → 用新版 `taskSpace()/page()` + `setInputFiles('input[accept*="image"]', path)` 分段插图，先 dry run 校验「图片全部加载成功 + 顺序正确 + 截图给用户」，再 `AskUserQuestion` 拿**最终发布同意**。完整代码骨架、授权查询、坑清单见 references/illustrations.md。
+- 🚨 **两段式发布（dry run → 确认 → 发布）的任务空间生命周期见 `references/two-stage-publish.md`，必须遵守**：A 段 dry run 结束时**禁止销毁任务空间**（不要 `completeTaskSpace`/`t.finish`），B 段复用同名空间；整个任务（发布+验证+日报）完成后先用 `AskUserQuestion` 问用户，**确认后才销毁空间**。12/03 因 A 段销毁空间导致 B 段同名取用硬停止、被迫换名激活才发出去。
 - ⚠️ 账号处于解封观察期 / 近期被贴「内容疑似 AI 生成」标签时，AI 生成图要慎用（平台有专项治理），优先网络图或不配图，并在日报里记录用户选择。
 - 对用户发布动作的铁律不变：**对外发布前必须把内容给用户确认，拿到明确同意才能点发布**。
 
@@ -320,6 +321,7 @@ DOM 选择器、按钮点击要点见 references/selectors.md。
 - ⚠️ **点赞按钮 innerText 含前导零宽字符 `\u200b`**（实测为 `"\u200b 已赞同 87"`），**不能用 `===` / `startsWith('赞同')` 精确匹配**；一律用 aria-label + trim（8/12 实测：innerText 精确匹配命中 0，aria-label 精确匹配命中）。
 - ✅ 「写回答」按钮文本前有零宽字符 `\u200b`，用 `.includes('写回答')`；「发布回答」按钮**必须清洗零宽字符后再匹配**（`replace(/[\u200b\s]+/g,'')` ∈ `["发布回答","提交回答"]`）——见上方 2026-09-15 条目，旧 `trim()` 等值写法已废。
 - 🚫 **发布卡「发布中…」disabled 即停**：不要重复点 / 重试（会在云端累积卡死草稿）。等待账号风控释放或手动在浏览器发布。
+- 🚨 **两段式发布 A 段禁止销毁任务空间（12/03 实测）**：dry run 结尾的 `completeTaskSpace(SPACE,{keep:false})` 会让 B 段同名取用触发硬停止（"This task space is no longer assigned to the agent"），且按规则不能自行夺回，必须等用户授权 + 换全新名激活，多开几次页面还逼近密度红线。正确做法见 `references/two-stage-publish.md`：A 段保留空间 → B 段复用 → 任务完成后问用户确认再销毁。
 - ⚠️ **验证发布/修改成功一律用官方 CLI**：`zhihu-cli me contents --type answer --limit 3`（摘要完整=未折叠；想法用 `--type pin`）。`serverFetch('/api/v4/answers/{aid}')` 自 8/26 起持续 403 已失效——v1.3.3 起 `run_shift.js` 已**移除** API 验证死路，改用 `scripts/verify_via_cli.js`；页面摘要/浏览器侧信号均有假阴性。
 
 ## 验证发布成功
@@ -336,7 +338,7 @@ DOM 选择器、按钮点击要点见 references/selectors.md。
 - 日报：`output/zhihu/YYYY-MM-DD-{shift}.md`（shift: morning / noon / evening）。
 - 日报里固定记一行 `URL: https://www.zhihu.com/question/{qid}/answer/{aid}`（文章 `/p/{id}`、想法 `/pin/{id}`），便于日后回查。
 - 日报另记两行：`HUMANIZE_GATE_OK: tier=long fail=0 warn=N sha256=前12位` 与 `ILLUSTRATION: 网络图(2, 已署名) / batch-image-gen(2, 已标注) / 不配图`——便于复盘哪篇用了什么配图与是否过门禁。
-- 任务空间用完 `completeTaskSpace(name, { keep: false })` 关闭。
+- 任务空间关闭规则：单进程自包含脚本（选题 / 巡检 / 浏览 / 发布一体）用完 `completeTaskSpace(name,{keep:false})` 关闭；**两段式发布的 A 段 dry run 例外——结束时不要关闭**，B 段要复用同名空间，整个任务完成后先问用户确认再销毁（见 `references/two-stage-publish.md`）。
 
 ## 参考资料
 - references/risk-control.md — 风控红线与全局原则（必读）
@@ -344,8 +346,10 @@ DOM 选择器、按钮点击要点见 references/selectors.md。
 - references/topic-strategy.md — 全局话题池、选题优先级（v1.5.2 热榜前列 + 新题答案池薄）、心智定位、三班轮转、写作规范（含文案三条硬要求指针）
 - references/workflow.md — config.json 配置、脚本调用方式、env 变量、示例命令
 - references/illustrations.md — 配图决策（网络图 / batch-image-gen / 不配图）+ 插图执行与 dry run 校验（v1.5.0）
+- references/two-stage-publish.md — 两段式发布任务空间生命周期（A 段不销毁、B 段复用、完成后问用户确认再销毁、硬停止诊断）
 
 ## 版本变更
+- **2026-12-03 修订（用户明确要求，规范修订，脚本无改动）**：两段式发布的任务空间不再自动销毁——新增 `references/two-stage-publish.md`；A 段 dry run 结束时禁止 `completeTaskSpace`/`t.finish`，B 段复用同名空间，整个任务完成后先用 `AskUserQuestion` 问用户确认再销毁。触发原因：12/03 A 段销毁空间导致 B 段同名取用硬停止，被迫换名激活才发出去。SKILL.md 发布流程 / 关键陷阱 / 文件产出、selectors / illustrations / workflow 入口同步。
 - **v1.5.2（2026-11-11）**：选题策略与模板同步（写作 / 配置规范修订，脚本无改动）：
   1. 新增 `topic_selection` 配置块：热榜前列 + 新题答案池薄优先、避开高赞固化老题与短期连续同质题材、域内机制辨析例外、差异化切口、CLI `hot` 配额耗尽改浏览器读 `.HotItem`；`topic_pool` 轮转词降级为选题种子。
   2. 新增 `answer_style.formatting`：单 `\n` 分段、禁 Markdown 标记、dry run 的 `extraBlank` / `doubleBlank` 必须同时为 false。

@@ -50,7 +50,7 @@
 | `scrollBy(px)` | 滚动触发懒加载 |
 | `pageInfo()` | 返回 `{ url, title }` |
 | `serverFetch(url, headers?)` | 带 ego-browser 登录态的 fetch（可拿登录态 API） |
-| `completeTaskSpace(name, { keep })` | 关闭任务空间（`keep:false` 清理） |
+| `completeTaskSpace(name, { keep })` | 关闭任务空间（`keep:false` 清理）。⚠️ **两段式发布的 A 段 dry run 禁止调用**——B 段要用同名取用，销毁即触发硬停止；见 `two-stage-publish.md` |
 | `listTabs()` / `closeTab(id)` | 标签页管理 |
 | `cliLog(str)` | 向 ego-browser 日志输出（脚本内用） |
 | `taskSpace(name)` → `{ spaceId, page('p1'), finish() }` | **新版 API**（v1.5.0 插图必需）：`const t = await taskSpace('xxx'); const p = t.page('p1')`。旧版 `useOrCreateTaskSpace` 没有 `setInputFiles`，插图必须走新版 |

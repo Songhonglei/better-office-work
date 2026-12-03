@@ -66,6 +66,7 @@ python3 scripts/humanize_gate.py /abs/answer.txt
 要点：
 - `run_shift.js` / `write_answer.js` **不支持插图**；配图必须走手工 heredoc 的新版 API 路径。
 - 填完编辑器先 dry run（图片 `complete && naturalWidth>0` + src 落知乎图床 + 截图验顺序），把截图/原图/定稿给用户，拿到明确同意才点发布。
+- 🚨 **两段式发布的 A 段 dry run 结束时不要销毁任务空间**（`completeTaskSpace`/`t.finish` 都别调），B 段复用同名空间；发布+验证+日报全部完成后先用 `AskUserQuestion` 问用户，确认后才销毁。详见 `references/two-stage-publish.md`（12/03 实测：A 段销毁→B 段同名取用硬停止）。
 - 日报记两行：`HUMANIZE_GATE_OK: ...` 与 `ILLUSTRATION: 网络图(2, 已署名) / batch-image-gen(2, 已标注) / 不配图`。
 
 ## 深度版怎么触发（v1.3.0）

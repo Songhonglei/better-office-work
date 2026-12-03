@@ -99,6 +99,8 @@ await p.waitForTimeout(9000);   // 等上传完成，短了会拿到未完成的
 
 ### 发布前 dry run 校验（必做，任一不过不发布）
 
+> 🚨 **两段式发布（dry run → 用户确认 → B 段发布）时，A 段脚本结尾不要销毁任务空间**：删掉 `completeTaskSpace(SPACE,{keep:false})` / `t.finish(...)`，B 段要复用同名空间。销毁会导致 B 段同名取用触发硬停止（12/03 实测）。整个任务完成后先问用户确认再销毁。完整规则见 `references/two-stage-publish.md`。
+
 ```js
 const s = await p.evaluate(() => {
   const ed = document.querySelector('.public-DraftEditor-content');
