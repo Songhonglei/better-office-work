@@ -41,6 +41,8 @@ python pipeline/build_site.py --require-approved
 python pipeline/serve.py 8788
 ```
 
+`--backend` 是自由字符串，只记录来源（`manual`、`imagegen`、`comfyui` 都行），不参与验收。用 Agent 内置出图时写 `imagegen`，流程见 [Agent 出图](agent-imagegen.md)。
+
 ## 逐页审核记录
 
 `checklist --page N` 输出一个数组。复制该页对象的 `results`，把每项改为实际观察结果，保存为审核 JSON。可用 `--version` 查看候选稿的清单。若清单还有自定义检查，逐项加入同一个对象。

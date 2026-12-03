@@ -665,11 +665,27 @@ class Pipeline(unittest.TestCase):
         template = common.read_json(destination / "stories" / "_template.json")
         self.assertEqual(template["style"], common.DEFAULT_STYLE)
         self.assertTrue((destination / "styles" / f"{template['style']}.txt").is_file())
+        starter = common.read_json(destination / "stories" / "new-book.json")
+        self.assertEqual(starter["slug"], "new-book")
+        self.assertEqual(starter["title"], "new-book")
         self.cli("init_project", str(destination), success=False)
         nested = self.root / "pipeline" / "nested-book"
         refused = self.cli("init_project", str(nested), success=False)
         self.assertIn("outside the source directory", refused.stderr)
         self.assertFalse(nested.exists())
+
+    def test_template_slug_follows_filename(self):
+        self.story["slug"]=common.TEMPLATE_SLUG
+        self.save_story()
+        loaded=common.load_story(self.slug, complete=False)
+        self.assertEqual(loaded["slug"], self.slug)
+        self.assertEqual(common.read_json(self.path)["slug"], self.slug)
+
+    def test_other_slug_mismatch_reports_both_names(self):
+        self.story["slug"]="other-book"
+        self.save_story()
+        with self.assertRaisesRegex(ValueError, "other-book.json"):
+            common.load_story(self.slug, complete=False)
 
     def test_prompt_style_defaults_only_when_omitted(self):
         self.story.pop("style")

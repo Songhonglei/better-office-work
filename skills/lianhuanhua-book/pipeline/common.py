@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import re
+import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -13,6 +14,7 @@ STYLES = ROOT / "styles"
 DEFAULT_STYLE = "lianhuanhua-vintage-gray"
 DEFAULT_QWEN_PRESET = "qwen-q6"
 ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+TEMPLATE_SLUG = "example-story"
 BASE_CHECKS = {
     "scene": "画面对应本页分镜和旁白，人物、动作、视线与物件能辨认。",
     "composition": "构图、画幅、空间关系和画风与本册一致，检查边缘及邻页衔接。",
@@ -164,7 +166,9 @@ def validate_story(story, slug, complete=True):
     if "style" not in story:
         story = dict(story, style=DEFAULT_STYLE)
     if identifier(story.get("slug")) != identifier(slug):
-        raise ValueError("Story slug must match its filename")
+        stored = story.get("slug")
+        raise ValueError(f'Story slug must match its filename: {slug}.json contains slug {stored!r}. '
+                         f'把 json 里的 "slug" 改成 {slug!r}，或把文件重命名为 {stored}.json')
     for k in ("title", "book", "style"):
         text_field(story, k)
     for k in ("author", "summary", "colophon", "era_anchor", "negative", "source", "era"):
@@ -273,7 +277,15 @@ def validate_story(story, slug, complete=True):
 
 def load_story(slug, complete=True):
     identifier(slug)
-    return validate_story(read_json(STORIES / (slug + ".json")), slug, complete)
+    path = STORIES / (slug + ".json")
+    story = read_json(path)
+    # The template ships with a placeholder slug; adopting the filename keeps
+    # `cp _template.json stories/<name>.json` working without a manual edit.
+    if isinstance(story, dict) and story.get("slug") == TEMPLATE_SLUG and slug != TEMPLATE_SLUG:
+        story["slug"] = slug
+        atomic_bytes(path, (json.dumps(story, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        print(f"已将 {path.name} 的 slug 从模板占位值 {TEMPLATE_SLUG!r} 改为 {slug!r}", file=sys.stderr)
+    return validate_story(story, slug, complete)
 
 
 def get_page(story, no):

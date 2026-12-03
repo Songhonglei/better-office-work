@@ -20,6 +20,7 @@ description: 将故事改编为可翻读的连环画、图文书和系列插图�
 ## 生成或导入图片
 
 - 任意出图工具都可交付图片。把本页提示词和角色、道具或跨页参考按顺序交给可用的出图工具，再用 `python pipeline/progress.py --slug <slug> import --page N --file <图片> --backend <真实来源>` 入档。替换已选稿时加 `--candidate`。严格模式要求原图比例与交付一致。
+- 本机没有 ComfyUI 时，直接用 Agent 内置的文生图（ImageGen）出图：把 `generation` 改成 `1536×1024`、提示词原样照读、参考图只挂定妆照，导入时 `--backend imagegen`。右下角水印按 `crop_bottom: 80` 裁掉或局部清理。 [Agent 出图](references/agent-imagegen.md)
 - 本机 ComfyUI 默认用 Qwen-Image 2.1 的 Q6_K 量化版（`qwen-q6`）生成和修订。可显式选择 `qwen-q4` 或已验证的 API 格式工作流。Qwen 预设支持合计 0–3 张角色和跨页参考。用 `page_refs` 固定已审版本，按需裁出道具或局部结构。用提供的 CLI 串行跑样张和缺页。 [本地 ComfyUI](references/comfyui.md)
 - 用户选择自己的 OpenAI API 项目付费时，使用 `pipeline/openai_images.py`。先查看美元估价，按单页预算授权后提交，结果沿用同一套审图和选稿。 [OpenAI Images API 直连](references/openai-images.md)
 - 明确选择 GPT Image 时，可试用 ComfyUI Partner Node，云端处理提示词和参考图。先离线预览，再检查本地节点与价格，取得该页的付费授权后提交。该入口目前为实验功能，适配范围、预算单位和按原任务号续跑的方法见专用说明。 [GPT Image Partner Node](references/gpt-image.md)

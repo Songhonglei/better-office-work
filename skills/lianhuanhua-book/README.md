@@ -1,4 +1,4 @@
-# lianhuanhua-book v1.6.0
+# lianhuanhua-book v1.6.1
 
 把故事做成可翻读的系列插图与图文连环画。新建小人书默认采用旧印本灰调，也可选留白白描、古画或其他原创画风。 [画风与审图](references/story-schema.md#插图画风)
 
@@ -14,10 +14,10 @@ cd /path/to/new-book
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-cp stories/_template.json stories/example-story.json
+# init 已按目录名生成 stories/<slug>.json，slug 与文件名一致
 cp stories/_series.example.json stories/_series.json
 # 按故事补全分镜
-python pipeline/make_prompts.py --slug example-story
+python pipeline/make_prompts.py --slug <slug>
 # 生成图片后逐页导入
 python pipeline/progress.py --slug example-story import --page 0 --file cover.png --backend manual
 python pipeline/progress.py --slug example-story status
@@ -33,6 +33,8 @@ python pipeline/serve.py 8788
 用 [逐页审核 JSON 示例](references/pipeline.md#逐页审核记录) 填写 `review-00.json`。预览分镜可随时生成提示词，正式建站要求页数与故事设置一致且每页都已审核。已有选稿时，用 `import --candidate` 存成候选。
 
 本地 Qwen 与自定义工作流见 [ComfyUI 适配](references/comfyui.md)。云端生成可用 [OpenAI Images API 直连](references/openai-images.md) 或 [ComfyUI Partner Node](references/gpt-image.md)，费用归属所选服务的账户。
+
+本机没有 ComfyUI 也不必装模型：用 Agent 自带的文生图出图，再把成图 `import --backend imagegen` 入档，审图与验收流程相同。画幅改 1536×1024，水印按 [Agent 出图](references/agent-imagegen.md) 处理。
 
 默认成书 12–20 页（含封面），用户指定时在 `page_count` 写入总页数（如 `28`）或范围（如 `{"min":25,"max":30}`），优先按此验收。默认阅读排版为古籍风楷体、宋体回退，正文桌面 22px / 窄屏 18px，左对齐、宽松行字距。
 

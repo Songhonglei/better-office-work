@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.6.1
+
+- 新增 `references/agent-imagegen.md`：本机没有 ComfyUI 时用 Agent 自带文生图出图，含画幅设置、参考图顺序、`--backend imagegen` 导入与右下角水印处理。
+- `init_project.py` 按项目目录名生成起始分镜（中文目录回退 `book`），slug 与文件名一致，建好即可出提示词。
+- 复制 `_template.json` 到自定义文件名时，自动把占位 slug `example-story` 改成文件名；其他不一致仍报错，并给出改 slug 或改文件名两种修法。
+- `make_prompts.py` 去掉原始 traceback，报错只输出一行原因。
+
 ## v1.6.0
 
 - 窄屏短册从正文链接打开时，自动定位期间保留目标页码和锚点。
