@@ -96,6 +96,7 @@ await p.waitForTimeout(9000);   // 等上传完成，短了会拿到未完成的
 - **隐藏 input**：`input[accept*="image"]`，即使工具栏的图片按钮没点过也存在（2026-11-06 探针确认）。
 - **旧版 API**（`useOrCreateTaskSpace` + `js()`）能开编辑器，但**没有 `setInputFiles`**，插图必须走新版 `taskSpace()/page()`。
 - **正文禁止 Markdown**（`**` / `- ` 会字面残留）；段落用**单换行** `\n` 切分后逐段粘贴（文案三条硬要求的「干净利落」含排版：段间不留连续空行）。
+- **🚫 禁止用 `insertText('\n')` 建块（12/04 实测）**：Draft.js 里 `keyboard.insertText('\n')` 会破坏 `editorState`——分段后正文只剩末段（518 字稿实测只剩「配图为 AI 生成。」），且**换全新空白页也一样**，不是清空问题。段落之间靠「裸贴」自然衔接：每段 `pasteText(paras[i])` 后直接贴下一段，不手动造换行。图片后需要开新块时用 `keyboard.press('Enter')`（Draft.js 标准建块），**绝不用 `insertText('\n')`**。
 
 ### 发布前 dry run 校验（必做，任一不过不发布）
 
@@ -125,6 +126,14 @@ const s = await p.evaluate(() => {
 });
 // extraBlank === true 时：粘贴块还差空行处理，禁止进入发布确认
 ```
+6. **分段数校验（12/04 新增，必查）**：上面的 `compact()` 字数比对会抹掉换行，**放过「正文被粘成一整块」的排版问题**——12/04 两次 dry run 都 `exact=true` 但段落全丢。必须独立校验可见段落行数等于定稿段落数：
+
+```js
+const lines = ed.innerText.split('\n').map(function (s) { return s.trim(); })
+  .filter(function (s) { return s && !/添加图片注释|添加图片描述/.test(s); });
+// 通过条件：lines.length === 定稿 paras.length（带图稿图片块不产生文本行，仍应严格相等）
+// 不相等即禁止进入发布确认，不要靠 compact/exact 放行
+```
 
 ### 发布（一次性，不重试）
 
@@ -143,6 +152,7 @@ const s = await p.evaluate(() => {
 | 编辑器已开过（人工接管后） | 重跑时 `写回答` 按钮可能已消失；复用现有编辑器，发布后用 CLI 逐字核对正文防污染 |
 | 同页反复上传 / 补发 | 计入操作密度风控；同一问题页失败最多重试 1 次，再失败等 1–2 小时 |
 | 配图后正文字数变化 | 文末署名行计入正文，字数护栏与去 AI 味门禁都要用**最终正文文件**跑 |
+| 清空循环清到 `len===0` | ❌ 破坏 Draft.js `editorState`（12/04 实测：图块清不掉还叠加成 2 图、正文只剩末段）。空编辑器 `innerText` 长度本就是 1，判据用「可见文本为空 且 `imgs===0` 即停」，不要追求清到 0。最稳是换全新问题页从空编辑器直接填，根本不做清空 |
 
 ## 4. 风控不变
 
