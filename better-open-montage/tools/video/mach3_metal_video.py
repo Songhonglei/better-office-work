@@ -56,6 +56,10 @@ class MacH3MetalVideo(ComfyUIVideo):
     def estimate_cost(self, inputs):
         return 0.0  # Local compute, no hosted API billing.
 
+    def allows_asset_cache(self, inputs):
+        return inputs.get("job_action", "run") == "run" and not (
+            inputs.get("job_path") or inputs.get("resume_prompt_id"))
+
     @staticmethod
     def build_workflow(inputs):
         duration = float(inputs.get('duration', 5))

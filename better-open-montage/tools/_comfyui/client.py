@@ -71,16 +71,10 @@ def _timestamp_seconds(value: Any) -> float | None:
     return ts
 
 
-def history_execution_seconds(entry: dict[str, Any]) -> float | None:
-    """Server-side execution time from ``execution_start`` → terminal event.
-
-    Reads the timestamps ComfyUI itself records in the history entry's
-    ``status.messages``, so the number reflects real workflow execution and
-    not queue wait or artifact download.
-    """
+def _history_execution_times(entry: dict[str, Any]) -> tuple[float | None, float | None]:
     messages = (entry.get("status") or {}).get("messages") or []
     if not isinstance(messages, list):
-        return None
+        return None, None
     start_ts = None
     end_ts = None
     for item in messages:
@@ -93,6 +87,12 @@ def history_execution_seconds(entry: dict[str, Any]) -> float | None:
             start_ts = _timestamp_seconds(payload.get("timestamp"))
         elif kind in {"execution_success", "execution_interrupted", "execution_error"}:
             end_ts = _timestamp_seconds(payload.get("timestamp"))
+    return start_ts, end_ts
+
+
+def history_execution_seconds(entry: dict[str, Any]) -> float | None:
+    """Server-side time from execution_start to a terminal event."""
+    start_ts, end_ts = _history_execution_times(entry)
     if start_ts is None or end_ts is None:
         return None
     delta = end_ts - start_ts
@@ -329,6 +329,7 @@ class ComfyUIClient:
             return {
                 "state": "completed" if entry.get("outputs") else "unknown",
                 "execution_seconds": history_execution_seconds(entry),
+                "started_epoch": _history_execution_times(entry)[0],
             }
         response = requests.get(f"{self.server_url}/queue", timeout=5)
         response.raise_for_status()
@@ -347,6 +348,7 @@ class ComfyUIClient:
             return {
                 "state": "completed" if entry.get("outputs") else "unknown",
                 "execution_seconds": history_execution_seconds(entry),
+                "started_epoch": _history_execution_times(entry)[0],
             }
         return {"state": "unknown"}
 

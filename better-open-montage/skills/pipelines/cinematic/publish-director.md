@@ -49,6 +49,11 @@ Store in `publish_log.metadata`:
 - metadata fits the tone,
 - the package is usable without manual cleanup.
 
+For the exact FFmpeg documentary workflow, run `scripts/documentary.py release-check`
+against the selected asset manifest and the current master. The publication
+gate requires `publication_ready: true` and a matching master hash. Keep
+technical, listening, visual and rights evidence in the project.
+
 ## Common Pitfalls
 
 - Mixing teaser and hero outputs without clear naming.

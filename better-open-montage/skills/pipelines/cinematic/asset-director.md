@@ -117,6 +117,12 @@ processed voice to verify its sample count; for fixed scene slots assert each
 segment's exact padded length before concatenation. Do not use requested clip
 length or character-based caption timing as synchronization evidence.
 
+For chapter-based documentary work, follow section 8 of `docs/local-workflow.md`.
+Register named subjects, verified photo identities, archive credits and rights
+before locking the storyboard. Check inventory coverage at this stage. Audition
+a named Qwen voice before generating chapter takes. For a set of local MacH3
+shots, register a recoverable batch and record accepted takes and probed lengths.
+
 Store:
 
 - chosen music track or prompt,

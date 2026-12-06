@@ -52,8 +52,8 @@ python scripts/token_plan_video.py download --job projects/<id>/artifacts/video-
 `status` 查询原任务，`download` 仅在成功后保存结果。不要把脚本退出当作云任务完成。
 
 语音请求 JSON 明确模型及 `input.text`、`voice`、`format="wav"`、采样率、语速、
-`word_timestamp_enabled=true` 和当前模型支持的朗诵指令。连续一段旁白可避免分段累计偏移；
-先试听发音、换气、情感起伏，不能靠 EQ 或统一拉伸补救机械朗读。
+`word_timestamp_enabled=true` 和当前模型支持的朗诵指令。长篇按第 8 节逐章生成和对齐。
+先试听发音、换气、情感起伏，声音机械时调整演绎并重录。
 
 ```bash
 python scripts/token_plan_speech.py synthesize --request projects/<id>/artifacts/tts-request.json --audio projects/<id>/assets/audio/voice-raw.wav --result projects/<id>/artifacts/tts-response.json
@@ -244,3 +244,87 @@ clip = selector.execute({**request, "job_action": "resume"})
 MacH3 T2V 的估时以同机器同规格试片为准。本机一次 960×544 Turbo 实测中，
 4秒请求约5分钟、8秒请求约13分钟，另计排队和渲染。用实测素材长度剪辑，
 在成本较高时优先验证最难镜头与角色连续性。
+
+## 8. 长篇纪实片
+
+### 人物与画面预检
+
+在分镜锁定时列出关键人物及其出镜要求。成片默认每位关键人物都需要一张可辨认的档案肖像和一张真实合照。人物可按分镜需要显式设置 `required`。网搜到的资料先登记来源和署名，再核对公开发布权。实际剪辑选中的镜头要引用清单中的 `asset_id`。合照用 `people` 记录至少两位人物，合成补景声明为 `kind: synthetic`。
+
+```json
+{
+  "subjects": [{"id": "mentor", "required": ["portrait", "group"]}],
+  "assets": [{
+    "id": "mentor-group", "kind": "group", "path": "assets/images/mentor-group.jpg",
+    "source": "https://example.org/archive/group-photo", "credit": "Archive / photographer",
+    "rights": {"status": "unverified"},
+    "people": [{"subject": "mentor", "face": [0.2, 0.1, 0.35, 0.4]}, {"subject": "colleague"}]
+  }]
+}
+```
+
+可为每张脸提供原图归一化边框 `[left, top, right, bottom]`。封面式裁切截断已标注的脸会让预检失败。缺少脸框的裁切及人物视频需要看片确认。`contain` 保留原图内容。`cover` 可用 `anchor: [x, y]` 调整裁切位置。自制及合成画面可用项目内 `creation_record` 记录制作来源。取得具体发布许可后才写 `rights.status: cleared`，同时给出 `rights.evidence`。图片来源、照片文字说明和公开可访问状态各自不能代替许可。
+
+```bash
+python scripts/documentary.py preflight --project "$PROJECT" --manifest "$ASSET_MANIFEST" \
+  --plan "$FRAME_PLAN" --subtitles "$SRT" --contact-sheet "$PROJECT/artifacts/contact.jpg" \
+  --report "$PROJECT/artifacts/documentary-preflight.json"
+```
+
+省略 `--plan` 可先查素材库存。进入成片前用真实帧计划再查一次。技术预检与发布权分别报告，授权待查的镜头仍可生成内部剪辑预览。
+
+### 千问样音、逐章生成和预算
+
+选同一小段文案比较具名候选音色，包含生僻人名、数字和一次语气转折。沿用现有 Token Plan 配置。选声或演绎方向拿不准时，把代表性样音给用户确认。对明确选定的样音保留试听意见和音频哈希。每章写明重音、气口和语速。
+
+```bash
+python scripts/narration_revision.py audition --project "$PROJECT" --sample-id mentor-a \
+  --request "$PROJECT/artifacts/mentor-a-request.json"
+python scripts/narration_revision.py generate-take --project "$PROJECT" --take-id chapter-01-v1 \
+  --plan artifacts/chapter-plan.json --request "$PROJECT/artifacts/chapter-01-request.json"
+python scripts/narration_revision.py prepare-chapters --project "$PROJECT" --revision feature-01 \
+  --plan artifacts/chapter-plan.json
+python scripts/narration_revision.py mix --project "$PROJECT" --music "$MUSIC"
+```
+
+`audition` 与 `generate-take` 会调用 Token Plan，已完整保存的同 ID 请求可复用。保留超时或待响应记录，核对结果后才安排新的请求。试听和逐章合成均要求具名 Qwen 音色，系统配音及草稿 TTS 由正式旁白门禁拦截。单章返工用新 take ID，其他章继续引用已有文件。
+
+章节计划包含正式旁白的 `selection` 和 `sample`，样音附 `listening: {status: "pass", audio_sha256: "...", notes: "..."}`。准备一组 `chapters`，每章记录 `id`、`audio`、`request`、`synthesis`、`recognition` 和可选的 `recognition_input`、`budget_ms`、`captions`。默认按标点断句，必要时显式给字幕列表，并保留原稿字词。人名或数字的书写差异用 `native_equivalents` 或 `asr_equivalents` 明确说明。填写 `equivalence_notes`，自然发音错误要重录。总预算用 `duration_ms`，另有 `lead_ms`、`gap_ms`、`tail_ms`，章节合成按测得的 48 kHz 采样数拼接。
+
+超出单章或全片预算时，先调整相应章节的文案或演绎再生成。审看 ASR 标出的字幕边界差异。混音生成正式旁白证明，改动样音、原始录音、识别结果、音乐或时间轴后都需要新修订。最终仍要实际试听成片，确认发音、情绪、气口及混音。
+
+### 共用帧时间轴和增量导出
+
+`options.exact_timeline` 为 `video_compose` 的 `compose` 和获批 FFmpeg 路由的 `render` 提供同一份帧计划。设置偶数 `width`、`height`，整数 `fps` 和 `duration_frames`。每个镜头提供唯一 `id`、项目内 `source`、`asset_id` 和 `at_frame` 或 `at_cue`。首镜头从 0 开始，`at_cue` 从 1 开始。视频可给 `source_in_ms`，素材不足默认报错，确实需要定格时显式设置 `hold_last_frame: true`。正式旁白的 `narration_revision` 必须与活动修订相同。烧录字幕指定支持相应语言的 `subtitle_font`，`burn_subtitles: false` 用于已有内嵌字幕或需另交字幕的版本。
+
+```bash
+python scripts/documentary.py compile --project "$PROJECT" --plan "$FRAME_PLAN" --subtitles "$SRT"
+python scripts/documentary.py render --project "$PROJECT" --plan "$FRAME_PLAN" --manifest "$ASSET_MANIFEST" \
+  --mix "$MIX" --subtitles "$SRT" --output renders/master.mp4
+```
+
+SRT、镜头和最终视频使用同一套整帧边界。镜头片段按素材字节、裁切、解码区间、视觉规格和烧录字幕缓存。最终只混入一次 AAC 音频，并核查视频帧数、音轨时长及输入哈希。导出旁附 `master.timeline.json`，记录帧区间、缓存命中和成片哈希。对片头、字幕切换、镜头交界和最后一秒抽帧复查。
+
+### MacH3 批次与成片验收
+
+批次计划用 `{"shots":[{"id":"hall","request":{"prompt":"...","duration":3.25,"mode":"turbo","seed":42}}]}`。逐镜头记录执行状态、实际视频时长和审核意见。能从服务拿到开始时间时报告排队时长。
+
+```bash
+python scripts/mach3_batch.py init --project "$PROJECT" --batch feature --plan "$MACH3_PLAN"
+python scripts/mach3_batch.py submit --project "$PROJECT" --batch feature --queue-when-busy
+python scripts/mach3_batch.py status --project "$PROJECT" --batch feature
+python scripts/mach3_batch.py collect --project "$PROJECT" --batch feature
+python scripts/mach3_batch.py review --project "$PROJECT" --batch feature --shot hall --verdict approved --note "镜头及内容已核对"
+```
+
+`collect` 只下载已完成任务；已有任务记录可用 `adopt --shot <id> --job <job.json>` 接入。状态未知或运行中的任务继续查同一批次；明确失败或看片标为 `rejected` 的镜头才可用 `retry --shot <id>` 重跑。它保留先前尝试，并可用 `--adjustments` 调整分镜参数。实际时长以下载文件为准，避免按 MacH3 请求秒数锁剪辑点。
+
+用 `verify_media_sync.py` 生成独立技术校验。另作听感、字幕和画面检查，各提交 `{status: "pass"|"fail", video_sha256: "...", notes: "..."}`。与同一个成片哈希、混音和字幕核对一致后，使用独立发布检查。
+
+```bash
+python scripts/documentary.py release-check --project "$PROJECT" --manifest "$ASSET_MANIFEST" \
+  --video renders/master.mp4 --sync "$SYNC_REPORT" --listening "$LISTENING_REVIEW" --visual "$VISUAL_REVIEW" \
+  --report "$PROJECT/artifacts/release-check.json"
+```
+
+使用逐帧纪实流程的发布阶段读取这份报告。技术、听感、画面及公开发布权各自过关后，才将该版本标记为可发布。

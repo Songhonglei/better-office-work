@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-"""Offline, immutable narration revisions. Python + requirements.txt + FFmpeg.
-
-prepare aligns cached voice/TTS/ASR into revisions/<id>; mix uses audio_mixer;
-check detects changed inputs. No cloud generation, approval, render or publishing.
-See docs/local-workflow.md for CLI parameters and downstream rebuild protocol.
-"""
+"""Audition named voices and prepare, mix or verify immutable narration revisions."""
 from __future__ import annotations
 import argparse
 from contextlib import contextmanager
@@ -193,6 +188,11 @@ def mix(project: Path, music: Path | None, volume: float) -> Path:
         if music_entry:
             manifest['files']['music'] = music_entry
         activate(project, path, manifest)
+        if manifest.get('production_narration'):
+            evidence = dict(manifest['production_narration'], revision=manifest['revision'])
+            for role, entry in (('mix', manifest['mix']), ('subtitles', manifest['files']['subtitles'])):
+                evidence[role] = {'path': str(Path(entry['path']).relative_to(project)), 'sha256': entry['sha256']}
+            atomic_json(project / 'artifacts/production-narration.json', evidence)
     return output
 
 
@@ -211,6 +211,10 @@ def validate_render_inputs(inputs: dict) -> None:
     edit = inputs.get('edit_decisions') or {}
     if edit.get('metadata', {}).get('narration_revision') != manifest['revision']:
         raise ValueError('edit metadata.narration_revision must match the active revision; rebuild edit anchors')
+    if manifest.get('production_narration'):
+        evidence = read(project / 'artifacts/production-narration.json')
+        if evidence.get('revision') != manifest['revision']:
+            raise ValueError('Production evidence must be exported from the active chapter mix')
     track = manifest.get('mix')
     if not track or Path(inputs.get('audio_path', '')).resolve() != Path(track['path']) or digest(Path(track['path'])) != track['sha256']:
         raise ValueError('Use the active revision mix via audio_path; run narration_revision.py mix first')
@@ -297,6 +301,21 @@ def measured_props(project: Path, plan: dict, public_dir: Path) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='operation', required=True)
+    audition_parser = sub.add_parser('audition', help='Generate or reuse a named Qwen audition from Token Plan')
+    audition_parser.add_argument('--project', type=Path, required=True)
+    audition_parser.add_argument('--sample-id', required=True)
+    audition_parser.add_argument('--request', type=Path, required=True)
+    audition_parser.add_argument('--env-file', type=Path)
+    take_parser = sub.add_parser('generate-take', help='Generate and independently recognize one approved Qwen chapter take')
+    take_parser.add_argument('--project', type=Path, required=True)
+    take_parser.add_argument('--take-id', required=True)
+    take_parser.add_argument('--plan', required=True, help='Project-relative or absolute chapter plan with approved sample')
+    take_parser.add_argument('--request', type=Path, required=True)
+    take_parser.add_argument('--env-file', type=Path)
+    chapters_parser = sub.add_parser('prepare-chapters', help='Assemble cached, measured chapter takes without speeding them up')
+    chapters_parser.add_argument('--project', type=Path, required=True)
+    chapters_parser.add_argument('--revision', required=True)
+    chapters_parser.add_argument('--plan', required=True, help='Project-relative or absolute path to the chapter plan')
     prepare_parser = sub.add_parser('prepare', help='Align cached inputs into a new immutable revision; no API calls')
     prepare_parser.add_argument('--project', type=Path, required=True, help='Project directory with project.json')
     prepare_parser.add_argument('--revision', required=True, help='New unique revision ID; existing output is never overwritten')
@@ -319,7 +338,16 @@ def main() -> int:
     props_parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     try:
-        if args.operation == 'prepare': result = str(prepare(args))
+        if args.operation == 'audition':
+            from scripts.chapter_narration import audition
+            result = audition(args.project, args.sample_id, args.request, args.env_file)
+        elif args.operation == 'generate-take':
+            from scripts.chapter_narration import generate_take
+            result = generate_take(args.project, args.take_id, args.plan, args.request, args.env_file)
+        elif args.operation == 'prepare-chapters':
+            from scripts.chapter_narration import prepare_chapters
+            result = str(prepare_chapters(args.project, args.revision, args.plan))
+        elif args.operation == 'prepare': result = str(prepare(args))
         elif args.operation == 'mix': result = str(mix(args.project, args.music, args.music_volume))
         elif args.operation == 'props':
             atomic_json(args.output, measured_props(args.project, read(args.plan), args.public_dir))
