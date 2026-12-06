@@ -64,8 +64,8 @@ def _check_synthesis(project, take, selected):
         raise ValueError("Production narration is missing completed TTS timestamps")
 
 
-def validate_production_narration(inputs):
-    """Reject unproven narration in declared cinematic exports, including direct compose."""
+def narration_project(inputs):
+    """Find a project that declares production narration for this export."""
     output = inputs.get("output_path")
     if not output:
         return
@@ -78,8 +78,23 @@ def validate_production_narration(inputs):
     declared = any(asset.get("type") == "narration" for asset in assets)
     if not marker.get("narration_required") and not (marker.get("pipeline_type") == "cinematic" and declared):
         return
+    return project
 
+
+def validate_production_narration(inputs):
+    """Reject unproven narration in declared cinematic exports, including direct compose."""
+    project = narration_project(inputs)
+    if project is None:
+        return
     evidence = _json(_project_file(project, "artifacts/production-narration.json"))
+    if evidence.get("revision"):
+        from scripts.narration_revision import active_revision
+
+        _, active = active_revision(project)
+        current = active.get("production_narration", {})
+        if (evidence["revision"] != active["revision"] or
+                any(evidence.get(name) != current.get(name) for name in ("selection", "sample", "takes"))):
+            raise ValueError("Production narration evidence does not match the active chapter revision")
     selected = _chosen_voice(evidence["selection"])
     sample = evidence["sample"]
     _project_file(project, sample["audio"])

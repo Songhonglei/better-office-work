@@ -18,6 +18,17 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://token-plan.cn-beijing.maas.aliyuncs.com"
 
 
+def error_payload(response, key):
+    body = response.text.replace(key, "[REDACTED]")
+    try:
+        data = json.loads(body)
+    except json.JSONDecodeError:
+        data = {"code": "NonJsonResponse", "message": "Token Plan returned a non-JSON error response."}
+    if not isinstance(data, dict):
+        data = {"code": "UnexpectedResponse", "message": "Token Plan returned an unexpected error response."}
+    return {"http_status": response.status_code, **data}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("operation", choices=["synthesize", "recognize"])
@@ -56,7 +67,8 @@ def main():
             )
         except requests.RequestException:
             raise SystemExit("Recognition response unavailable; inspect pending result before any repeat request.")
-        data = json.loads(response.text.replace(key, "[REDACTED]"))
+        data = (json.loads(response.text.replace(key, "[REDACTED]")) if response.ok
+                else error_payload(response, key))
         args.result.write_text(json.dumps(data, ensure_ascii=False, indent=2))
         output = data.get("output", {})
         print(json.dumps({"http_status": response.status_code, "text": output.get("text"), "timestamp_words": len(output.get("sentence", {}).get("words", [])), "code": data.get("code"), "message": data.get("message")}, ensure_ascii=False))
@@ -85,7 +97,7 @@ def main():
             json=payload, stream=True, timeout=(20, 180),
         ) as response:
             if not response.ok:
-                data = json.loads(response.text.replace(key, "[REDACTED]"))
+                data = error_payload(response, key)
                 args.result.write_text(json.dumps(data, ensure_ascii=False, indent=2))
                 print(json.dumps({"http_status": response.status_code, "code": data.get("code"), "message": data.get("message")}, ensure_ascii=False))
                 raise SystemExit(1)

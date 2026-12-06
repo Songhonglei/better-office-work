@@ -10,7 +10,7 @@ Read `edit_decisions.render_runtime`. Cinematic work routes to:
 
 - **`render_runtime="remotion"`** — default for video-led trailers using `CinematicRenderer`. Keeps video clips and transitions in one React-based pass. `edit_decisions.overlays` are not supported by `CinematicRenderer`; `video_compose` returns a clear error when the list is non-empty.
 - **`render_runtime="hyperframes"`** — for kinetic title cards, HTML/GSAP-driven trailers, launch-reel-style compositions, or explicit Three.js world fly-throughs. See `skills/core/hyperframes.md`. `hyperframes check` must pass before render.
-- **`render_runtime="ffmpeg"`** — simple source-footage concat with no composition.
+- **`render_runtime="ffmpeg"`** — source-footage concat and the exact frame path for an approved documentary montage.
 
 For a Blender world film, FFmpeg is the approved packager for the numbered
 Blender image sequence and audio. It must not synthesize camera motion or replace
@@ -50,6 +50,12 @@ matching and its stricter quality gates.
 ## Process
 
 ### 0. Check Hard Requirements Before Rendering
+
+When the proposal uses the exact FFmpeg documentary workflow, pass
+`options.exact_timeline` and `options.documentary_manifest`. Keep its timeline
+receipt with the master, run the independent media sync check, and collect
+listening and visual reviews for the same master hash. See section 8 of
+`docs/local-workflow.md`.
 
 If the approved brief or scene plan makes motion a hard requirement, verify that the render path still preserves that promise.
 

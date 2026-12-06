@@ -189,6 +189,8 @@ class VideoCompose(BaseTool):
                 "properties": {
                     "subtitle_burn": {"type": "boolean", "default": True},
                     "two_pass_encode": {"type": "boolean", "default": False},
+                    "exact_timeline": {"type": "object", "description": "Explicit FFmpeg integer-frame shot plan"},
+                    "documentary_manifest": {"type": "object", "description": "Selected-asset, crop and archive coverage checks"},
                 },
             },
             "codec": {"type": "string", "default": "libx264"},
@@ -364,6 +366,19 @@ class VideoCompose(BaseTool):
         )
         return info
 
+    def allows_asset_cache(self, inputs: dict[str, Any]) -> bool:
+        if (inputs.get("options") or {}).get("exact_timeline") is not None:
+            return False
+        if inputs.get("operation") not in {"compose", "render", "remotion_render"}:
+            return True
+        from lib.narration_quality import narration_project
+
+        if narration_project(inputs):
+            return False
+        output = Path(inputs["output_path"]).resolve()
+        project = next((p for p in output.parents if (p / "project.json").is_file()), None)
+        return project is None or not (project / "artifacts/narration-active.json").is_file()
+
     def execute(self, inputs: dict[str, Any]) -> ToolResult:
         operation = inputs["operation"]
         start = time.time()
@@ -393,7 +408,7 @@ class VideoCompose(BaseTool):
         if makes_video and result.success:
             try:
                 validate_production_narration(inputs)
-                if operation == "render":
+                if operation == "render" or (inputs.get("options") or {}).get("exact_timeline") is not None:
                     from scripts.narration_revision import validate_render_inputs
                     validate_render_inputs(inputs)
             except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -401,6 +416,55 @@ class VideoCompose(BaseTool):
                                   data=result.data, artifacts=result.artifacts)
         result.duration_seconds = round(time.time() - start, 2)
         return result
+
+    def _compose_exact(self, inputs: dict[str, Any], plan: dict[str, Any]) -> ToolResult:
+        from lib.documentary_assets import preflight
+        from lib.frame_timeline import compile_timeline, render_timeline
+        from lib.narration_quality import validate_production_narration
+        from scripts.narration_revision import validate_render_inputs
+
+        output = Path(inputs["output_path"]).resolve()
+        project = next((p for p in output.parents if (p / "project.json").is_file()), None)
+        if project is None:
+            raise ValueError("Exact timeline output must be inside a project with project.json")
+        edit = inputs.get("edit_decisions") or {}
+        declared_subtitle = (edit.get("subtitles") or {}).get("source")
+        subtitle = inputs.get("subtitle_path") or declared_subtitle
+        if declared_subtitle and Path(declared_subtitle).resolve() != Path(subtitle).resolve():
+            raise ValueError("subtitle_path differs from the declared subtitle source")
+        profile_name = inputs.get("profile") or inputs.get("output_profile")
+        if profile_name:
+            from lib.media_profiles import get_profile
+
+            profile = get_profile(profile_name)
+            if (plan.get("width"), plan.get("height")) != (profile.width, profile.height):
+                raise ValueError("Exact timeline dimensions differ from the requested output profile")
+        if "subtitle_burn" in inputs["options"]:
+            requested = inputs["options"]["subtitle_burn"]
+            if "burn_subtitles" in plan and plan["burn_subtitles"] != requested:
+                raise ValueError("Subtitle burn setting differs between renderer and frame plan")
+            if "burn_subtitles" not in plan:
+                plan = dict(plan, burn_subtitles=requested)
+
+        def validate():
+            validate_production_narration(inputs)
+            validate_render_inputs(inputs)
+
+        validate()
+        archive = inputs["options"].get("documentary_manifest")
+        preflight_report = None
+        if archive is not None:
+            timeline = compile_timeline(project, plan, Path(subtitle).resolve() if subtitle else None)
+            preflight_report = preflight(project, archive, shots=timeline["shots"],
+                                         target=(timeline["width"], timeline["height"]))
+            if preflight_report["status"] != "pass":
+                return ToolResult(success=False, error="Documentary timeline preflight failed", data=preflight_report)
+        receipt = render_timeline(project, plan, output,
+                                  Path(inputs["audio_path"]).resolve() if inputs.get("audio_path") else None,
+                                  Path(subtitle).resolve() if subtitle else None, before_publish=validate)
+        if preflight_report is not None:
+            receipt["documentary_preflight"] = preflight_report
+        return ToolResult(success=True, data=receipt, artifacts=[str(output), str(output.with_suffix(".timeline.json"))])
 
     _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}
 
@@ -485,6 +549,9 @@ class VideoCompose(BaseTool):
         are routed to Remotion via the render operation — call compose
         directly only for pure video pipelines (e.g. talking-head).
         """
+        plan = (inputs.get("options") or {}).get("exact_timeline")
+        if plan is not None:
+            return self._compose_exact(inputs, plan)
         edit_decisions = inputs.get("edit_decisions")
         if not edit_decisions:
             return ToolResult(success=False, error="edit_decisions required for compose")
@@ -1639,6 +1706,14 @@ class VideoCompose(BaseTool):
                     f"Valid values: remotion, hyperframes, ffmpeg. "
                     f"render_runtime must be set at proposal stage."
                 ),
+            )
+
+        if (inputs.get("options") or {}).get("exact_timeline") is not None:
+            if render_runtime != "ffmpeg":
+                return ToolResult(success=False, error="Exact frame plans require the approved FFmpeg runtime")
+            return self._render_via_ffmpeg(
+                inputs=inputs, edit_decisions=edit_decisions, resolved_cuts=list(edit_decisions.get("cuts") or []),
+                output_path=Path(inputs["output_path"]), profile=inputs.get("profile"),
             )
 
         # --- Atelier (bespoke) mode -------------------------------------

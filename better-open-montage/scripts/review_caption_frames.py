@@ -19,6 +19,14 @@ except ImportError:
     from verify_media_sync import read_srt, probe_video
 
 
+def _select_frames(indices: list[int]) -> str:
+    """Avoid FFmpeg's expression depth limit with long cue lists."""
+    if len(indices) == 1:
+        return f"eq(n,{indices[0]})"
+    midpoint = len(indices) // 2
+    return f"({_select_frames(indices[:midpoint])})+({_select_frames(indices[midpoint:])})"
+
+
 def extract(video: Path, subtitles: Path, output: Path, crop_bottom: float = .25, max_cues: int = 100) -> dict:
     """Write a NEW output directory. crop_bottom0=whole frame, otherwise fraction0..1.
 
@@ -47,7 +55,9 @@ def extract(video: Path, subtitles: Path, output: Path, crop_bottom: float = .25
             expected = next((c['text'] for c in cues if c['start'] <= time + 1e-9 < c['end']), '')
             cases.append({'cue': i, 'mode': mode, 'frame': frame, 'time_seconds': time, 'expected_text': expected})
     indices = sorted({c['frame'] for c in cases})
-    selector = '+'.join(f'eq(n,{frame})' for frame in indices)
+    if not indices:
+        raise ValueError('No encoded frames intersect the cue boundaries')
+    selector = _select_frames(indices)
     filters = f"select='{selector}'"
     if crop_bottom:
         filters += f',crop=iw:ih*{crop_bottom}:0:ih*(1-{crop_bottom})'

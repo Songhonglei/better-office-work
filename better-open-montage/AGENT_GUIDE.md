@@ -17,6 +17,8 @@ For production narration, use a named, content-appropriate voice with a
 representative sample and a recorded performance direction. The configured
 Qwen Token Plan workflow is the first choice for Chinese cinematic narration in
 this checkout. Ask the user to choose when the voice or style remains uncertain.
+For a chapter-based documentary, follow section 8 of the local guide for archive
+coverage, auditions, frame plans, MacH3 batches and release evidence.
 System speech, placeholder voices, and draft TTS cannot enter a production
 export. Record and validate the production narration evidence from the local
 workflow guide, and report any listening check that remains outstanding.

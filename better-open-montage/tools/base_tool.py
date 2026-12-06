@@ -366,9 +366,12 @@ def _cache_execute(fn: Callable) -> Callable:
 
         if not asset_cache_enabled() or not isinstance(inputs, dict):
             return fn(self, inputs, *args, **kwargs)
-        if not _is_cacheable(self, inputs):
+        try:
+            cacheable = _is_cacheable(self, inputs) and self.allows_asset_cache(inputs)
+        except Exception:
+            cacheable = False
+        if not cacheable:
             return fn(self, inputs, *args, **kwargs)
-
         try:
             key = self.cache_key(inputs)
             cache = get_default_asset_cache()
@@ -569,6 +572,10 @@ class BaseTool(ABC):
         return 0.0
 
     # ---- Idempotency ----
+
+    def allows_asset_cache(self, inputs: dict[str, Any]) -> bool:
+        """Per-call exception for live state checks or additional output artifacts."""
+        return True
 
     def idempotency_key(self, inputs: dict[str, Any]) -> str:
         """Compute a cache key from idempotency fields."""

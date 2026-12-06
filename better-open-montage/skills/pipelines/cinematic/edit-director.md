@@ -39,6 +39,11 @@ not nominal equal scene slots. Record clause-to-shot semantic anchors. A voice,
 rate, trim or placement revision invalidates captions, mix and prior sync review;
 rebuild them together before the next render.
 
+For an approved FFmpeg documentary workflow, compile the selected shots and
+measured captions with `scripts/documentary.py compile`. Run `preflight` on that
+frame plan and inspect the contact sheet for faces, repeated coverage and
+archival context. Resolve missing or cropped required shots before compose.
+
 ### 4. Use Metadata For Timing Logic
 
 Recommended metadata keys:
