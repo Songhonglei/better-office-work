@@ -29,7 +29,8 @@
 **两处易错**：
 
 - **抖音的 `E_PUBLISH_BTN_DISABLED` 走 40，不是 70。** `EXIT.FORM` 被复用为「表单校验没过」，
-  而同为提交阶段的 `E_PUBLISH_BTN_OUT_OF_VIEW` 才走 70。别按「都是提交按钮问题」归到一档。
+  同为提交阶段的 `E_PRECHECK_FAILED`（自检未过）和 `E_FINISH_NOT_IN_EDITOR`（现场不对）也走 40，
+  只有 `E_PUBLISH_BTN_OUT_OF_VIEW` 才是 70。别按「都是提交按钮问题」归到一档。
 - **`$?` 不可信。** `ego-browser nodejs` 会把子进程退出码统一改写成自己进程的 `1`，
   真实码只打在 stdout 的一行 `ego's nodejs process exited with code NN.` 里。
   `release.sh` 从 FAILED 块的 `exit : NN` 解析真实码并汇总，**看汇总表，别在 shell 里看 `$?`**。
@@ -53,7 +54,8 @@
 | `E_EDITOR_MISSING` | 40 | fill-desc | 找不到正文编辑器（tiptap / wujie 内）。多半是页面没加载完或改版 |
 | `E_DESC_NOT_APPLIED` | 40 | fill-desc | 描述写进去了但回读不一致。接管看是否被长度截断 |
 | `E_TITLE_NOT_APPLIED` | 40 | fill-title | 标题回读不一致，常见于含非法字符被平台清洗 |
-| `E_PUBLISH_UNCONFIRMED` | 80 | verify | **点了发布但列表里没找到。不要立即重发**，接管点「内容管理」重拉列表再决定 |
+| `E_FINISH_NOT_IN_EDITOR` | 40 | finish | `FINISH=1` 但现场不在填好的编辑页（三平台都会检查）。先 `MODE=stage` 填好再续跑 |
+| `E_PUBLISH_UNCONFIRMED` | 80 | verify | **点了发布但列表里没找到新增作品。不要立即重发**，接管点「内容管理」重拉列表再决定 |
 | `E_UNEXPECTED` | 90 | internal | 未捕获异常。看日志尾部；常见是页面改版或 ego 交权 |
 
 ### 小红书（xhs.mjs）
@@ -93,7 +95,8 @@
 |---|---|---|---|
 | `E_EDITOR_TIMEOUT` | 30 | upload | 上传页编辑器迟迟不出来 |
 | `E_UPLOAD_FAILED` | 30 | upload | 页面出现「上传失败」，立即报错（不等到超时） |
-| `E_UPLOAD_NOT_FINISHED` | 30 | upload | 轮询耗尽仍看到「上传中 / xx%」 |
+| `E_UPLOAD_NOT_FINISHED` | 30 | upload | 轮询耗尽仍看到「上传中 / 已上传 xxMB」。旧的泛化 `\d+%` 会误命中「检测中 95%」，已修 |
+| `E_PRECHECK_FAILED` | **40** | submit | 发布前自检报「封面检测未通过 / 封面不符合 / 请重新设置封面」。此时点发布会假成功，先补齐再发 |
 | `E_NO_PUBLISH_BTN` | 70 | submit | 找不到发布按钮 |
 | `E_PUBLISH_BTN_DISABLED` | **40** | submit | 按钮 disabled，按表单校验未过处理 |
 | `E_PUBLISH_BTN_OUT_OF_VIEW` | 70 | submit | `scrollIntoView` 后仍不在视口内 |
@@ -115,6 +118,8 @@
 | `E_PARAM_PLATFORMS` | `PLATFORMS` 含未知平台 |
 | `E_UNKNOWN_PLATFORM` | 同上，另一条分支 |
 | `E_TRANSCODE_FAILED` | 体积超阈值后 ffmpeg 转码失败（`what_now` 给手动命令与跳过开关） |
+| `E_TRANSCODE_STILL_LARGE` | 两轮转码后仍超 `TARGET_VIDEO_MB`。调低目标或 `MAX_VIDEO_MB=0` 发原件 |
+| `E_FINISH_NO_SPACE` | `FINISH=1` 却没传 `SPACE_ID`。先 `MODE=stage` 拿空间号 |
 
 ## 3. 常见故障的判断顺序
 
@@ -128,6 +133,8 @@
 | 点了发布没反应 | 按钮是否在视口内、`scrollIntoView` 后是否重取坐标 | 判定「平台拒发」 |
 | 报未登录但其实刚扫码 | 是否裸跑（无 `SPACE_ID`/`RESUME`）触发 `Page.reload` | 再次重跑（login 态撑不过 reload） |
 | 内容填了又没了 | 是否在提交前刷新过页面（抖音刷新即清空） | 反复重填 |
+| 标题在列表里但没新作品 | 作品数是否 +1（可能命中的是旧作品） | 立即重发 |
+| 封面检测未通过 / 按钮灰 | 用 `FINISH=1` 带 `SPACE_ID` 补封面后再发 | 强行点发布（会假成功） |
 
 ## 4. 手工接管与清理
 

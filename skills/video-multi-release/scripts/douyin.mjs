@@ -7,6 +7,10 @@
 // - 发布时会触发短信二次验证，这是平台级真人验证，脚本无法越过
 //
 // 所以默认 MODE=stage：填好一切并停住，最后由用户点发布 + 输验证码。
+//
+// 封面编辑器是图层式（2026-12-07 实测）：面板有「设置横封面 / 设置竖封面」两个 tab，
+// 真正的上传控件是 input.semi-upload-hidden-input 的第 2 个（第 1 个是「生成参考图」），
+// 「完成」按钮随 tab 换位。旧版按「任意 image input + 任意完成按钮」必然失败，已重写。
 
 const CFG = typeof PARAMS !== 'undefined' ? PARAMS : null
 if (!CFG) {
@@ -25,14 +29,37 @@ const t0 = Date.now()
 function log(msg) { cliLog('[douyin] ' + msg) }
 function elapsed() { return ((Date.now() - t0) / 1000).toFixed(1) + 's' }
 
+// 失败时自动带一页现场，避免 FAILED 块里 detail 是空 {} 只能靠猜。
+// 任何阶段都可能失败（含空间没开出来），所以这里必须全包 try/catch。
+async function pageDiag() {
+  try {
+    var r = await js(`(() => {
+      var b = document.body.innerText || ''
+      var dlgs = [...document.querySelectorAll('[role=dialog],.modal,[class*=dialog]')]
+        .filter(function (e) { return e.getBoundingClientRect().width > 0 })
+        .map(function (e) { return (e.innerText || '').trim().slice(0, 160) })
+        .filter(Boolean).slice(0, 4)
+      return { url: location.href, tail: b.slice(-500), dialogs: dlgs }
+    })()`)
+    return r && !r.__err ? r : null
+  } catch (e) { return null }
+}
+
 async function fail(step, code, exitCode, message, detail, whatNow) {
+  var d = detail || {}
+  var diag = await pageDiag()
+  if (diag) {
+    d.url = diag.url
+    d.tail = diag.tail
+    if (diag.dialogs && diag.dialogs.length) d.dialogs = diag.dialogs
+  }
   const lines = ['', '=== FAILED ===']
   lines.push('platform : 抖音')
   lines.push('step     : ' + step)
   lines.push('code     : ' + code)
   lines.push('exit     : ' + exitCode)
   lines.push('message  : ' + message)
-  if (detail) lines.push('detail   : ' + JSON.stringify(detail).slice(0, 500))
+  lines.push('detail   : ' + JSON.stringify(d).slice(0, 900))
   lines.push('what_now :')
   ;(whatNow || []).forEach(function (s, i) { lines.push('  ' + (i + 1) + '. ' + s) })
   if (TASK) {
@@ -54,23 +81,11 @@ async function fail(step, code, exitCode, message, detail, whatNow) {
 const TITLE_SEL = 'input[placeholder="填写作品标题，为作品获得更多流量"]'
 const EDITOR_SEL = '.zone-container.editor-kit-container'
 
-// ── 封面（尽力而为）：找 image 文件输入 → 投递 → 点完成；任一步失败返回原因不抛错 ──
-async function findImageInputNodeId() {
-  const { root } = await cdp('DOM.getDocument', { depth: -1, pierce: true })
-  const hits = []
-  ;(function walk(n) {
-    if (!n) return
-    if (n.nodeName === 'INPUT' && n.attributes) {
-      const a = {}
-      for (let i = 0; i < n.attributes.length; i += 2) a[n.attributes[i]] = n.attributes[i + 1]
-      if ((a.type || '').toLowerCase() === 'file') hits.push({ nodeId: n.nodeId, accept: a.accept || '' })
-    }
-    if (n.shadowRoots) n.shadowRoots.forEach(walk)
-    if (n.children) n.children.forEach(walk)
-  })(root)
-  return hits.find(function (x) { return /image/i.test(x.accept) }) || null
-}
-
+// ── 封面：图层编辑器，横 4:3 + 竖 3:4 双封面 ───────────────────────
+// 2026-12-07 实测的三个坑，旧实现每个都踩了：
+//   1. 「生成参考图」和「上传封面」共用 semi-upload-hidden-input，第 1 个是错的
+//   2. 「设置横封面 / 设置竖封面」是步骤切换，投图前不切 tab 会投到错误画布
+//   3. 底部「完成」随步骤换位（横步骤 x≈1109 其实是「设置横封面」），按坐标点会切回去
 async function clickTextAny(texts) {
   const box = await js(`(() => {
     const want = ${JSON.stringify(texts)}
@@ -91,25 +106,94 @@ async function clickTextAny(texts) {
   return true
 }
 
-async function setDouyinCover(filePath) {
-  let imgInput = await findImageInputNodeId()
-  if (!imgInput) {
-    if (!await clickTextAny(['设置封面', '编辑封面', '更换封面'])) return 'no_cover_entry'
-    await wait(2.5)
-    if (!await clickTextAny(['上传封面', '上传图片', '本地上传'])) return 'no_upload_entry'
-    await wait(2)
-    imgInput = await findImageInputNodeId()
-  }
-  if (!imgInput) return 'no_image_input'
+async function clickTextExact(text, preferTop) {
+  var box = await js(`(() => {
+    var want = ${JSON.stringify(text)}
+    var cands = [...document.querySelectorAll('button, div, span, a')].filter(function (e) {
+      return (e.innerText || '').trim() === want && e.getBoundingClientRect().width > 0
+    })
+    if (!cands.length) return { __err: 'not_found' }
+    var el = ${preferTop ? `cands.reduce(function (a, b) {
+      return b.getBoundingClientRect().y < a.getBoundingClientRect().y ? b : a
+    })` : 'cands[cands.length - 1]'}
+    var r = el.getBoundingClientRect()
+    return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }
+  })()`)
+  if (!box || box.__err) return false
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, button: 'none' })
+  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+  return true
+}
+
+async function coverInputNodeId() {
   try {
-    await cdp('DOM.setFileInputFiles', { files: [filePath], nodeId: imgInput.nodeId })
-  } catch (e) {
-    return 'upload_error:' + (e && e.message || '')
+    var doc = await cdp('DOM.getDocument', { depth: -1, pierce: true })
+    var r = await cdp('DOM.querySelectorAll', {
+      nodeId: doc.root.nodeId,
+      selector: 'input.semi-upload-hidden-input'
+    })
+    var ids = r.nodeIds || []
+    log('封面上传控件 ' + ids.length + ' 个')
+    // 第 1 个是「生成参考图」，第 2 个才是「上传封面」；只剩 1 个时降级用它
+    return ids.length > 1 ? ids[1] : (ids[0] || null)
+  } catch (e) { return null }
+}
+
+async function uploadCoverFile(filePath) {
+  var nodeId = await coverInputNodeId()
+  if (!nodeId) {
+    if (!await clickTextAny(['上传封面', '上传图片', '本地上传'])) return 'no_upload_entry'
+    await wait(1.5)
+    nodeId = await coverInputNodeId()
   }
-  await wait(4)
-  if (!await clickTextAny(['完成', '确定', '确认'])) return 'no_confirm_btn'
-  await wait(2)
-  return 'ok'
+  if (!nodeId) return 'no_image_input'
+  try {
+    await cdp('DOM.setFileInputFiles', { files: [filePath], nodeId: nodeId })
+    return 'ok'
+  } catch (e) {
+    return 'upload_error:' + ((e && e.message) || '')
+  }
+}
+
+async function setDouyinCover(vertical, horizontal) {
+  if (!vertical && !horizontal) return 'no_cover_file'
+  if (!await clickTextAny(['设置封面', '编辑封面', '更换封面'])) return 'no_cover_entry'
+  await wait(2.5)
+  var panel = await js(`(() => {
+    var b = document.body.innerText || ''
+    return { open: b.indexOf('设置横封面') >= 0 || b.indexOf('上传封面') >= 0 }
+  })()`)
+  if (!panel || !panel.open) return 'no_cover_panel'
+
+  var plan = []
+  if (horizontal) plan.push({ tab: '设置横封面', file: horizontal, name: '横' })
+  if (vertical) plan.push({ tab: '设置竖封面', file: vertical, name: '竖' })
+  for (var i = 0; i < plan.length; i++) {
+    // 每步都显式切 tab：面板默认停在横步骤，直接投竖图会投到横画布
+    if (!await clickTextExact(plan[i].tab, true)) return 'no_tab_' + plan[i].name
+    await wait(1.5)
+    var r = await uploadCoverFile(plan[i].file)
+    if (r !== 'ok') return plan[i].name + '_' + r
+    await wait(3)
+  }
+
+  // 「完成」只在竖步骤出现；按文字精确定位，别复用坐标（会点回「设置横封面」）
+  if (!await clickTextExact('完成')) return 'no_confirm_btn'
+  await wait(3)
+  var chk = await js(`(() => {
+    var b = document.body.innerText || ''
+    return {
+      closed: b.indexOf('设置横封面') < 0 && b.indexOf('上传封面') < 0,
+      h: b.indexOf('横封面') >= 0,
+      v: b.indexOf('竖封面') >= 0,
+      bad: /封面检测未通过|封面不符合|请重新设置封面/.test(b),
+      tail: b.slice(-260)
+    }
+  })()`)
+  if (!chk || !chk.closed) return 'panel_not_closed'
+  if (chk.bad) return 'cover_check_failed'
+  return 'ok' + (chk.h && chk.v ? '_dual' : '')
 }
 
 async function caretToEnd() {
@@ -165,13 +249,25 @@ async function acquireSpace(name) {
   }
 }
 
+// 作品数基线。发布后必须 +1 才算成功：只看标题会在「同标题原地重跑」时误判。
+async function readWorkCount() {
+  try {
+    var r = await js(`(() => {
+      var b = document.body.innerText || ''
+      var m = b.match(/作品[^0-9]{0,4}[(]([0-9]+)[)]/)
+      return m ? Number(m[1]) : null
+    })()`)
+    return r
+  } catch (e) { return null }
+}
+
 async function main() {
   log('开始，模式=' + CFG.mode)
 
   TASK = await acquireSpace('publish douyin video')
-  // SPACE_ID / resume 复用现场时，绝不 Page.reload：抖音 passport 登录态撑不过刷新，
+  // SPACE_ID / resume / finish 复用现场时，绝不 Page.reload：抖音 passport 登录态撑不过刷新，
   // 且刷新会清空已填好的标题/描述/话题。
-  const RESUMED = !!(CFG.spaceId || CFG.resume)
+  const RESUMED = !!(CFG.spaceId || CFG.resume || CFG.finish)
 
   await openOrReuseTab('https://creator.douyin.com/creator-micro/content/upload', { wait: true, timeout: 35 })
   if (!RESUMED) {
@@ -190,6 +286,23 @@ async function main() {
        '用户回复 continue 后 claimTaskSpace(' + TASK.id + ') 接管再重跑'])
   }
 
+  // 发布前抓作品数基线（只在全新流程做；复用现场时已经传完，去 manage 会丢内容）。
+  let baselineCount = null
+  if (!CFG.finish && !RESUMED) {
+    baselineCount = await readWorkCount()
+    if (baselineCount === null) {
+      // 编辑页侧栏没显示作品数：去作品列表抓一次再回来。此时还没上传，导航安全。
+      await cdp('Page.navigate', { url: 'https://creator.douyin.com/creator-micro/content/manage' })
+      await wait(6)
+      baselineCount = await readWorkCount()
+      await cdp('Page.navigate', { url: 'https://creator.douyin.com/creator-micro/content/upload' })
+      await wait(10)
+    }
+    log('发布前作品数: ' + (baselineCount === null ? '未读到（核验降级为标题匹配）' : baselineCount))
+  } else {
+    log('复用现场/FINISH：无发布前作品数基线，核验降级为标题匹配')
+  }
+
   // 上传。复用现场时若已在编辑页，跳过投递，避免重复上传撞 E_UPLOAD_TIMEOUT。
   let skipFill = false
   if (RESUMED) {
@@ -199,6 +312,15 @@ async function main() {
       log('复用现场：编辑页内容已在，跳过上传与重复填表')
       await wait(2)
     }
+  }
+  if (CFG.finish) {
+    if (!skipFill) {
+      await fail('finish', 'E_FINISH_NOT_IN_EDITOR', EXIT.FORM,
+        'FINISH=1 要求现场已经停在填好的编辑页，当前却是上传页', {},
+        ['先跑一次 MODE=stage 把内容填好，再带 SPACE_ID=<id> FINISH=1 MODE=publish 续跑',
+         '或去掉 FINISH=1 正常重跑'])
+    }
+    log('FINISH 模式：不重传、不重填，只补封面 + 发布 + 核验')
   }
 
   if (!skipFill) {
@@ -227,14 +349,15 @@ async function main() {
   // 78MB 原件时编辑页 24 秒就渲染出来，但页面仍显示「已上传 15MB/23MB」。
   // 此时点发布会跳到 content/manage?enter_from=publish，看着像成功，
   // 实际作品数纹丝不动。必须等到「取消上传 / 已上传 xx MB」全部消失。
-  // 判据按 2026-11-09 实测成功的脚本对齐：页面里「上传中/正在上传/取消上传/xx%」
-  // 全部消失即完成。旧版要求同时出现「重新上传」且 busy 只认「已上传：」（带冒号），
-  // 而真实文案是「已上传 15MB/23MB」（空格、无冒号），会永久等不到信号。
-  let uploadDone = false
+  // 判据按 2026-12-07 实测修正：只认上传相关文案，泛化的「\d+%」会把
+  // 「发文助手·检测中 95%」误判成还在上传，白等 119 秒后误报 E_UPLOAD_NOT_FINISHED。
+  // 真正的上传进度文案是「已上传 15MB/23MB」（空格、无冒号），必须单独匹配。
+  let uploadDone = !!CFG.finish   // FINISH 现场已传完，跳过这段判据
+  if (!CFG.finish) {
   for (let i = 0; i < 40; i++) {
     const st = await js(`(() => {
       const b = document.body.innerText || ''
-      const busy = /上传中|正在上传|取消上传|\\d+%/.test(b)
+      const busy = /上传中|正在上传|取消上传|已上传\\s*[\\d.]+\\s*MB|视频处理中/.test(b)
       const failed = /上传失败|上传出错|上传异常/.test(b)
       const m = b.match(/[^\\n]{0,12}(上传|转码)[^\\n]{0,12}/g)
       return { busy: busy, failed: failed, progress: m ? m.slice(0, 3).join(' | ') : null }
@@ -258,6 +381,7 @@ async function main() {
       '等不到上传完成信号，此时点发布会「假成功」', {},
       ['不要点发布；确认页面里已无「已上传 xx/xx MB」「取消上传」',
        '视频过大先压到 25MB 以内再重跑（视频号也一样）'])
+  }
   }
 
   // 标题（30 字上限）
@@ -338,11 +462,11 @@ async function main() {
 
   // 封面：抖音封面编辑器是图层式，这里做「尽力而为」的上传尝试，
   // 任一步失败只告警不阻断（人工可补），成功与否都会打印结果。
-  if (CFG.coverVertical) {
-    const r = await setDouyinCover(CFG.coverVertical)
-    log('封面: ' + r + (r === 'ok' ? '' : '（未生效，发布前可人工设置）'))
-  } else if (CFG.coverHorizontal) {
-    log('⚠ 抖音只用竖版封面（3:4），已忽略 coverHorizontal')
+  let coverState = 'not_requested'
+  if (CFG.coverVertical || CFG.coverHorizontal) {
+    const r = await setDouyinCover(CFG.coverVertical, CFG.coverHorizontal)
+    coverState = r
+    log('封面: ' + r + (r.indexOf('ok') === 0 ? '' : '（未生效，发布前可人工设置）'))
   }
 
   if (CFG.mode === 'stage' || CFG.mode === 'draft') {
@@ -353,6 +477,7 @@ async function main() {
     }
     console.log('\n=== OK (stage) ===')
     console.log('内容已就绪，未提交。')
+    console.log('cover    : ' + coverState)
     console.log('space    : ' + TASK.id)
     console.log('takeover : ego-browser nodejs -e "await claimTaskSpace(' + TASK.id + ')"')
     console.log('')
@@ -363,6 +488,29 @@ async function main() {
     console.log('  ⚠ 不要刷新页面，抖音一刷新内容就清空')
     return
   }
+
+  // 发布前等平台自检完成。封面刚传完时按钮会短暂禁用，此时点发布会跳 manage
+  // 却作品数纹丝不动（2026-12-07 实测）。最多等 30 秒，读不到文案就只告警。
+  let precheck = null
+  for (let i = 0; i < 15; i++) {
+    precheck = await js(`(() => {
+      var b = document.body.innerText || ''
+      return {
+        ok: /封面效果检测通过|作品未见异常|检测通过/.test(b),
+        bad: /封面检测未通过|封面不符合|请重新设置封面|存在违规/.test(b),
+        tail: b.slice(-300)
+      }
+    })()`)
+    if ((precheck && precheck.bad) || (precheck && precheck.ok)) break
+    await wait(2)
+  }
+  if (precheck && precheck.bad) {
+    await fail('submit', 'E_PRECHECK_FAILED', EXIT.FORM,
+      '发布前平台自检未通过，此时点发布会假成功',
+      { coverState: coverState, tail: precheck.tail },
+      ['看页面尾部红字，补齐后再点发布', '封面问题可用 FINISH=1 续跑补封面再发'])
+  }
+  log(precheck && precheck.ok ? '发布前自检通过' : '⚠ 未等到「检测通过」文案，继续发布但风险升高')
 
   // mode=publish：尝试点发布，遇到验证就交给用户
   await js(`(() => { window.scrollTo(0, document.body.scrollHeight); return true })()`)
@@ -393,15 +541,38 @@ async function main() {
       ['看页面尾部有没有未通过的校验（封面 / 必填项 / 原创声明）',
        '补齐后接管手动点发布'])
   }
-  if (!box.inView) {
-    await fail('submit', 'E_PUBLISH_BTN_OUT_OF_VIEW', EXIT.SUBMIT,
-      '发布按钮坐标不在视口内，点击会落空', { x: box.x, y: box.y },
-      ['接管确认页面高度是否变了', '重跑一次会重新定位'])
+  // 视口检查只在 CDP 兜底路径才需要：选择器点击不受视口高度影响。
+  // 优先选择器点击：长页面里 CDP 坐标即使 scrollIntoView 也可能落到视口外，
+  // 2026-12-07 实测坐标点击制造了「假成功」，改按钮 class 一次就过。
+  var pubSel = await js(`(() => {
+    var b = [...document.querySelectorAll('button')].find(function (e) {
+      return (e.innerText || '').trim() === '发布' && e.getBoundingClientRect().width > 0
+    })
+    if (!b || !b.classList.length) return null
+    return 'button.' + [...b.classList].join('.')
+  })()`)
+  var clickedBy = null
+  if (pubSel) {
+    try {
+      await click(pubSel, { label: 'publish' })
+      clickedBy = 'selector'
+      log('发布按钮已点（选择器）')
+    } catch (e) {
+      log('选择器点击失败，退回 CDP 坐标: ' + ((e && e.message) || ''))
+    }
   }
-  await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, button: 'none' })
-  await wait(0.2)
-  await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
-  await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+  if (!clickedBy) {
+    if (!box.inView) {
+      await fail('submit', 'E_PUBLISH_BTN_OUT_OF_VIEW', EXIT.SUBMIT,
+        '选择器点击失败，且发布按钮坐标不在视口内，点击会落空', { x: box.x, y: box.y },
+        ['接管确认页面高度是否变了', '重跑一次会重新定位'])
+    }
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, button: 'none' })
+    await wait(0.2)
+    await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+    await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 })
+    clickedBy = 'cdp'
+  }
   await wait(6)
 
   const verify = await js(`(() => {
@@ -459,16 +630,22 @@ async function main() {
                count: m ? Number(m[1]) : null, url: location.href }
     })()`)
     count = r.count
-    if (r.has) {
+    // 同标题原地重跑时「标题出现」会命中旧作品，必须靠作品数 +1 才认。
+    // 复用现场没有基线时降级为标题匹配，并在 OK 块标明 verified: title。
+    var countOk = baselineCount === null || (count !== null && count > baselineCount)
+    if (r.has && countOk) {
       confirmed = true
-      log('作品列表已出现《' + want + '》，作品数 ' + r.count)
+      log('作品列表已出现《' + want + '》，作品数 ' + count + '（发布前 ' + baselineCount + '）')
       break
+    }
+    if (r.has && !countOk) {
+      log('⚠ 标题出现但作品数没增加（' + baselineCount + ' → ' + count + '），继续等列表刷新')
     }
   }
   if (!confirmed) {
     await fail('verify', 'E_PUBLISH_UNCONFIRMED', EXIT.VERIFY,
-      '页面已跳转但作品列表里没找到新作品（多半是上传没完成就点了发布）',
-      { workCount: count },
+      '页面已跳转但作品列表里没找到新增作品（多半是上传没完成就点了发布）',
+      { workCountBefore: baselineCount, workCountAfter: count, coverState: coverState, clickedBy: clickedBy },
       ['不要立即重发，先刷新作品列表确认',
        '若确实没发出，用 25MB 以内的压缩版重跑',
        '现场已保留，可接管继续补'])
@@ -476,7 +653,9 @@ async function main() {
 
   console.log('\n=== OK (published) ===')
   console.log('url      : ' + info2.url)
-  console.log('work_count: ' + count)
+  console.log('work_count: ' + count + (baselineCount === null ? '' : ' (before ' + baselineCount + ')'))
+  console.log('verified : ' + (baselineCount === null ? 'title' : 'count+1'))
+  console.log('cover    : ' + coverState)
   console.log('space    : ' + TASK.id)
   if (missing.length) console.log('topics_missing: ' + missing.join(' '))
   return

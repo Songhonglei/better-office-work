@@ -15,7 +15,10 @@
 #
 # 新增可选项:
 #   MAX_VIDEO_MB=40     视频超过该体积自动转码 final_web.mp4 再发（0 = 关闭）
+#   TARGET_VIDEO_MB     转码目标体积（默认等于 MAX_VIDEO_MB，超限自动二次压）
 #   RESUME=1            复用已填好的编辑页现场，跳过 reload 与重复上传
+#   FINISH=1 + SPACE_ID=N  现场续跑：不重传不重填，只补封面 + 发布 + 核验
+#   BGM_NOTICE=0        关闭 CC-BY 署名提醒（用项目自带配乐时）
 #   TOPICS / HOT_TOPICS 留空时取数据目录 config.json 的默认值
 
 set -euo pipefail
@@ -45,10 +48,13 @@ KEEP_ON_FAIL="${KEEP_ON_FAIL:-1}"
 SPACE_ID="${SPACE_ID:-}"
 # RESUME=1：复用已填好的编辑页现场，跳过 Page.reload 与重复上传（抖音登录态撑不过刷新）
 RESUME="${RESUME:-0}"
+# FINISH=1：现场已填好，只补封面+发布+核验。必须带 SPACE_ID，且只在 publish 模式生效。
+FINISH="${FINISH:-0}"
 
 # publish 模式不允许复用旧任务空间：三个平台脚本发布成功后都不释放空间，
 # 拿旧 space 重跑会重新上传 + 提交，造成同一条内容双发。
-if [ "$MODE" = "publish" ] && [ -n "$SPACE_ID" ]; then
+# 唯一例外是 FINISH=1：它明确要求复用现场，且不会重传、不重填。
+if [ "$MODE" = "publish" ] && [ -n "$SPACE_ID" ] && [ "$FINISH" != "1" ]; then
   echo "  ⚠ publish 模式忽略 SPACE_ID（复用旧现场有重复发布风险），改用新任务空间"
   SPACE_ID=""
 fi
@@ -107,6 +113,16 @@ case "$MODE" in
        "publish=直接发布" ;;
 esac
 
+if [ "$FINISH" = "1" ]; then
+  [ -n "$SPACE_ID" ] || usage_fail "E_FINISH_NO_SPACE" "FINISH=1 必须同时传 SPACE_ID=<id>" \
+    "先跑 MODE=stage 拿到空间号，页面会停在填好的编辑页" \
+    "例: SPACE_ID=8 FINISH=1 MODE=publish PLATFORMS=douyin ... bash release.sh"
+  if [ "$MODE" != "publish" ]; then
+    echo "  ⚠ FINISH=1 强制 MODE=publish（只补封面 + 发布 + 核验）"
+    MODE=publish
+  fi
+fi
+
 IFS=',' read -r -a PLATFORM_ARRAY <<< "$PLATFORMS"
 [ "${#PLATFORM_ARRAY[@]}" -gt 0 ] || usage_fail "E_PARAM_PLATFORMS" "PLATFORMS 为空" \
   "可选: douyin, channels"
@@ -130,7 +146,7 @@ CONFIG="${WB_SKILLS_DATA:-$HOME/space/skills-data}/video-multi-release/config.js
 read_cfg() {
   # 解析失败不能静默：原来 2>/dev/null + set -e 会让脚本无诊断地停在这一行。
   python3 -c "import json,sys,os; p=sys.argv[1]; k=sys.argv[2]; d=json.load(open(p,encoding='utf-8')) if os.path.exists(p) else {}; v=d.get(k); print(v if isinstance(v,str) else (','.join(v) if isinstance(v,list) else ''))" "$CONFIG" "$1" || {
-    echo "  ⚠ config.json 解析失败，已忽略默认值（$CONFIG）" >&2
+    echo "  ⚠ config.json 解析失败，已忽略默认值（${CONFIG}）" >&2
     printf ''
   }
 }
@@ -139,45 +155,109 @@ read_cfg() {
 
 # 曲库全部是 CC-BY 4.0（assets/music/README.md），对外发布必须在简介里署名。
 # 这里只提醒、不改用户的 DESC —— 擅自追加文案属于意外副作用。
+BGM_NOTICE="${BGM_NOTICE:-auto}"
 CFG_BGM="$(read_cfg bgm)"
 MUSIC_DIR="${WB_SKILLS_DATA:-$HOME/space/skills-data}/video-multi-release/music"
-if [ -n "$CFG_BGM" ]; then
+# config 里的 bgm 是全局默认，项目自带配乐时会误报；用 BGM_NOTICE=0 关掉。
+if [ "$BGM_NOTICE" != "0" ] && [ -n "$CFG_BGM" ]; then
   case "$CFG_BGM" in
     "$MUSIC_DIR"/*)
       case "$DESC" in
         *"Kevin MacLeod"*) ;;
         *) echo "  ⚠ BGM 来自 CC-BY 曲库（$(basename "$CFG_BGM")），对外发布需在简介末尾署名："
-           echo "      音乐: <曲名> - Kevin MacLeod (incompetech.com) / CC BY 4.0" ;;
+           echo "      音乐: <曲名> - Kevin MacLeod (incompetech.com) / CC BY 4.0"
+           echo "      （本片若用项目自带配乐，重跑时加 BGM_NOTICE=0 关掉这条提醒）" ;;
       esac
       ;;
   esac
 fi
 
-# ── 视频体积前置检查 ────────────────────────────────────────────
+# ── 首帧黑帧预警 ────────────────────────────────────────────────
+# 首帧纯黑时三平台自动封面会截到黑图（2026-12-07 实测）。不传 COVER 就强告警。
+if [ -z "$COVER" ] && command -v ffmpeg >/dev/null 2>&1; then
+  FIRST_FRAME="/tmp/video-release-frame-$$.jpg"
+  if ffmpeg -y -hide_banner -loglevel error -ss 0 -i "$VIDEO" -frames:v 1 "$FIRST_FRAME" >/dev/null 2>&1; then
+    BRIGHT=$(python3 -c "
+from PIL import Image, ImageStat
+import sys
+try:
+    print(round(ImageStat.Stat(Image.open(sys.argv[1]).convert('L')).mean[0], 1))
+except Exception:
+    print(-1)
+" "$FIRST_FRAME" 2>/dev/null || echo -1)
+    if [ "$BRIGHT" != "-1" ] && python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) < 12 else 1)" "$BRIGHT"; then
+      echo "  ⚠⚠ 首帧几乎全黑（平均亮度 ${BRIGHT}）。不传 COVER 时三平台会把黑图当封面，强烈建议传自定义封面。"
+    fi
+  fi
+  rm -f "$FIRST_FRAME"
+fi
+
+# ── 视频体积前置检查 + 压缩闭环 ─────────────────────────────────
 # 实测视频号上传 78MB 在 160 秒超时，压到 25MB 后 18 秒完成。
-# 超阈值就自动转一份 final_web.mp4 并用它发，避免每次靠人记得压缩。
+# 超阈值就转 final_web.mp4：按目标体积+时长反推码率，转完复查，仍超限二次压。
 MAX_VIDEO_MB="${MAX_VIDEO_MB:-40}"
+TARGET_VIDEO_MB="${TARGET_VIDEO_MB:-$MAX_VIDEO_MB}"
+
+size_mb() { python3 -c "import os,sys; print(round(os.path.getsize(sys.argv[1])/1048576, 1))" "$1"; }
+mb_gt() { python3 -c "import sys; sys.exit(0 if float(sys.argv[1]) > float(sys.argv[2]) else 1)" "$1" "$2"; }
+
+DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$VIDEO" 2>/dev/null | cut -d. -f1)
+case "$DURATION" in ''|0) DURATION=180 ;; esac
+[ "$DURATION" -ge 10 ] 2>/dev/null || DURATION=180
+
+# crf 是质量上限，maxrate 是硬顶；两者一起给才能让长片稳定落在目标体积内
+transcode_once() {
+  local src="$1" out="$2" target="$3" crf="$4"
+  local kbps
+  kbps=$(python3 -c "import sys; print(max(300, int(float(sys.argv[1])*8192/float(sys.argv[2]))-160))" "$target" "$DURATION")
+  ffmpeg -y -hide_banner -loglevel error -i "$src" \
+    -c:v libx264 -preset fast -crf "$crf" -maxrate "${kbps}k" -bufsize "$((kbps*2))k" \
+    -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart "$out"
+}
+
 VIDEO_MB=$(du -m "$VIDEO" | cut -f1 | tr -d ' ')
-if [ "${MAX_VIDEO_MB:-40}" != "0" ] && [ "$VIDEO_MB" -gt "$MAX_VIDEO_MB" ] 2>/dev/null; then
+if [ "$MAX_VIDEO_MB" != "0" ] && [ "$VIDEO_MB" -gt "$MAX_VIDEO_MB" ] 2>/dev/null; then
   WEB_VIDEO="$(dirname "$VIDEO")/final_web.mp4"
-  # 缓存只在同一源视频下有效。源比压缩版新（换了片 / 重新渲染）就必须重转，
+  NEED_TRANSCODE=1
+  # 缓存只在同一源视频 + 体积达标时有效。源比压缩版新就必须重转，
   # 否则「存在即复用」会把上一次的压缩版当成这次的内容发出去（实测可复现）。
-  if [ ! -f "$WEB_VIDEO" ] || [ "$VIDEO" -nt "$WEB_VIDEO" ]; then
-    echo "  视频 ${VIDEO_MB}MB 超过 ${MAX_VIDEO_MB}MB，正在转码压缩版…"
-    # 转码失败不能靠 set -e 静默退出（那样退出码是 1，表里查不到）：
-    # 明确落到 exit 10 族，FAILED 块才给得出 what_now。
-    if ! ffmpeg -y -hide_banner -loglevel error -i "$VIDEO" \
-      -c:v libx264 -preset medium -crf 24 -maxrate 2600k -bufsize 5200k \
-      -pix_fmt yuv420p -c:a aac -b:a 160k -movflags +faststart "$WEB_VIDEO"; then
+  if [ -f "$WEB_VIDEO" ] && [ ! "$VIDEO" -nt "$WEB_VIDEO" ]; then
+    WEB_MB=$(size_mb "$WEB_VIDEO")
+    if ! mb_gt "$WEB_MB" "$TARGET_VIDEO_MB"; then
+      echo "  视频 ${VIDEO_MB}MB 超过 ${MAX_VIDEO_MB}MB，复用同源码的压缩版（${WEB_MB}MB）"
+      NEED_TRANSCODE=0
+    else
+      echo "  压缩版 ${WEB_MB}MB 仍超目标 ${TARGET_VIDEO_MB}MB，重转"
+    fi
+  fi
+  if [ "$NEED_TRANSCODE" = "1" ]; then
+    echo "  视频 ${VIDEO_MB}MB 超过 ${MAX_VIDEO_MB}MB，正在转码（目标 ${TARGET_VIDEO_MB}MB / ${DURATION}s）…"
+    # 转码失败不能靠 set -e 静默退出（那样退出码是 1，表里查不到）
+    if ! transcode_once "$VIDEO" "$WEB_VIDEO" "$TARGET_VIDEO_MB" 24; then
       usage_fail "E_TRANSCODE_FAILED" "视频转码失败，原始文件仍在: $VIDEO" \
         "手动转一次看报错：ffmpeg -i \"$VIDEO\" -c:v libx264 -crf 24 out.mp4" \
         "或用 MAX_VIDEO_MB=0 跳过转码直接发原件（体积大，视频号可能超时）"
     fi
-  else
-    echo "  视频 ${VIDEO_MB}MB 超过 ${MAX_VIDEO_MB}MB，复用同源码的压缩版"
+    OUT_MB=$(size_mb "$WEB_VIDEO")
+    # 旧版「压完就发」漏过 300s 片压出 53MB 仍超 40MB 的情况（2026-12-07 实测）
+    if mb_gt "$OUT_MB" "$TARGET_VIDEO_MB"; then
+      LOWER_MB=$(python3 -c "import sys; print(max(0.1, round(float(sys.argv[1])*0.8, 2)))" "$TARGET_VIDEO_MB")
+      echo "  首轮 ${OUT_MB}MB 仍超 ${TARGET_VIDEO_MB}MB，二次压缩（目标 ${LOWER_MB}MB）…"
+      if ! transcode_once "$VIDEO" "$WEB_VIDEO" "$LOWER_MB" 30; then
+        usage_fail "E_TRANSCODE_FAILED" "二次转码失败，原始文件仍在: $VIDEO" \
+          "手动压：ffmpeg -i \"$VIDEO\" -c:v libx264 -crf 30 -maxrate 700k out.mp4" \
+          "或 MAX_VIDEO_MB=0 直接发原件"
+      fi
+      OUT_MB=$(size_mb "$WEB_VIDEO")
+    fi
+    if mb_gt "$OUT_MB" "$TARGET_VIDEO_MB"; then
+      usage_fail "E_TRANSCODE_STILL_LARGE" "两轮转码后仍为 ${OUT_MB}MB，超过目标 ${TARGET_VIDEO_MB}MB" \
+        "调低目标重跑：TARGET_VIDEO_MB=25 ... bash release.sh" \
+        "或直接发原件：MAX_VIDEO_MB=0 ... bash release.sh"
+    fi
   fi
   VIDEO="$WEB_VIDEO"
-  echo "  实际发布文件: $(basename "$VIDEO")  $(du -h "$VIDEO" | cut -f1)"
+  echo "  实际发布文件: $(basename "$VIDEO")  $(size_mb "$VIDEO")MB"
 fi
 
 # 字数前置校验：能在启动浏览器之前发现的问题，不要留到浏览器里
@@ -264,8 +344,9 @@ print(json.dumps({
     'coverHorizontal': sys.argv[9] or None,
     'spaceId': sys.argv[11] or None,
     'resume': sys.argv[12] == '1',
+    'finish': sys.argv[13] == '1',
 }, ensure_ascii=False))
-" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME")
+" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME" "$FINISH")
 
   MJS="$SCRIPTS_DIR/${platform}.mjs"
   if [ ! -f "$MJS" ]; then
@@ -299,6 +380,7 @@ print(json.dumps({
   P_URL=$(grep -E '^url      : ' "$EGO_OUT" | tail -1 | sed 's/^url      : //' || true)
   P_VF=$(grep -E '^verified : ' "$EGO_OUT" | tail -1 | sed 's/^verified : //' || true)
   P_MISS=$(grep -E '^topics_missing: ' "$EGO_OUT" | tail -1 | sed 's/^topics_missing: //' || true)
+  P_COVER=$(grep -E '^cover    : ' "$EGO_OUT" | tail -1 | sed 's/^cover    : //' || true)
   rm -f "$EGO_OUT"
 
   if [ -n "$RC_BLOCK" ]; then
@@ -326,6 +408,7 @@ print(json.dumps({
     [ -n "$P_URL" ] && SUMMARY="$SUMMARY  ${P_URL}"
     [ -n "$P_VF" ] && SUMMARY="$SUMMARY  核验=${P_VF}"
     [ -n "$P_MISS" ] && SUMMARY="$SUMMARY  未挂话题=${P_MISS}"
+    [ -n "$P_COVER" ] && SUMMARY="$SUMMARY  封面=${P_COVER}"
   else
     if [ "$FIRST_FAIL_RC" -eq 0 ]; then FIRST_FAIL_RC=$EXIT_CODE; fi
     SUMMARY="$SUMMARY\n  $platform  ❌ 失败(退出码 $EXIT_CODE)"

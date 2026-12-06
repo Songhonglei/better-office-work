@@ -303,8 +303,13 @@ async function main() {
   // 复用同名任务空间时，openOrReuseTab 会命中上一次留下的 tab 而不再加载，
   // 页面里还留着上次的视频和文案 —— 再投一次文件会卡在 0%（E_UPLOAD_TIMEOUT）。
   // 无条件重载一次，用几秒换一个干净页面。
-  await cdp('Page.reload', { ignoreCache: false })
-  await wait(14)
+  if (!CFG.finish) {
+    await cdp('Page.reload', { ignoreCache: false })
+    await wait(14)
+  } else {
+    log('FINISH：跳过 Page.reload，保留已填好的现场')
+    await wait(2)
+  }
 
   // 先判登录态再查 wujie。登录页本身没有 wujie-app，顺序反了会把「未登录」
   // 误报成「依赖缺失」（E_WUJIE_MISSING / exit 11），what_now 也会指向查网络而非扫码。
@@ -329,7 +334,20 @@ async function main() {
        '确认本机能正常打开 channels.weixin.qq.com'])
   }
 
+  // FINISH：现场已填好，直接补封面 + 发表 + 核验
+  if (CFG.finish) {
+    const inEditor = await shadow('return { has: !!sr.querySelector(".post-desc-box .input-editor") }')
+    if (!inEditor || !inEditor.has) {
+      await fail('finish', 'E_FINISH_NOT_IN_EDITOR', EXIT.FORM,
+        'FINISH=1 要求视频号现场已停在填好的编辑页', {},
+        ['先跑 MODE=stage 填好内容，再带 SPACE_ID FINISH=1 MODE=publish 续跑',
+         '或去掉 FINISH=1 正常重跑'])
+    }
+    log('FINISH：跳过上传与填表，只补封面 + 发表 + 核验')
+  }
+
   // 上传视频
+  if (!CFG.finish) {
   const fileInputs = await findFileInputNodeId()
   const videoInput = fileInputs.find(function (x) { return !/image/i.test(x.accept) }) || fileInputs[0]
   if (!videoInput) {
@@ -386,16 +404,20 @@ async function main() {
        '实测 54MB / 103 秒的成片偶发卡在 14% 或 90%，属上传通道抖动，重试通常就过'])
   }
   log('上传完成 ' + elapsed())
+  }
 
   // 封面（可选）：视频号只有一个 3:4 封面（个人主页+分享卡片共用）。
   // 传了 coverVertical 就换成自定义图；只有 coverHorizontal 时提示不支持。
+  let coverState = 'not_requested'
   if (CFG.coverVertical) {
     const cv = await setCover(CFG.coverVertical)
+    coverState = cv
     log('封面结果: ' + cv)
   } else if (CFG.coverHorizontal) {
     log('⚠ 视频号只支持 3:4 单封面（个人主页+分享卡片共用），已忽略 coverHorizontal')
   }
 
+  if (!CFG.finish) {
   // 描述
   const desc = CFG.desc || ''
   if (desc) {
@@ -470,6 +492,7 @@ async function main() {
     log('⚠ 未挂上的话题（降级继续发布）: ' + missing.join(' '))
     console.log('topics_missing: ' + missing.join(' '))
   }
+  }
 
   // 收尾
   if (CFG.mode === 'stage') {
@@ -536,6 +559,7 @@ async function main() {
     console.log('\n=== OK (published) ===')
     console.log('url      : ' + info3.url)
     console.log('verified : ' + (verified ? 'yes' : 'manual'))
+    console.log('cover    : ' + coverState)
     console.log('space    : ' + TASK.id)
     return
   }

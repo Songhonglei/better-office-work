@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.4.0
+version: 1.5.0
 slug: video-multi-release
 displayName: 口播视频制作与多平台发布
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
@@ -87,7 +87,7 @@ python3 scripts/produce.py --project /path/to/project --status
 | 标题上限 | 20 字 | 短标题 **16 字** | **30 字** |
 | 描述上限 | 1000 字 | 1000 字 | 1000 字 |
 | 话题机制 | 输入 `#` 选词条 | **输入 `#话题名` 自动标签化** | 输入 `#话题名` + **回车** |
-| 封面 | 3:4 单张 | 3:4（默认首帧够用） | 竖 3:4 + 横 4:3 **双封面**（图层式编辑器，脚本不处理） |
+| 封面 | 3:4 单张 | 3:4（默认首帧够用） | 竖 3:4 + 横 4:3 **双封面**（图层式编辑器，脚本已按步骤处理） |
 | 草稿 | `_onSave()` | 「保存草稿」**云端可见** | 「暂存离开」**不可靠，等于没存** |
 | 全自动 | 是 | 是 | 多为是；短信验证概率性触发（命中即 exit 75） |
 
@@ -176,8 +176,10 @@ python3 $SKILL/scripts/mix_audio.py \
   --out out/final.mp4
 
 # 5) 发布
-#    体积超过 MAX_VIDEO_MB（默认 40）会自动转 final_web.mp4 再发，源文件更新才重转；
-#    MAX_VIDEO_MB=0 关闭。视频号 78MB 原件必超 160 秒，别手工跟它较劲。
+#    体积超过 MAX_VIDEO_MB（默认 40）会自动转 final_web.mp4 再发，按 TARGET_VIDEO_MB
+#    反推码率、转完复查、超限二次压；MAX_VIDEO_MB=0 关闭。
+#    首帧纯黑且没传 COVER 会强告警。视频号 78MB 原件必超 160 秒，别手工跟它较劲。
+#    现场已填好被中断：SPACE_ID=<id> FINISH=1 MODE=publish 只补封面+发布+核验，不重传。
 PLATFORMS=xhs,channels,douyin \
 VIDEO=$PWD/out/final.mp4 \
 TITLE="四十岁以后，我不再跑那么快了" \
@@ -197,8 +199,8 @@ MODE=stage \
 
 | 参数 | 说明 | 谁在用 |
 |---|---|---|
-| `COVER` | 竖版 3:4 封面图路径 | 三平台通用；抖音为尽力而为（失败只告警，人工可补） |
-| `COVER_HORIZONTAL` | 横版 16:9 封面图路径 | 留空时自动探测 `VIDEO` 同目录的 `../assets/card_01_h.png` |
+| `COVER` | 竖版 3:4 封面图路径 | 三平台通用；抖音会连同横版一起设成双封面 |
+| `COVER_HORIZONTAL` | 横版封面图路径（抖音实测 4:3） | 留空时自动探测 `VIDEO` 同目录的 `../assets/card_01_h.png` |
 | — | 不传则用平台自动截帧封面 | 全部 |
 
 **生成横版封面**（同款古风样式，用第一段金句）：
@@ -211,9 +213,11 @@ python3 $SKILL/scripts/gen_cards.py --script voice_script.json --images images/ 
 **平台实情（2026-11-07 实测）**：
 - **视频号只有一个 3:4 封面**，个人主页和分享卡片共用，没有独立的横版位。
   脚本会自动走完「编辑 → 上传封面 → 确认」；`COVER_HORIZONTAL` 对视频号会被忽略并打提示。
-- **抖音封面编辑器是图层式**，脚本做尽力而为的上传尝试（设置封面 → 上传封面 → 完成），
-  失败只告警不阻断，发布前人工可补。
-- 封面设置失败**不会**中断发布（自动降级为平台自动封面）。
+- **抖音封面编辑器是图层式**（2026-12-07 实测）：脚本会切到「设置横封面」投横图，
+  再切「设置竖封面」投竖图，按文字定位「完成」，并校验面板关闭 + 检测文案。
+  只传 `COVER` 时横竖共用同一张；`COVER` + `COVER_HORIZONTAL` 都传才是真双封面（推荐）。
+- 封面设置失败**不会**中断发布（自动降级为平台自动封面）；但发布前自检若明确报
+  「封面检测未通过」会拦下来（`E_PRECHECK_FAILED`），此时用 `FINISH=1` 补封面再发。
 
 ## 热点话题：自动关联
 
@@ -309,7 +313,7 @@ python3 $SKILL/scripts/estimate.py --script voice_script.json --target 180   # �
 | 平台 | 核验地址 | 判断方式 |
 |---|---|---|
 | 小红书 | `creator.xiaohongshu.com/new/note-manager` | `document.body.innerText.includes(标题)` |
-| 抖音 | `creator.douyin.com/creator-micro/content/manage` | 同上 |
+| 抖音 | `creator.douyin.com/creator-micro/content/manage` | 标题出现**且作品数 +1**（发布前抓基线；复用现场无基线时降级为标题匹配，OK 块标 `verified: title`） |
 | 视频号 | `channels.weixin.qq.com/platform/post/list` | 递归取 `wujie-app.shadowRoot.textContent`，`body.innerText` 只有「视频号 · 助手」6 个字 |
 
 两个容易误判的地方：
@@ -346,7 +350,7 @@ cleanup  : ego-browser nodejs -e "await completeTaskSpace(12, { keep: false })"
 | 20 | 未登录 | 小红书/视频号：扫码后重跑。**抖音：必须带 `SPACE_ID=<id>` 或 `RESUME=1` 重跑**，裸跑会 `Page.reload` 杀掉刚扫的码 |
 | 21 | 找不到「上传视频」入口（小红书） | 接管手动点一下 tab，或页面改版需更新选择器 |
 | 30 | 上传失败/超时 | 重跑；卡 0% 就刷新 |
-| 40 | 填表失败 | 接管看页面，可能改版 |
+| 40 | 填表失败 / 发布前自检未通过（`E_PRECHECK_FAILED`） | 接管看页面尾部红字；封面问题用 `FINISH=1` 补后再发 |
 | 50 | 话题没挂上 | 接管手动补 |
 | 60 | 封面处理失败（已降级，通常不阻断） | 看 what_now；抖音封面失败只告警 |
 | 70 | 提交按钮点不到（视口外 / 被遮挡） | 接管检查按钮位置，别急着当「平台拒发」。**抖音的 `E_PUBLISH_BTN_DISABLED` 走 40 不是 70** |
@@ -380,7 +384,10 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 再投递文件会撞 `E_UPLOAD_TIMEOUT`（exit 30）——这种情况必须用 A，别用 B。
 
 - **`RESUME=1`** 语义同 `SPACE_ID`，但额外跳过开头的 `Page.reload`（抖音扫码后这一步会杀登录态）。
-- **`MODE=publish` 会强制忽略 `SPACE_ID`**，防止拿旧现场重发造成双发；要在旧现场发，用 `MODE=stage` 让用户点。
+- **`FINISH=1` + `SPACE_ID=N`**：现场续跑——不重传不重填，只补封面 + 发布 + 核验；三平台都支持，
+  强制 `MODE=publish`。适合「stage 填好了、补封面后直接发」或「中断在发布前」。
+- **`MODE=publish` 会强制忽略 `SPACE_ID`**（唯一例外是 `FINISH=1`），防止拿旧现场重发造成双发；
+  要在旧现场发又不用 FINISH，用 `MODE=stage` 让用户点。
 
 **退出码不可信 `$?`。** `ego-browser nodejs` 会把子进程退出码统一改写成自己进程的 `1`，
 真实码只打在 stdout 的一行 `ego's nodejs process exited with code NN.` 里。
@@ -436,17 +443,22 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 
 ### 抖音
 
-- **上传完成判据：「上传中 / 正在上传 / 取消上传 / xx%」全部消失，且至少过 4 轮。**
+- **上传完成判据：「上传中 / 正在上传 / 取消上传 / 已上传 xxMB」全部消失，且至少过 4 轮。**
   编辑页出现 ≠ 传完——78MB 原件时编辑页 24 秒就出来，页面还显示「已上传 15MB/23MB」，
   此时点发布会跳到 `content/manage`，看着像成功、**作品数纹丝不动**。
+  **别再匹配泛化 `\d+%`**：会命中「发文助手·检测中 95%」，白等 120 秒后误报失败。
   抖音没有「重新上传」这种信号，别照抄视频号那套。出现「上传失败」立即报错。
+  发布前还会等平台自检文案，明确报封面未通过会拦下来。
 - **话题必须回车。** 输入 `#话题名` 后 `Enter`，下拉首项就是精确匹配。`el.click()` 无效，
   CDP 点坐标会点到隔壁（列表会重排）。**补挂失败别用退格**——标签是整体单元，连按会把已挂的一起删
   （实测误删 `#历史真相`），宁可留成纯文本。
 - **刷新即清空。** 内容没提交前刷新，标题描述话题全没。
 - **「暂存离开」不保存。** 点完回上传页，内容管理和首页都找不到草稿，别当草稿用。
   因此 **`MODE=draft` 在抖音退化为 stage**（只准备不提交），不是真存草稿。
-- **封面编辑器是图层式。** 上传的图会进时间轴但画布不切换，「完成」要等有效封面才可点。脚本不处理，让人手动设。
+- **封面编辑器是图层式。** 两个 tab（设置横封面 / 设置竖封面）共用两个同 class 的上传控件，
+  第 1 个是「生成参考图」、第 2 个才是「上传封面」；底部「完成」随步骤换位。
+  脚本已按步骤处理（投横图 → 切竖 tab → 投竖图 → 文字定位完成 → 校验面板关闭），
+  上传的图会进「生成参考图」区时说明投错控件，需要人工接管。
 - **登录态撑不过 reload（2026-11-07 实测）。** ego 任务空间存储隔离，passport 登录后一刷新就掉回登录页，
   所以 `release.sh` 开头的 `Page.reload` 每次都会杀掉刚扫的码。用户扫码后**不要重跑 release.sh**，
   在同空间开连续会话现场驱动（`uploadFile` → `fillInput` → `Input.insertText` →
@@ -529,6 +541,7 @@ assets/music/
 > **曲库全部是 CC-BY 4.0**（`assets/music/README.md`）。用了曲库 BGM 的成片，对外发布时
 > **简介里必须署上原作者**（如 `Music: Kevin MacLeod (CC-BY 4.0)`）。`release.sh` 运行时会打印提醒，
 > 但那时 `DESC` 往往已经写好了——**写 DESC 的当下就要带上**，别等警告。
+> 项目自带配乐时用 `BGM_NOTICE=0` 关掉这条误报（只影响提醒，不改音频和 DESC）。
 
 - `ego-browser`（浏览器自动化，两个平台需已登录）
 - `ffmpeg` / `ffprobe`（混音、探时长）
@@ -638,8 +651,9 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 - **`--text-x-ratio` / `--text-anchor` 在自动留白检测开启时被覆盖**：自动检测只给 `y`，
   默认 `axis=vertical` 恒返回 `x=0.5 / middle`。要改水平位置先加 `--no-auto-safe-area`。
   同理，这三个位置参数只对 `text` 布局生效，`image-text` 布局仍固定居中。
-- **发布后核验「同标题重跑可能误判」**：三平台都靠「列表里出现标题」判定，没记发表前的作品数。
-  删旧稿重发时旧作品已不在、判据可靠；原地重跑会直接命中旧作品。**发布后仍应人工比对作品数 +1**。
+- **发布后核验**：抖音全新流程已改为「标题出现 + 作品数 +1」；小红书/视频号仍只按标题判定，
+  同标题原地重跑会命中旧作品，需人工比对。`FINISH=1` / `RESUME=1` 现场没有发布前基线，
+  抖音也降级为标题匹配，OK 块会标 `verified: title`。
 - **`config.json` 的 `topics_history_extra` / `image_prompt_presets` / `_canvas_dark_preset` 没有脚本消费者**：
   前两个是生图提示词模板，第三个是环境变量备忘，属「文档即用途」，配了不会自动生效。
 - **`timeline.json` 落在 CWD**（`--out` 只改 `index.html` 路径，脚本会打印实际落点）；

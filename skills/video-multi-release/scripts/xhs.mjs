@@ -247,8 +247,13 @@ async function main() {
   await openOrReuseTab('https://creator.xiaohongshu.com/publish/publish', { wait: true, timeout: 30 })
   // 复用同名任务空间时会命中上次的 tab，编辑器里还留着上次的正文和封面，
   // 再填一遍正文会翻倍、封面入口变隐藏。无条件重载，换干净页面。
-  await cdp('Page.reload', { ignoreCache: false })
-  await wait(16)
+  if (!CFG.finish) {
+    await cdp('Page.reload', { ignoreCache: false })
+    await wait(16)
+  } else {
+    log('FINISH：跳过 Page.reload，保留已填好的现场')
+    await wait(2)
+  }
 
   const info = await pageInfo()
   if (/login/i.test(info.url)) {
@@ -256,7 +261,19 @@ async function main() {
       ['让用户在 ego-lite 窗口里扫码登录', '回复 continue 后 claimTaskSpace(' + TASK.id + ') 接管再重跑'])
   }
 
+  if (CFG.finish) {
+    const inEditor = await js(`!!document.querySelector('div.tiptap') || !!document.querySelector('[contenteditable="true"]')`)
+    if (!inEditor) {
+      await fail('finish', 'E_FINISH_NOT_IN_EDITOR', EXIT.FORM,
+        'FINISH=1 要求小红书现场已停在填好的编辑页', {},
+        ['先跑 MODE=stage 填好内容，再带 SPACE_ID FINISH=1 MODE=publish 续跑',
+         '或去掉 FINISH=1 正常重跑'])
+    }
+    log('FINISH：跳过上传与填表，只补封面 + 发布 + 核验')
+  }
+
   // 确保在「上传视频」页：有 mp4 输入框就说明对了
+  if (!CFG.finish) {
   let hasVideoInput = await js(`!!document.querySelector('${SEL.videoInput}')`)
   if (!hasVideoInput) {
     await js(`(() => {
@@ -297,6 +314,7 @@ async function main() {
       ['检查文件可正常播放、体积是否过大', '重跑一次'])
   }
   log('上传完成 ' + elapsed())
+  }
 
   // 编辑器：先试 div.tiptap，没有就退回通用 contenteditable
   const tiptapExists = await js(`!!document.querySelector('${SEL.editor}')`)
@@ -305,7 +323,8 @@ async function main() {
     log('⚠ 没找到 div.tiptap，退回通用 contenteditable')
   }
 
-  // 标题（20 字）
+  if (!CFG.finish) {
+  // 标题（20 字）。FINISH 现场已填好，重填会覆盖用户可能手改过的标题。
   const title = (CFG.title || '').slice(0, 20)
   if (title.length < (CFG.title || '').length) log('⚠ 标题超 20 字，已截断')
   if (title) {
@@ -373,10 +392,13 @@ async function main() {
   }
   await pressKey('Escape')
   await wait(0.4)
+  }
 
   // 封面（可选）
+  let coverState = 'not_requested'
   if (CFG.coverVertical) {
     const cv = await setVideoCover(CFG.coverVertical)
+    coverState = cv.ok ? 'ok' : cv.code
     if (!cv.ok) {
       // 封面是锦上添花，不该拖垮整条发布。实测小红书改版后「编辑封面」入口
       // 会消失（E_COVER_ENTRY_HIDDEN），一失败就 exit 60 太脆；降级用平台
@@ -446,6 +468,7 @@ async function main() {
   }
   console.log('\n=== OK (published) ===')
   console.log('url      : ' + (await pageInfo()).url)
+  console.log('cover    : ' + coverState)
   console.log('space    : ' + TASK.id)
 }
 
