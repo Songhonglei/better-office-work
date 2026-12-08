@@ -12,6 +12,10 @@
 
 操作入口：[本地工作流](docs/local-workflow.md) · [同步 Skill](skills/core/subtitle-sync.md)。
 
+## 本地视频工作台
+
+工作台通过同一个本机地址提供项目库、Backlot 制作看板和审片改稿。浏览器可以保存分镜草稿、审脚本、试听旁白，也可以通过本机 MacH3 发起单镜候选。启动和双仓库目录说明见 [项目结构与运行文档](studio_bridge/README.md)。
+
 ## 依赖与安装
 
 | 使用范围 | 依赖 |

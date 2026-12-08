@@ -1,0 +1,2 @@
+# Install after OpenMontage's base requirements.
+httpx>=0.27,<1

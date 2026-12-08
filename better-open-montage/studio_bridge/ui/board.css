@@ -1,0 +1,23 @@
+@import url('/workbench/theme.css');
+html:has(.studio-board) { color-scheme: light; }
+.studio-board {
+  --bg: #f1f1eb; --surface: #fafaf5; --surface-2:#e8ebe3; --surface-3:#e0e5d9;
+  --border:#ccd0c5; --border-soft:#d9ded5; --text:#19251e; --text-2:#48594d; --text-3:#526058;
+  --amber:#506137; --amber-dim:#dfe7ce; --green:#386347; --green-dim:#e2eade;
+  --red:#9e3a32; --blue:#335966; --cream:#fcfbf3; --cream-shade:#dce2d2; --cream-ink:#26362c;
+  --cream-ink-2:#526058; --bg-vignette:none; --grain-opacity:0; --scroll-thumb:#afbcae;
+  --scroll-thumb-hover:#748573; --script-shadow:none; --screenplay:var(--serif); --mono:var(--sans);
+  --fs-scale:1.16; --clapper-a:#254331; --clapper-b:#bac990;
+}
+.studio-board .studio-nav { font:var(--body)/1.5 var(--sans); }
+.studio-board #app { margin-top:18px; }
+.studio-board .studio-nav .studio-cta { color:var(--ink); }
+.studio-board #app .slate h1 { font-family:var(--serif); letter-spacing:-.045em; }
+.studio-board #app .live.idle { display:none; }
+.studio-board .studio-nav .studio-cta > span { margin-left:5px; }
+@media(max-width:570px) {
+  .studio-board .studio-nav { padding-inline:12px; }
+  .studio-board .studio-nav nav { gap:8px; }
+  .studio-board .studio-nav .studio-cta { font-size:.8125rem; padding-inline:8px; }
+  .studio-board .studio-nav nav > a[aria-current] { display:none; }
+}

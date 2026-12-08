@@ -23,6 +23,19 @@ System speech, placeholder voices, and draft TTS cannot enter a production
 export. Record and validate the production narration evidence from the local
 workflow guide, and report any listening check that remains outstanding.
 
+## Studio Review Handoff
+
+When continuing a project edited in the local workbench, read
+`projects/<id>/studio-review/latest.json` if present. It names the applied
+draft, affected scene IDs and the next production task. Reuse unchanged
+scene assets. Checkpoint-based projects read the current stage using
+`get_next_stage()`, which honors downstream checkpoints marked stale by a
+review. Return to the usual stage approvals and tools before generating.
+For chapter-based projects, the receipt's `newPlan` is the revised plan.
+Keep the last published render available until the verified revision is ready.
+After processing a frame-plan handoff, record `consumedAt` on its own receipt
+and on `latest.json` only when it still identifies the same draft.
+
 ## First Interaction — Onboarding
 
 When the user's first message is vague, exploratory, or asks what you can do ("make me a video", "what can you do?", "help me create something", "I want to make content"), read the onboarding skill **before** doing anything else:

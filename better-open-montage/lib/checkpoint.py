@@ -324,11 +324,13 @@ def _enforce_stage_prerequisites(
     if stage not in stages:
         return
 
+    from lib.review_state import active_stale_stages
+    stale = active_stale_stages(pipeline_dir / project_id)
     incomplete: list[str] = []
     unapproved: list[str] = []
     for predecessor in stages[: stages.index(stage)]:
         path = _checkpoint_path(pipeline_dir, project_id, predecessor)
-        if not path.exists():
+        if predecessor in stale or not path.exists():
             incomplete.append(predecessor)
             continue
         try:
@@ -635,9 +637,13 @@ def get_completed_stages(
     pipeline's manifest and requires their recorded pipeline_type to match —
     preventing false positives from a previous pipeline's shared stages.
     """
+    from lib.review_state import active_stale_stages
+    stale = active_stale_stages(pipeline_dir / project_id)
     stages_to_check = get_pipeline_stages(pipeline_type)
     completed = []
     for stage in stages_to_check:
+        if stage in stale:
+            continue
         cp = read_checkpoint(pipeline_dir, project_id, stage)
         if (
             cp

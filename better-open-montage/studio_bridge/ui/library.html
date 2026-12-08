@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>项目库 · OpenMontage 片场</title>
+  <link rel="stylesheet" href="/workbench/theme.css">
+</head>
+<body class="library">
+  <a class="skip" href="#main">跳到项目库</a>
+  <header class="studio-nav">
+    <a class="studio-wordmark" href="/">OpenMontage<span> / 片场</span></a>
+    <nav aria-label="主导航">
+      <a aria-current="page" href="/">项目库</a>
+      <a href="/?view=series">系列</a>
+      <a href="/studio">独立创作</a>
+    </nav>
+  </header>
+  <main id="main" class="catalog">
+    <div class="catalog-heading">
+      <h1>制作项目</h1>
+      <button class="studio-cta catalog-new" id="new-project" type="button">新建项目 <span aria-hidden="true">＋</span></button>
+    </div>
+    <div id="feature"></div>
+    <section aria-labelledby="all">
+      <div class="catalog-subheading">
+        <div class="catalog-section-title"><h2 id="all">项目库</h2><span id="count" aria-live="polite"></span></div>
+        <form class="filter" role="search">
+          <label class="visually-hidden" for="scope">筛选状态</label>
+          <select id="scope"><option value="all">全部项目</option><option value="review">待我审阅</option><option value="pending">待制作</option></select>
+          <label class="visually-hidden" for="search">查找项目</label>
+          <input id="search" type="search" placeholder="查找片名或项目 ID" autocomplete="off">
+        </form>
+      </div>
+      <div id="gallery" class="gallery" aria-busy="true"><p>正在读取本机项目…</p></div>
+    </section>
+  </main>
+  <dialog class="new-dialog" id="create-dialog" aria-labelledby="create-title">
+    <div class="new-heading"><h2 id="create-title">新建项目</h2><button id="close-create" type="button" aria-label="关闭新建">×</button></div>
+    <form id="make-project">
+      <label for="mode">制作方式</label>
+      <select id="mode" autofocus>
+        <option value="cinematic">OpenMontage · Cinematic</option>
+        <option value="documentary-montage">OpenMontage · 纪实混剪</option>
+        <option value="image">独立创作 · 图片轮播</option>
+        <option value="html">独立创作 · HTML 动画</option>
+      </select>
+      <label for="project-title">片名</label>
+      <input id="project-title" required maxlength="120" autocomplete="off">
+      <p id="create-error" role="alert"></p>
+      <button type="submit" class="studio-cta">创建项目</button>
+    </form>
+  </dialog>
+  <script type="module" src="/workbench/library.js"></script>
+</body>
+</html>

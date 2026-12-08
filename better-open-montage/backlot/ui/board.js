@@ -807,7 +807,7 @@ function sceneCard(s, card) {
 function renderStoryboard(s) {
   const board = s.storyboard;
   if (!board) return null;
-  const strip = el("div", { class: "filmstrip" });
+  const strip = el("div", { class: "filmstrip", tabindex: "0", role: "region", "aria-label": "制作分镜" });
   for (const card of board.scenes) strip.append(sceneCard(s, card));
   return el("div", {},
     el("div", { class: "section-title" }, "Storyboard",
