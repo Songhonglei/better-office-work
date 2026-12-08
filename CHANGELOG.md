@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added — 文章写作技能（2026-12-08）
+
+从 `Songhonglei/better-article-writing` 迁入历史故事写作、社会评论写作和公众号文章检查三个技能，并更新安装来源。
+
 ### Added — weibo-chaohua-signin v1.0.0（2026-11-28）
 
 由独立 repo `Songhonglei/weibo-chaohua-signin` 迁入本仓库，原仓库已删除。

@@ -48,6 +48,9 @@ Token Plan 视频、情感旁白、实测字幕对齐、本机混音渲染与音
 | [lianhuanhua-book](./skills/lianhuanhua-book/) | 连环画制作与审图：原生横版、角色和道具连续性、本机 ComfyUI 逐页出图、批注、返工影响预览与单页续跑、静态阅读器（v1.5.6） |
 | [mp-article-to-xhs](./skills/mp-article-to-xhs/) | 公众号长文转小红书图文：三条选题路径（URL/标题/热度候选）+ 配图滚动懒加载硬校验一张不漏 + 水印自动裁 + 8 套字体方案 + 默认只推草稿箱，发过的自动跳过（v1.3.0） |
 | [doubao-newmedia-writing](./skills/doubao-newmedia-writing/) | 中文新媒体写作：先定创作类型（小红书图文 / 公众号文章 / 3 分钟短视频分镜 / 复合方案），再交付可编辑的本地 Markdown + HTML，含配图落位与发布前检查 |
+| [casual-history-article](./skills/casual-history-article/) | 用家常话写历史、文化和人物故事，兼顾轻松表达、史实核查与出处。 |
+| [middle-aged-social-comment](./skills/middle-aged-social-comment/) | 面向中年读者的微信公众号社会评论，涵盖热点选题、素材分析和成稿。 |
+| [wechat-article-ai-check](./skills/wechat-article-ai-check/) | 检查公众号文章的原创增量、同质化、信息量和低价值 AIGC 风险，按需提供改写。 |
 | [weibo-chaohua-signin](./skills/weibo-chaohua-signin/) | 微博超话自动签到（默认张韶涵）：复用 ego-browser 已登录会话调用官方签到接口，幂等防重复打卡，日志外置并报告连续签到天数（v1.0.0） |
 
 ## Quick Start
