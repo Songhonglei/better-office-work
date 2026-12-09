@@ -32,7 +32,7 @@ def check_release(project, manifest, video, sync, listening, visual):
         expected = receipt[key]
         if not expected or sync.get("inputs", {}).get(part, {}).get("sha256") != expected:
             sync = {}
-    archive = preflight(project, manifest, shots=shots, target=(timeline["width"], timeline["height"]))
+    archive = preflight(project, manifest, timeline=timeline)
     report = release_review(archive, sync, listening, visual, master_sha)
     return {**report, "documentary_preflight": archive}
 
@@ -67,8 +67,7 @@ def main():
             if args.operation == "compile":
                 report = compiled
             else:
-                kwargs = {"shots": compiled["shots"], "target": (compiled["width"], compiled["height"])} if compiled else {}
-                report = preflight(project, read(args.manifest), contact_sheet=args.contact_sheet, **kwargs)
+                report = preflight(project, read(args.manifest), contact_sheet=args.contact_sheet, timeline=compiled)
                 status = int(report["status"] != "pass")
         elif args.operation == "render":
             plan = read(args.plan)

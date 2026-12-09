@@ -419,6 +419,7 @@ class VideoCompose(BaseTool):
 
     def _compose_exact(self, inputs: dict[str, Any], plan: dict[str, Any]) -> ToolResult:
         from lib.documentary_assets import preflight
+        from lib.documentary_preflight import check_edit
         from lib.frame_timeline import compile_timeline, render_timeline
         from lib.narration_quality import validate_production_narration
         from scripts.narration_revision import validate_render_inputs
@@ -452,18 +453,16 @@ class VideoCompose(BaseTool):
 
         validate()
         archive = inputs["options"].get("documentary_manifest")
-        preflight_report = None
-        if archive is not None:
-            timeline = compile_timeline(project, plan, Path(subtitle).resolve() if subtitle else None)
-            preflight_report = preflight(project, archive, shots=timeline["shots"],
-                                         target=(timeline["width"], timeline["height"]))
-            if preflight_report["status"] != "pass":
-                return ToolResult(success=False, error="Documentary timeline preflight failed", data=preflight_report)
+        subtitle_path = Path(subtitle).resolve() if subtitle else None
+        timeline = compile_timeline(project, plan, subtitle_path)
+        preflight_report = (preflight(project, archive, timeline=timeline) if archive is not None
+                            else check_edit(project, timeline))
+        if preflight_report["status"] != "pass":
+            return ToolResult(success=False, error="Documentary timeline preflight failed", data=preflight_report)
         receipt = render_timeline(project, plan, output,
                                   Path(inputs["audio_path"]).resolve() if inputs.get("audio_path") else None,
-                                  Path(subtitle).resolve() if subtitle else None, before_publish=validate)
-        if preflight_report is not None:
-            receipt["documentary_preflight"] = preflight_report
+                                  subtitle_path, before_publish=validate)
+        receipt["documentary_preflight"] = preflight_report
         return ToolResult(success=True, data=receipt, artifacts=[str(output), str(output.with_suffix(".timeline.json"))])
 
     _IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tiff", ".tif", ".webp"}

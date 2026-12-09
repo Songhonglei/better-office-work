@@ -45,6 +45,15 @@ def preview_image(image, size, crop):
     return canvas
 
 
+def video_fit_filter(width, height, crop):
+    if crop.get("mode") == "cover":
+        x, y = crop.get("anchor", [.5, .5])
+        return (f"scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2:reset_sar=1,"
+                f"crop={width}:{height}:(iw-ow)*{x}:(ih-oh)*{y},")
+    return (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x181818,")
+
+
 def _faces(people, image, target, crop, report):
     visible = picture_geometry(image.size, target, crop)
     w, h = image.size
@@ -65,9 +74,12 @@ def _faces(people, image, target, crop, report):
             report["cropped_faces"].append(person["subject"])
 
 
-def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), contact_sheet=None):
+def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), contact_sheet=None, timeline=None):
     """Check actual uses when a cut list is provided, otherwise check the inventory."""
     project = project.resolve()
+    if timeline is not None:
+        shots = timeline["shots"]
+        target = timeline["width"], timeline["height"]
     subjects = manifest["subjects"]
     assets = manifest["assets"]
     if len({s["id"] for s in subjects}) != len(subjects) or len({a["id"] for a in assets}) != len(assets):
@@ -167,7 +179,13 @@ def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), 
     media_counts = {kind: len({row["asset_id"] for row in reports if row.get("media_type") == kind})
                     for kind in ("still", "video")}
     unreviewed = any(row["crop_review_required"] for row in reports)
-    return {"status": "fail" if issues or missing else "pass", "scope": "timeline" if shots is not None else "inventory",
+    edit = {}
+    if timeline is not None:
+        from lib.documentary_preflight import check_edit
+
+        edit = check_edit(project, timeline)
+        issues.extend(edit["titles"]["issues"])
+    return {**edit, "status": "fail" if issues or missing else "pass", "scope": "timeline" if shots is not None else "inventory",
             "issues": issues, "missing": missing, "coverage": {key: {kind: sorted(used) for kind,used in kinds.items()}
                     for key,kinds in coverage.items()}, "uses": reports,
             "crop_review": "pending" if unreviewed else "no_unannotated_cover", "distinct_media": media_counts,

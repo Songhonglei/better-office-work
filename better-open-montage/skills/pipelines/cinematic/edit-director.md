@@ -41,8 +41,11 @@ rebuild them together before the next render.
 
 For an approved FFmpeg documentary workflow, compile the selected shots and
 measured captions with `scripts/documentary.py compile`. Run `preflight` on that
-frame plan and inspect the contact sheet for faces, repeated coverage and
-archival context. Resolve missing or cropped required shots before compose.
+frame plan and inspect the contact sheet for faces and archival context. Review
+the two timecodes for each `picture_repeats` finding and replace unintended reuse.
+Record every editorial title in `title_cues` and resolve holds under three seconds
+before the first fade frame. See `docs/local-workflow.md` for the frame fields.
+Resolve missing or cropped required shots before compose.
 
 ### 4. Use Metadata For Timing Logic
 
