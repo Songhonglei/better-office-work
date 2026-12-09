@@ -131,18 +131,29 @@ def check_captions(cues: list[dict], words: list[dict], duration: float,
 def local_match(reference: np.ndarray, rendered: np.ndarray, start: int,
                 length: int, radius: int) -> tuple[int, float]:
     ref = reference[start:start + length].astype(np.float64)
-    ref -= ref.mean()
     lo, hi = max(0, start - radius), min(len(rendered), start + length + radius)
     data = rendered[lo:hi].astype(np.float64)
-    if len(data) < length or np.linalg.norm(ref) < 1e-9:
+    if len(ref) != length or len(data) < length:
         return 0, 0.0
+    ref -= ref.mean()
+    reference_energy = np.dot(ref, ref)
+    if reference_energy < 1e-18:
+        return 0, 0.0
+    data -= data.mean()
     n = 1 << (len(data) + length - 2).bit_length()
     dot = np.fft.irfft(np.fft.rfft(data, n) * np.fft.rfft(ref[::-1], n), n)
     dot = dot[length - 1:len(data)]
     sums = np.concatenate(([0.0], np.cumsum(data)))
     squares = np.concatenate(([0.0], np.cumsum(data * data)))
     energy = squares[length:] - squares[:-length] - (sums[length:] - sums[:-length]) ** 2 / length
-    corr = dot / np.sqrt(np.maximum(energy, 1e-20) * np.dot(ref, ref))
+    # Subtracting nearly equal prefix sums can leave a silent window with
+    # spurious variance. Ignore energy below the accumulation roundoff floor.
+    energy_floor = 4 * np.finfo(np.float64).eps * len(data) * squares[-1]
+    usable = energy > energy_floor
+    if not usable.any():
+        return 0, 0.0
+    corr = np.full_like(dot, -np.inf)
+    corr[usable] = dot[usable] / np.sqrt(energy[usable] * reference_energy)
     best = int(np.argmax(corr))
     return lo + best - start, float(np.clip(corr[best], -1, 1))
 
