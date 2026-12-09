@@ -11,7 +11,7 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont, ImageOps, __version__ as pillow_version
 
-from lib.documentary_assets import picture_geometry, preview_image, project_path
+from lib.documentary_assets import picture_geometry, preview_image, project_path, video_fit_filter
 from scripts.narration_revision import atomic_json, digest
 from scripts.verify_media_sync import read_srt
 
@@ -81,7 +81,9 @@ def compile_timeline(project, plan, subtitles=None):
         raise ValueError("Supply at least one timeline shot")
     for i, shot in enumerate(shots):
         shot["end_frame"] = shots[i + 1]["at_frame"] if i + 1 < len(shots) else total
-    return {"width": width, "height": height, "fps": fps, "duration_frames": total, "shots": shots, "cues": cues}
+    title_timing = {"title_cues": plan["title_cues"]} if "title_cues" in plan else {}
+    return {"width": width, "height": height, "fps": fps, "duration_frames": total, "shots": shots, "cues": cues,
+            **title_timing}
 
 
 def _run(args):
@@ -160,13 +162,7 @@ def _render_shot(source, shot, fps, size, captions, font, output, work):
         if shot["source_in_ms"]:
             command += ["-ss", str(shot["source_in_ms"] / 1000)]
         command += ["-i", str(source)]
-        if shot["crop"].get("mode") == "cover":
-            x, y = shot["crop"].get("anchor", [.5, .5])
-            fit = (f"scale={width}:{height}:force_original_aspect_ratio=increase:force_divisible_by=2:reset_sar=1,"
-                   f"crop={width}:{height}:(iw-ow)*{x}:(ih-oh)*{y},")
-        else:
-            fit = (f"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1,"
-                   f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=0x181818,")
+        fit = video_fit_filter(width, height, shot["crop"])
     hold = f",tpad=stop_mode=clone:stop_duration={frames / fps:.9f}" if shot["hold_last_frame"] else ""
     matrix = "scale=in_color_matrix=auto:out_color_matrix=bt709,"
     filters = [f"[0:v]setpts=PTS-STARTPTS,{fit}{matrix}setsar=1,fps={fps},format=yuv420p{hold}[base]"]

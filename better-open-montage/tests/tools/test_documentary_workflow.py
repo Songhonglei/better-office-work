@@ -38,6 +38,54 @@ def compose_args(root, plan, **extra):
             "edit_decisions": {"render_runtime": "ffmpeg"}, "options": {"exact_timeline": plan}, **extra}
 
 
+@pytest.mark.skipif(not MEDIA, reason="FFmpeg is required")
+def test_short_title_blocks_export_and_exactly_three_seconds_can_span_a_cut(tmp_path):
+    root = project(tmp_path)
+    for color in ("red", "blue"):
+        Image.new("RGB", (160, 90), color).save(root / f"{color}.png")
+    title = {"id": "location", "first_frame": 4, "fade_from_frame": 33, "end_frame": 38}
+    plan = {"width": 160, "height": 90, "fps": 10, "duration_frames": 40, "title_cues": [title],
+            "shots": [{"id": "a", "source": "red.png", "at_frame": 0},
+                      {"id": "b", "source": "blue.png", "at_frame": 20}]}
+    tool = VideoCompose()
+    inputs = compose_args(root, plan)
+    result = tool.execute(inputs)
+    assert not result.success and not (root / "master.mp4").exists()
+    assert result.data["titles"]["titles"][0]["full_seconds"] == 2.9
+
+    title["fade_from_frame"] = 34
+    result = tool.execute(inputs)
+    assert result.success, result.error
+    assert result.data["documentary_preflight"]["titles"]["status"] == "pass"
+    assert read(root / "master.timeline.json")["timeline"]["title_cues"] == [title]
+
+
+@pytest.mark.skipif(not MEDIA, reason="FFmpeg is required")
+def test_preflight_finds_reencoded_overlapping_trim_in_different_file(tmp_path):
+    from lib.documentary_preflight import check_edit
+    from lib.frame_timeline import compile_timeline
+
+    ffmpeg = ["ffmpeg", "-nostdin", "-v", "error"]
+    subprocess.run([*ffmpeg, "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=25:duration=5",
+                    "-c:v", "libx264", str(tmp_path / "street.mp4")], check=True)
+    subprocess.run([*ffmpeg, "-ss", "1.8", "-i", str(tmp_path / "street.mp4"), "-t", "1.6",
+                    "-vf", "drawbox=x=0:y=0:w=70:h=15:color=black:t=fill",
+                    "-c:v", "libx264", "-crf", "32", str(tmp_path / "insert.mp4")], check=True)
+    Image.new("RGB", (160, 90), "blue").save(tmp_path / "other.png")
+    plan = {"width": 160, "height": 90, "fps": 25, "duration_frames": 140,
+            "shots": [{"id": "street", "source": "street.mp4", "at_frame": 0, "source_in_ms": 800},
+                      {"id": "other", "source": "other.png", "at_frame": 75},
+                      {"id": "insert", "source": "insert.mp4", "at_frame": 100}]}
+    report = check_edit(tmp_path, compile_timeline(tmp_path, plan))
+    assert report["status"] == "pass" and report["titles"]["status"] == "unverified"
+    repeats = report["picture_repeats"]
+    assert repeats["status"] == "review" and not repeats["errors"]
+    finding, = repeats["findings"]
+    assert finding["first"]["shot_id"] == "street" and finding["second"]["shot_id"] == "insert"
+    assert finding["first"]["start_seconds"] == pytest.approx(1, abs=.2)
+    assert finding["second"]["start_timecode"] == "00:04.000"
+
+
 @pytest.mark.skipif(not MEDIA or FONT is None, reason="FFmpeg and a test font are required")
 def test_exact_packets_caption_boundaries_audio_tail_and_cache(tmp_path, monkeypatch):
     from lib import asset_cache
