@@ -195,6 +195,10 @@ def check(video, timeline_path, report_path, receipt_path=None, target=None,
                 x, y, w, h = cue['bbox']
                 if not (0 <= x < x+w <= vs[0]['width'] and 0 <= y < y+h <= vs[0]['height']):
                     raise ValueError('subtitle_outside_frame')
+                # 平台 UI 硬门槛：小红书/抖音底部约 20% 有标题/作者/导航，
+                # 字幕底边越过 0.78 就会跟系统文字叠在一起，直接判失败。
+                if (y + h) / vs[0]['height'] > 0.78:
+                    raise ValueError('subtitle_in_platform_ui_zone')
                 if file_hash(cue['overlay']) != cue['overlay_sha256']:
                     raise ValueError('subtitle_overlay_changed')
                 if clean_valid:

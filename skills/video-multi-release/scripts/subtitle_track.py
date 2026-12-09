@@ -17,6 +17,10 @@ import sys
 from production_common import (digest, file_hash, local_config, positive, probe,
                                read_json, run, write_json)
 
+# 小红书/抖音播放页底部约 20% 是标题、作者、简介和导航栏。
+# 字幕底边不越过 0.76 高度线（旧值 0.88 会跟系统 UI 叠字）。
+SUBTITLE_BOTTOM_MARGIN = 0.24
+
 
 def cues_for(timeline):
     result = []
@@ -74,7 +78,7 @@ def rasterize(text, out, width, height, font_path=None):
     box_h = line_height * len(lines) + size // 2
     if box_h > height * .3:
         raise ValueError('Subtitle box exceeds safe screen height')
-    top = height - round(height * .12) - box_h
+    top = height - round(height * SUBTITLE_BOTTOM_MARGIN) - box_h
     image = Image.new('RGBA', (width, height), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
     draw.rounded_rectangle((margin // 2, top, width - margin // 2, top + box_h),

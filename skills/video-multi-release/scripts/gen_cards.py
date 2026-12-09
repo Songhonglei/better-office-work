@@ -41,17 +41,22 @@ DEFAULT_GENERATOR = os.path.expanduser(
 
 IMG_EXTS = ('.png', '.jpg', '.jpeg', '.webp')
 
+# 平台 UI 安全区：小红书/抖音下方约 20% 会被标题、作者、简介、导航盖住。
+# 卡片大字 + 烧录字幕都必须落在画面 0.76 高度线以上（y <= 0.76）；
+# 大字中心硬上限 0.54，底边约 0.65。
+PLATFORM_TEXT_Y_MAX = 0.54
+
 # text_pos 枚举：段内写 "top-left" 之类即可精确定位，避开画面主体头部
 TEXT_POS = {
     'top':         {'y': 0.28, 'x': 0.5,  'anchor': 'middle'},
     'center':      {'y': 0.5,  'x': 0.5,  'anchor': 'middle'},
-    'bottom':      {'y': 0.72, 'x': 0.5,  'anchor': 'middle'},
+    'bottom':      {'y': 0.54, 'x': 0.5,  'anchor': 'middle'},
     'left':        {'y': 0.5,  'x': 0.08, 'anchor': 'start'},
     'right':       {'y': 0.5,  'x': 0.92, 'anchor': 'end'},
     'top-left':    {'y': 0.28, 'x': 0.08, 'anchor': 'start'},
     'top-right':   {'y': 0.28, 'x': 0.92, 'anchor': 'end'},
-    'bottom-left': {'y': 0.72, 'x': 0.08, 'anchor': 'start'},
-    'bottom-right':{'y': 0.72, 'x': 0.92, 'anchor': 'end'},
+    'bottom-left': {'y': 0.54, 'x': 0.08, 'anchor': 'start'},
+    'bottom-right':{'y': 0.54, 'x': 0.92, 'anchor': 'end'},
 }
 
 
@@ -81,7 +86,7 @@ def parse_text_pos(value):
         anchor = value.get('anchor', 'middle')
         if anchor not in ('start', 'middle', 'end'):
             sys.exit('text_pos.anchor 只能是 start/middle/end')
-        return {'y': max(0.0, min(1.0, y)),
+        return {'y': max(0.0, min(PLATFORM_TEXT_Y_MAX, y)),
                 'x': max(0.0, min(1.0, x)), 'anchor': anchor}
     sys.exit('text_pos 只能是枚举字符串或坐标对象')
 
@@ -117,11 +122,12 @@ def resolve_text_pos(seg, img_path, a, cfg, auto_on, warnings=None):
                     warnings.append((seg.get('id', '?'), r['band'], r['gap']))
             elif conf == 'medium':
                 src += '[medium]'
-            return ({'y': r['y_ratio'], 'x': r['x_ratio'], 'anchor': r['anchor']}, src)
+            return ({'y': min(PLATFORM_TEXT_Y_MAX, r['y_ratio']),
+                     'x': r['x_ratio'], 'anchor': r['anchor']}, src)
         except (OSError, RuntimeError) as e:
             print('  ⚠ 留白检测失败(%s)，回退全局位置' % e)
     yr = a.text_y_ratio if a.text_y_ratio is not None else cfg.get('text_y_ratio')
-    yr = 0.5 if yr is None else float(yr)
+    yr = 0.5 if yr is None else min(PLATFORM_TEXT_Y_MAX, max(0.0, float(yr)))
     return {'y': yr, 'x': a.text_x_ratio, 'anchor': a.text_anchor}, 'global'
 
 

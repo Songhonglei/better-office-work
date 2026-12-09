@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.5.0
+version: 1.5.1
 slug: video-multi-release
 displayName: 口播视频制作与多平台发布
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
@@ -38,6 +38,7 @@ python3 scripts/produce.py --project /path/to/project --status
   不把图片运动称为 AI 生成动态镜头，不自动下载模型、更新运行时、切换服务或调用云端 Partner Nodes。
 - `produce.py` 只制作和检查，发布继续用 `release.sh`；现有三平台的登录、人工验证与发布授权边界保留。
 - 新制作默认烧录完整旁白字幕。自动时序按字数分配，也支持人工提供相对时间；不声称是逐字强制对齐。
+- **平台 UI 安全区是硬约束**：小红书/抖音底部约 20–25% 有标题、作者、简介和导航。卡片大字中心 `<=0.54`、烧录字幕底边 `<=0.76h`；段级 `text_pos` 也不能越过上限，质检对越过 `0.78h` 的字幕直接判失败。
 - `out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
   并抽样核对每条字幕是否真正叠加到成片。报告不代替视觉审美或语义复核。
 - `VERIFY=0` 仅跳过旧音画联系表，不关闭质量检查。生成检查图不等于人工已审阅。
@@ -632,6 +633,10 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 
 生成器新增 `--text-y-ratio` / `--text-x-ratio` / `--text-anchor`，
 并会把文字块 clamp 在顶部标签与底部页码之间的安全区。
+**平台安全区再压一层上限**：自动检测、全局 `--text-y-ratio`、段内坐标对象、 `bottom` 枚举
+一律 clamp 到 `y<=0.54`（`gen_cards.py` 的 `PLATFORM_TEXT_Y_MAX`），
+避免把大字送进小红书/抖音的标题与作者区；烧录字幕底边固定在 `0.76h`。
+细节见 [references/card-text-safety.md](references/card-text-safety.md) 第 7 节。
 `--safe-axis both` 会让自动检测顺便选更空的左/右半边，但卡片间文字左右跳动，
 节奏要求高时建议只用默认 `vertical`。
 
