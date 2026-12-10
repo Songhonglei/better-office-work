@@ -22,11 +22,11 @@ from production_common import (digest, file_hash, local_config, positive, probe,
 # 值表示「字幕盒底边占画面高度的比例」，比例按视频画面高算，不是整屏高。
 ANCHORS_PATH = Path(__file__).resolve().parent.parent / 'references/platform-ui-anchors.json'
 BOTTOM_EDGE_BY_PLATFORM = {
-    'xhs': 0.82,
+    'xhs': 0.86,
     'douyin': 0.85,
     'channels': 0.83,
 }
-DEFAULT_BOTTOM_EDGE = 0.82
+DEFAULT_BOTTOM_EDGE = 0.86
 # 不出现在行首的标点：撞上就把上一行末字一起带到下一行，避免「，笑不出来」这种断行。
 NO_LINE_START = '，。！？；：、）》」』”’…—,.!?;:)]}'
 

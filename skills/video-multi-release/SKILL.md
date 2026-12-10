@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.8.8
+version: 1.8.9
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
 python_optional: [PIL]
 metadata:
@@ -39,9 +39,9 @@ python3 scripts/produce.py --project /path/to/project --status
   （清单见下方目录）。三平台的登录、人工验证与发布授权边界保留。
 - 新制作默认烧录完整旁白字幕。自动时序按字数分配，也支持人工提供相对时间；不声称是逐字强制对齐。
 - **平台 UI 安全区是硬约束**：卡片大字中心 `<=0.54`；字幕底边按 `references/platform-ui-anchors.json`
-  （档位与质检门槛的唯一真源）分档：小红书 `0.82` / 抖音 `0.85` / 视频号 `0.83`，双向夹在
+  （档位与质检门槛的唯一真源）分档：小红书 `0.86` / 抖音 `0.85` / 视频号 `0.83`，双向夹在
   `min_bottom`~`max_bottom` 之间，抖音另限宽 `0.72W` 避右侧按钮列。文字按墨迹在底板里**双居中**、
-  不透明度 `120`、标点不上行首。**别凭手感往上挪**：小红书 `0.76`、视频号 `0.70` 都会悬在画面中部。
+  不透明度 `120`、标点不上行首。**别凭手感往上挪**：小红书 `0.76`/`0.82`、视频号 `0.70` 都会悬在画面中部。
   质检拿锚点表比对，不信回执自己写的档位。
 - **三平台字幕位置不同**：主成片 `out/final.mp4` 走小红书档；抖音、视频号用 `subtitle_variants.py` 从 clean 渲染另出 `out/final-douyin.mp4` / `out/final-channels.mp4`，画面与配音不重做，只重烧字幕。
 - `<project>/out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，

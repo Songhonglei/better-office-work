@@ -89,7 +89,7 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 **平台安全区再压一层上限**：自动检测、全局 `--text-y-ratio`、段内坐标对象、 `bottom` 枚举
 一律 clamp 到 `y<=0.54`（`gen_cards.py` 的 `PLATFORM_TEXT_Y_MAX`），
 避免把大字送进平台的标题与作者区；烧录字幕底边按平台分档
-（小红书 `0.82h`、抖音 `0.85h`、视频号 `0.83h`，见 `platform-ui-anchors.json`），
+（小红书 `0.86h`、抖音 `0.85h`、视频号 `0.83h`，见 `platform-ui-anchors.json`），
 字幕文字按墨迹在底板里双居中、底板随文字宽度收窄并居中，不透明度 `120`（`VIDEO_SUBTITLE_BAR_ALPHA` 可调）。
 细节见 [card-text-safety.md](card-text-safety.md) 第 7 节。
 `--safe-axis both` 会让自动检测顺便选更空的左/右半边，但卡片间文字左右跳动，

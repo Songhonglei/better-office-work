@@ -200,7 +200,7 @@ def check(video, timeline_path, report_path, receipt_path=None, target=None,
         # 门槛来源：锚点表，不是回执。回执档位只用来核对"有没有按锚点表烧"。
         platform = receipt.get('platform') or 'custom'
         spec = platform_spec(platform)
-        receipt_edge = float(receipt.get('bottom_edge', 0.82))
+        receipt_edge = float(receipt.get('bottom_edge', 0.86))
         anchor_edge = spec.get('bottom_edge')
         max_bottom = float(spec.get('max_bottom') or (receipt_edge + 0.02))
         min_bottom = float(spec.get('min_bottom') or 0)

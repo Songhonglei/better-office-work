@@ -111,7 +111,7 @@
 |---|---|---|
 | 卡片大字中心 | `y <= 0.54`（两行字底边约 `0.65`） | `find_safe_area.py` 的 `Y_MAX`、`gen_cards.py` 的 `PLATFORM_TEXT_Y_MAX` 与 `bottom` 枚举、段内坐标一并 clamp |
 | 烧录字幕水平位置 | 文字中心 = 画面中心（`width//2`，`anchor='mt'`），**底板宽度随文字自适应并居中** | `subtitle_track.py` 的 `rasterize()`；全宽黑条会横穿画面、压主体 |
-| 烧录字幕底边 | 按 `references/platform-ui-anchors.json` 分档（`xhs 0.82 / douyin 0.85 / channels 0.83`） | `subtitle_track.py` 的 `bottom_edge_for()` |
+| 烧录字幕底边 | 按 `references/platform-ui-anchors.json` 分档（`xhs 0.86 / douyin 0.85 / channels 0.83`） | `subtitle_track.py` 的 `bottom_edge_for()` |
 | 质检闸门 | 字幕 bbox 底边与锚点表档位差 `> 0.02`，或越 `max_bottom`（压 UI）/ 越 `min_bottom`（悬空）直接失败 | `quality_check.py` 报 `subtitle_edge_off_anchor` / `subtitle_in_platform_ui_zone` / `subtitle_above_content_zone` |
 
 ### 7.1 分平台字幕档位（2026-12-10 三平台实测）
@@ -124,16 +124,19 @@
 
 | 平台 | 底边 | 允许区间 `[min, max]` | 限宽 | 关键 UI 上沿（实测） |
 |---|---|---|---|---|
-| 小红书 `xhs` | `0.82` | `[0.80, 0.85]` | 不限 | 昵称行 `0.90`（截图 1618px）；简介首行 `0.958` |
+| 小红书 `xhs` | `0.86` | `[0.83, 0.87]` | 不限 | 昵称行 `0.90`（截图 1618px）；简介首行 `0.958` |
 | 抖音 `douyin` | `0.85` | `[0.80, 0.88]` | `0.72W` | 昵称行 `0.875`（1577px）；右列 `x > 0.86W` |
 | 视频号 `channels` | `0.83` | `[0.78, 0.845]` | 不限 | `0.849` 时间码行；`0.927` 简介首行 |
 
 **这张表的机器可读版是 `references/platform-ui-anchors.json`，它是档位与质检门槛的唯一真源。**
 
-**小红书 0.76 → 0.82（2026-12-10 晚修正）**：0.76 是按「底部简介三行 + 权限行」估的保守值，
-但实测昵称行顶在 1618px、底板底边 1405px，中间空了 213px（0.14h），字幕看着悬在画面下部中间。
-0.82 后底边 1493px、余量 120px：往下挪了 90px，同时刚好停在底部渐变压暗区（≈1510px 起）之上；
-再往下到 0.84（1526px）字幕条会泡进暗部。抖音本身已贴着昵称行（39px），不动。
+**小红书 0.76 → 0.82 → 0.86（2026-12-10，两轮修正）**：0.76 是按「底部简介三行 + 权限行」
+估的保守值，实测昵称行顶在 1618px、底板底边 1405px，中间空 213px（0.141h），字幕悬在大腿位置。
+第一轮改到 0.82（底边 1493px、余量 125px / 0.083h），发布的成片仍被判「偏高」——**余量 8% 画高
+在 6.7 寸屏上就是一大截空白**。第二轮按新截图定到 `0.86`：底边 1562px、余量 56px（0.037h），
+字幕条紧贴作者行上方，与小红书上常见口播视频一致。旧记录说「压暗区从 1510px 起」是错的——
+那是把字幕带下沿当成了渐变起点，实测压暗区从 ≈1600px 开始，所以 0.87（1578px）仍在亮区。
+抖音本身已贴着昵称行（39px），不动。
 改档位先改这个文件，`subtitle_track.py` / `quality_check.py` 都从它读；脚本里那份字典只是兜底。
 本地要临时调档，写 `~/space/skills-data/video-multi-release/config.json` 的
 `subtitles.bottom_edge_by_platform`，优先级高于锚点表。

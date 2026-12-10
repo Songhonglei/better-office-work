@@ -42,7 +42,7 @@ Token Plan 视频、情感旁白、实测字幕对齐、本机混音渲染与音
 | [workbuddy-checkin-daemon](./skills/workbuddy-checkin-daemon/) | WorkBuddy「Buddy 加油站」每日签到 + 派猫猫旅行：走客户端 wbipc 通道由守护进程代发请求，不读不传任何 token，兼容新版加密登录态；纯标准库跨平台，可配每日定时无人值守（v1.0.2） |
 | [xhs-image-note-release](./skills/xhs-image-note-release/) | 小红书笔记自动发布（图文/视频按扩展名自动判断）：ego-browser 驱动全流程，逐文件上传 + 视频转码轮询，穿透 closed Shadow DOM 调用 `_onPublish()` / `_onSave()` |
 | [video-multi-release](./skills/video-multi-release/) | 口播视频制作与三平台发布：Qwen TTS 情感配音 → 音频驱动时间轴 → 混音 → 发小红书/视频号/抖音。抖音卡在短信验证只能半自动，另两平台可全自动 |
-| [subtitle-safe-area](./skills/subtitle-safe-area/) | 竖屏字幕安全区检查/修复/标定：抽帧反量字幕黑底条位置，按小红书/抖音/视频号的平台 UI 判过高、压 UI、超宽，可从 clean + srt 按档位重烧，也能从手机截图反推该烧多少（v1.0.1） |
+| [subtitle-safe-area](./skills/subtitle-safe-area/) | 竖屏字幕安全区检查/修复/标定：抽帧反量字幕黑底条位置，按小红书/抖音/视频号的平台 UI 判过高、压 UI、超宽，可从 clean + srt 按档位重烧，也能从手机截图反推该烧多少（v1.1.0） |
 | [text-humanize](./skills/text-humanize/) | 中英文清晰表达与风格润色：改善冗余、结构、语气、节奏与排版，保留事实、引用及必要披露；不判断作者来源或以规避检测为目标（v1.5.0） |
 | [zhihu-yanghao](./skills/zhihu-yanghao/) | 知乎养号：三线选题模型 + 每日1回答（写→发布→折叠验证）+ 点赞互动（计数差值自校正防误 toggle），依赖 ego-browser |
 | [imagegen-batch](./skills/imagegen-batch/) | 批量生图：防同名覆盖 + 量水印而非猜 + 相框感后期加白边 + 人物「标识包」防塌脸；附 `白纸速写`/`水墨文艺风` 两套命名风格配方 |
