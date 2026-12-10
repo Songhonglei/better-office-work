@@ -31,7 +31,10 @@ ALL_W = 220            # 总览图每张宽
 
 
 def run(cmd):
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True)
+    except OSError as e:
+        sys.exit('无法执行 %s: %s' % (cmd[0], e))
     if p.returncode != 0:
         sys.exit('ffmpeg 失败: %s' % p.stderr[-600:])
 
@@ -47,9 +50,12 @@ def card_size(path):
     原来写死 4:3：gen_cards.py 支持 --width/--height，一旦不是 1080x1440，
     缩略图与补黑帧高度不等，ffmpeg hstack 直接报错、全检表缺失。
     """
-    p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
-                        '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path],
-                       capture_output=True, text=True)
+    try:
+        p = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                            '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path],
+                           capture_output=True, text=True)
+    except OSError as e:
+        sys.exit('无法执行 ffprobe: %s' % e)
     try:
         w, h = [int(x) for x in p.stdout.strip().split(',')[:2]]
         return w, h
@@ -126,8 +132,11 @@ def main():
 
     report = {'count': len(cards), 'cards': cards,
               'groups': groups, 'all': os.path.join(out_dir, 'all.png')}
-    with open(os.path.join(out_dir, 'report.json'), 'w', encoding='utf-8') as f:
-        json.dump(report, f, ensure_ascii=False, indent=2)
+    try:
+        with open(os.path.join(out_dir, 'report.json'), 'w', encoding='utf-8') as f:
+            json.dump(report, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        sys.exit('无法写入 report.json: %s' % e)
 
     print('全检联系表：%d 张 → %d 组，见 %s/' % (len(cards), len(groups), out_dir))
     print('  ⚠ 必须逐张看 group_*.png，不要抽样；重点看文字有没有压住人物头部。')

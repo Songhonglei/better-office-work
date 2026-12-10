@@ -6,12 +6,11 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.8.5
-slug: video-multi-release
-displayName: 口播视频制作与多平台发布
+version: 1.8.6
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
 python_optional: [PIL]
 metadata:
+  displayName: 口播视频制作与多平台发布
   openclaw:
     requires:
       env:
@@ -26,7 +25,7 @@ metadata:
 ## 自动素材与混剪入口（v1.4）
 
 需要 ComfyUI 生图、动态视频混剪、逐段缓存或任务恢复时，读取
-[references/mixed-production.md](references/mixed-production.md)。唯一输入仍是 `voice_script.json`，
+[references/mixed-production.md](references/mixed-production.md)。唯一输入仍是 `<project>/voice_script.json`，
 旧字段保留；新增 `segments[].visual` 描述卡片、图片或视频及生成配方。
 
 ```bash
@@ -40,10 +39,10 @@ python3 scripts/produce.py --project /path/to/project --status
 - 新制作默认烧录完整旁白字幕。自动时序按字数分配，也支持人工提供相对时间；不声称是逐字强制对齐。
 - **平台 UI 安全区是硬约束**：底部 UI 三平台不同（实测首行：小红书 `0.90` 昵称行、抖音 `0.875` 昵称行、视频号详情页 `0.849` 时间码行 / `0.927` 简介）。卡片大字中心 `<=0.54`。烧录字幕按 `references/platform-ui-anchors.json`（**档位与质检门槛的唯一真源**）分档：小红书 `0.82`、抖音 `0.85`、视频号 `0.83`，并受该表 `min_bottom`/`max_bottom` 双向夹（太低压 UI、太高悬空），抖音另按 `max_width_ratio 0.72` 限宽避右侧按钮列。字幕文字**按墨迹在底板里水平和垂直双居中**、底板随文字宽度收窄、不透明度 `120`、标点不出现在行首。小红书旧档 `0.76` 会让字幕悬在画面下部中间（距昵称 213px），`0.82` 收窄到 120px；视频号**不要往上放**——`0.70` 同样悬空。质检拿锚点表比对，不信回执自己写的档位。
 - **三平台字幕位置不同**：主成片 `out/final.mp4` 走小红书档；抖音、视频号用 `subtitle_variants.py` 从 clean 渲染另出 `out/final-douyin.mp4` / `out/final-channels.mp4`，画面与配音不重做，只重烧字幕。
-- `out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
+- `<project>/out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
   并抽样核对每条字幕是否真正叠加到成片。报告不代替视觉审美或语义复核。
 - `VERIFY=0` 仅跳过旧音画联系表，不关闭质量检查。生成检查图不等于人工已审阅。
-- 本机路径与工作流参数写在数据目录 `local-comfy.json`；密钥仍只走既有 `.env`／环境变量。
+- 本机路径与工作流参数写在数据目录 `<data>/local-comfy.json`；密钥仍只走既有 `.env`／环境变量。
 
 跟 `xhs-image-note-release` 的关系：那个管**单条**小红书图文/视频笔记，这个管**多平台同发**（视频号 + 抖音，也含小红书）。
 两者共用卡片生成器，但发布流程完全不同，不要互相塞；只有一条小红书笔记时走那个，别为了发一条笔记拉起三平台编排。
@@ -60,7 +59,7 @@ python3 scripts/produce.py --project /path/to/project --status
 | `render_mixed.py` | 卡片／图片／视频混剪：循环、冻结末帧、长度不足报错、cover／contain |
 | `subtitle_track.py` | 中文旁白字幕：Pillow 光栅化 + FFmpeg 叠加烧录，无需 libass；档位与限宽从 `platform-ui-anchors.json` 读 |
 | `subtitle_variants.py` | 从 clean 渲染另出抖音／视频号字幕版本，可选 `--qa` 逐版质检，不重做画面与配音 |
-| `quality_check.py` | 成片质检：时长／黑帧／静音／字幕文字与时间覆盖，产出 `out/quality_report.json` |
+| `quality_check.py` | 成片质检：时长／黑帧／静音／字幕文字与时间覆盖，产出 `<project>/out/quality_report.json` |
 | `release_receipt.py` | 发布前的持久化回执：记录已完成阶段与产物指纹，支持中断后从阶段继续 |
 
 ## 不适用场景
@@ -114,7 +113,7 @@ Key 在阿里云百炼控制台 → API-KEY 管理创建。读取优先级：
 
 ## 快速开始
 
-**核心输入是 `voice_script.json`**，先有它再谈后面。以下是兼容的纯卡片流程；混剪读取上面的 reference：
+**核心输入是 `<project>/voice_script.json`**，先有它再谈后面。以下是兼容的纯卡片流程；混剪读取上面的 reference：
 
 ```json
 {
@@ -311,7 +310,7 @@ python3 $SKILL/scripts/hot_topics.py --desc "今天立冬，聊聊立冬吃什�
 ## 配音时长是怎么变成视频时长的
 
 `build_composition.py` 读每段音频的真实时长，算出每张卡的 `data-start` / `data-duration`，
-同时把这条时间轴落盘成 `./timeline.json`（**当前工作目录 CWD**，不随 `--out` 变化——所以必须在项目目录执行）。
+同时把这条时间轴落盘成 `<project>/timeline.json`（**当前工作目录 CWD**，不随 `--out` 变化——所以必须在项目目录执行）。
 `mix_audio.py` 读的是**同一份**时间轴，所以音画不会各算一遍导致错位——这是配音视频最容易翻车的地方。
 
 时间轴公式：
@@ -547,6 +546,8 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 ## 目录
 
 ```
+README.md                  安装、依赖、快速开始、三平台差异
+LICENSE                    MIT
 scripts/
 ├── gen_cards.py           批量生成卡片（含 --cover-h；古风主题/字体透传/自动留白定位）
 ├── find_safe_area.py      自动留白检测（ffmpeg 灰度滑窗 + 置信度，找适合叠字的暗部）
@@ -600,8 +601,8 @@ assets/music/
 - `ffmpeg` / `ffprobe`（混音、探时长）
 - `hyperframes`（渲染卡片视频，仅做视频时需要）
 - Python 3；核心编排使用标准库。烧录中文字幕另需一个可用 Pillow 环境，
-  用 `VIDEO_RASTER_PYTHON` 或数据目录 `local-comfy.json` 的 `raster_python` 指定；不自动安装依赖。
-- 卡片生成（gen_cards.py）：依赖 `xhs-image-note-release` skill 的 `references/card-generator/card_generator.py` 与 Google Chrome headless；缺失时启动即报错，可用 `--generator` 指定其他路径
+  用 `VIDEO_RASTER_PYTHON` 或数据目录 `<data>/local-comfy.json` 的 `raster_python` 指定；不自动安装依赖。
+- 卡片生成（gen_cards.py）：依赖 `xhs-image-note-release` skill 的 `<xhs-skill>/references/card-generator/card_generator.py` 与 Google Chrome headless；缺失时启动即报错，可用 `--generator` 指定其他路径
 
 ## 卡片生成约定
 
@@ -612,8 +613,8 @@ assets/music/
 
 ### 古风字体：历史题材优先（2026-11-09 起原生支持）
 
-**生成器已原生支持字体参数，不需要再复制 `card_generator_gufeng.py` 到项目里。**
-`xhs-image-note-release` 的 `card_generator.py` 现已新增 `history` 主题与 `--font-main`。
+**生成器已原生支持字体参数，不需要再复制 `<project>/card_generator_gufeng.py` 到项目里。**
+`xhs-image-note-release` 的 `<xhs-skill>/card_generator.py` 现已新增 `history` 主题与 `--font-main`。
 
 历史 / 古风 / 传统文化题材直接：
 
@@ -663,7 +664,7 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 
 ### 文字位置：四级优先，别再压住人物头部
 
-`card_generator.py` 原本把文字**硬编码垂直居中**（`start_y=(height-text_block_h)/2-20`），
+`<xhs-skill>/card_generator.py` 原本把文字**硬编码垂直居中**（`start_y=(height-text_block_h)/2-20`），
 而 AI 历史插画的主体也常落在中部 —— 实测 6 张卡片有 3 张压住人物头部。
 现在按以下优先级决定位置：
 
@@ -713,9 +714,9 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 - **发布后核验**：抖音全新流程已改为「标题出现 + 作品数 +1」；小红书/视频号仍只按标题判定，
   同标题原地重跑会命中旧作品，需人工比对。`FINISH=1` / `RESUME=1` 现场没有发布前基线，
   抖音也降级为标题匹配，OK 块会标 `verified: title`。
-- **`config.json` 的 `topics_history_extra` / `image_prompt_presets` / `_canvas_dark_preset` 没有脚本消费者**：
+- **`<project>/config.json` 的 `topics_history_extra` / `image_prompt_presets` / `_canvas_dark_preset` 没有脚本消费者**：
   前两个是生图提示词模板，第三个是环境变量备忘，属「文档即用途」，配了不会自动生效。
-- **`timeline.json` 落在 CWD**（`--out` 只改 `index.html` 路径，脚本会打印实际落点）；
+- **`<project>/timeline.json` 落在 CWD**（`--out` 只改 `index.html` 路径，脚本会打印实际落点）；
   `hot_topics.py` 的 `STOP` 是死代码。两处属 INFO，未改。
 
 ---

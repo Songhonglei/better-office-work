@@ -1,0 +1,83 @@
+# video-multi-release
+
+中文口播视频的**制作 + 发布**一条链：卡片/混剪素材 → Qwen 分段配音 → 音频驱动时间轴 → 混音 →
+烧录字幕 → 质检 → 发小红书 / 视频号 / 抖音。
+
+和普通「一键发布脚本」的区别在于它假设事情会出错：每一步都有前置校验、回执与恢复点，
+参数在动手之前就校验完，失败有固定退出码，发布后强制回读线上状态核验。
+
+## 能干什么
+
+| 环节 | 做什么 |
+|---|---|
+| 素材 | 本地 ComfyUI 生成配图；按 `voice_script.json` 的 `visual` 字段决定每段用卡片、图片还是视频 |
+| 卡片 | 生成竖版卡片并自动找暗部留白叠字；输出全检联系表，强制逐张目视复核 |
+| 配音 | Qwen TTS 分段合成，支持音色预设与语速；先估算时长，避免成片失控 |
+| 时间轴 | 音频实测时长驱动，不按字数估；落盘 `timeline.json`，改稿重跑即增量 |
+| 混音 | 人声铺设 + BGM 垫底 + limiter；有内容指纹，输入没变就跳过 |
+| 字幕 | 按平台档位烧录，文字按墨迹在底板里双居中，标点不出现在行首 |
+| 质检 | 时长／黑帧／静音／字幕文字与时间覆盖，产出 `quality_report.json`；不过闸门不许发 |
+| 发布 | 小红书、视频号、抖音；`stage`（只准备）／`draft`（草稿）／`publish`（真发）三种模式 |
+
+## 依赖
+
+- `ffmpeg` / `ffprobe`、Python 3 + Pillow、Node.js
+- `ego-browser`：真实浏览器控制，平台登录态靠它
+- `DASHSCOPE_API_KEY`：Qwen TTS
+- ComfyUI（可选）：本地出图
+
+```bash
+bash scripts/onboard.sh          # 首次配置：写 .env（权限 600）
+bash scripts/onboard.sh --verify # 真调一次 TTS 验证密钥
+```
+
+## 快速开始
+
+```bash
+# 1) 写配音脚本（项目目录下的 voice_script.json），然后一键重建
+bash scripts/rebuild.sh
+
+# 2) 发布：先 stage 看参数，再 publish
+PLATFORMS=xhs,douyin MODE=stage bash scripts/release.sh
+PLATFORMS=xhs,douyin MODE=publish \
+  TITLE="标题" DESC="描述" TOPICS="话题1,话题2" \
+  COVER=$PWD/assets/card_01.png bash scripts/release.sh
+```
+
+非 `out/final.mp4` 的成片发布时必须带 `QUALITY_REPORT=out/quality_report-<平台>.json`，
+否则质检闸门会因指纹不一致拒绝发布。
+
+## 三平台差异（实测）
+
+| 项 | 小红书 | 抖音 | 视频号 |
+|---|---|---|---|
+| 字幕底边（画面高比例） | `0.82` | `0.85` | `0.83` |
+| 允许区间 | `[0.80,0.85]` | `[0.80,0.88]` | `[0.78,0.845]` |
+| 底板限宽 | 不限 | `0.72W`（避右侧按钮列） | 不限 |
+| 首行 UI | 昵称行 `0.90` | 昵称行 `0.875` | 时间码行 `0.849` |
+
+档位与上下界的唯一真源是 `references/platform-ui-anchors.json`，比例一律相对**视频画面高度**，
+不是整屏高度。跨平台套画面顶边是这类返工的头号原因。
+
+## 账号锁定
+
+多账号环境下防发错号：`config.json` 的 `accounts` 段声明期望账号，发布前在登录态确认之后、
+上传之前核对，不符直接 `exit 22`，不留半成品。默认关闭，本地按需开启。
+
+## 目录
+
+```
+scripts/       制作与发布脚本（Python + Node ESM + bash）
+references/    发布链路行为、错误码对照、卡片叠字安全区、平台锚点表
+assets/music/  CC-BY 背景音乐（曲目不随包分发）
+tests/         单测
+```
+
+## 相关 skill
+
+字幕位置的独立检查与修复能力已拆到 [`subtitle-safe-area`](../subtitle-safe-area/)：
+任何竖屏视频（包括别人的）都能量位置、按档位重烧、从手机截图反推该烧多少。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

@@ -37,14 +37,20 @@ def digest(value):
 
 def file_hash(path):
     h = hashlib.sha256()
-    with open(path, 'rb') as f:
-        for part in iter(lambda: f.read(1024 * 1024), b''):
-            h.update(part)
+    try:
+        with open(path, 'rb') as f:
+            for part in iter(lambda: f.read(1024 * 1024), b''):
+                h.update(part)
+    except OSError as e:
+        raise RuntimeError('无法读取文件 %s：%s' % (path, e))
     return h.hexdigest()
 
 
 def run(cmd):
-    p = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
+    try:
+        p = subprocess.run([str(x) for x in cmd], capture_output=True, text=True)
+    except OSError as e:
+        raise RuntimeError('无法执行 %s：%s' % (cmd[0], e))
     if p.returncode:
         raise RuntimeError('Command failed: %s\n%s' % (cmd[0], p.stderr[-4000:]))
     return p

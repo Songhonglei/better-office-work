@@ -48,7 +48,10 @@ def read_gray(path):
     cmd = ['ffmpeg', '-v', 'error', '-i', path,
            '-vf', 'scale=%d:%d,format=gray' % (W, H),
            '-f', 'rawvideo', '-pix_fmt', 'gray', 'pipe:1']
-    p = subprocess.run(cmd, capture_output=True)
+    try:
+        p = subprocess.run(cmd, capture_output=True)
+    except OSError as e:
+        raise RuntimeError('ffmpeg 无法执行: %s' % e)
     if p.returncode != 0:
         raise RuntimeError('ffmpeg 读取失败: %s' % p.stderr.decode('utf-8', 'ignore')[-200:])
     if len(p.stdout) != W * H:

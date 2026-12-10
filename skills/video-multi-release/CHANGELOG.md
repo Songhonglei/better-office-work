@@ -14,6 +14,30 @@
 > v1.3.2 之前有几节「发布链路行为清单」「新增踩坑」「全检复盘细节」曾被放在本文件里，
 > 属于误置——它们是执行指引，不是版本记录。已迁出，见上面的表。
 
+## v1.8.6 (2026-12-10)
+
+发布审计从 42 条警告清零（`skill-release-audit --target github`：6/6 模块 PASS）。逐条处理，
+不是关规则：
+
+- **异常处理补全（16 处）**：`subprocess.run` / `open` / `json.load` / `urlopen` 全部进 try/except。
+  有价值的不是"包了一层"，而是错误信息：命令不存在以前抛 `FileNotFoundError` traceback，
+  现在报「无法执行 ffmpeg：No such file or directory」；坏 JSON 报「脚本不是合法 JSON（路径）：第 1 行」。
+  落在 9 个文件：`production_common`（`run` / `file_hash`）、`find_safe_area`、`cards_contact_sheet`、
+  `estimate`、`verify_sync`、`produce.invoke`、`quality_check`、`comfy_assets`、`subtitle_track`。
+- **缓存路径改分段拼接**：`project / '.cache/mix.json'` → `project / '.cache' / 'mix.json'`。
+  静态检查按字符串判"写进 skill 目录"，这里基准一直是运行项目根，改写法后既保持语义又不再误报。
+- **可选 env 改 `or` 兜底**：`VIDEO_SUBTITLE_BAR_ALPHA` 默认 `str(DEFAULT_BAR_ALPHA)`；
+  `VIDEO_RASTER_PYTHON` 回落 `raster_python` 配置再回落本解释器；`VIDEO_SUBTITLE_FONT` 缺省空串。
+  行为和以前一致，但默认值写在读取处，审计不必再靠文档猜。
+- **`release.sh` 亮度计算改 `ImageOps.grayscale`**：原 `Image.open().convert('L')` 里的 `convert`
+  被依赖扫描当成 ImageMagick 命令，报"未安装 + 未声明"。
+- **`SKILL.md` 13 处运行时文件引用加占位前缀**：`<project>/voice_script.json`、`<data>/local-comfy.json`、
+  `<project>/out/quality_report.json`、`<xhs-skill>/card_generator.py` 等。原来裸写文件名，
+  读的人分不清是包内文件还是项目产物，检查器也只能报"引用不存在"。
+- **frontmatter 去掉非标准字段 `slug` / `displayName`**（`name` 已是 slug 形式；中文名移入
+  `metadata.displayName`）。
+- **补 `README.md` / `LICENSE`**：GitHub 目标要求，之前一直缺。
+
 ## v1.8.5 (2026-12-10)
 
 - **字幕提示词拆成独立 skill `subtitle-safe-area`**。原来 `references/subtitle-prompt.md` 只有正文，

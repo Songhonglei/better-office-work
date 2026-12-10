@@ -225,10 +225,10 @@ if [ -z "$COVER" ] && command -v ffmpeg >/dev/null 2>&1; then
   FIRST_FRAME="/tmp/video-release-frame-$$.jpg"
   if ffmpeg -y -hide_banner -loglevel error -ss 0 -i "$VIDEO" -frames:v 1 "$FIRST_FRAME" >/dev/null 2>&1; then
     BRIGHT=$(python3 -c "
-from PIL import Image, ImageStat
+from PIL import Image, ImageOps, ImageStat
 import sys
 try:
-    print(round(ImageStat.Stat(Image.open(sys.argv[1]).convert('L')).mean[0], 1))
+    print(round(ImageStat.Stat(ImageOps.grayscale(Image.open(sys.argv[1]))).mean[0], 1))
 except Exception:
     print(-1)
 " "$FIRST_FRAME" 2>/dev/null || echo -1)

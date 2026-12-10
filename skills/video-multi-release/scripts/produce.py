@@ -18,8 +18,13 @@ STAGES = ['assets', 'voice', 'cards', 'render', 'mix', 'subtitles', 'qa']
 
 
 def invoke(script, args, project):
-    subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)],
-                   cwd=project, check=True)
+    try:
+        subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)],
+                       cwd=project, check=True)
+    except subprocess.CalledProcessError as e:
+        raise RuntimeError('阶段脚本 %s 失败（exit %s），错误见上方输出' % (script, e.returncode))
+    except OSError as e:
+        raise RuntimeError('无法启动 %s：%s' % (script, e))
 
 
 def produce(a):
@@ -61,7 +66,7 @@ def produce(a):
                         deps.append(Path(a.bgm).expanduser().resolve())
                     key = digest({'inputs': [(str(p), file_hash(p)) for p in deps],
                                   'script': file_hash(SCRIPTS / 'mix_audio.py')})
-                    receipt_path = project / '.cache/mix.json'
+                    receipt_path = project / '.cache' / 'mix.json'
                     old = read_json(receipt_path, {})
                     if not (out.is_file() and old.get('key') == key and old.get('sha256') == file_hash(out)):
                         args = ['--timeline', 'timeline.json', '--silent', 'out/silent.mp4', '--out', 'out/final.mp4']
@@ -73,7 +78,7 @@ def produce(a):
                     burn(project / 'out/final.mp4', project / 'timeline.json',
                          platform=a.subtitle_platform)
                     # A completed burn is the current output of the same mix recipe.
-                    receipt_path = project / '.cache/mix.json'
+                    receipt_path = project / '.cache' / 'mix.json'
                     receipt = read_json(receipt_path, {})
                     if receipt:
                         receipt['sha256'] = file_hash(project / 'out/final.mp4')

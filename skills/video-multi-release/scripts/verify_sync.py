@@ -25,7 +25,10 @@ THUMB_W, THUMB_H = 180, 320
 
 
 def run(cmd):
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True)
+    except OSError as e:
+        sys.exit('无法执行 %s: %s' % (cmd[0], e))
     if p.returncode != 0:
         sys.exit('ffmpeg 失败: %s' % p.stderr[-800:])
     return p
@@ -43,8 +46,13 @@ def main():
         sys.exit('找不到时间轴: %s（先跑 build_composition.py）' % a.timeline)
     if not os.path.exists(a.video):
         sys.exit('找不到成片: %s' % a.video)
-    with open(a.timeline, encoding='utf-8') as f:
-        tl = json.load(f)
+    try:
+        with open(a.timeline, encoding='utf-8') as f:
+            tl = json.load(f)
+    except OSError as e:
+        sys.exit('无法读取时间轴: %s' % e)
+    except json.JSONDecodeError as e:
+        sys.exit('时间轴不是合法 JSON: %s' % e)
     clips = tl.get('clips') or []
     if not clips:
         sys.exit('时间轴里没有 clips')
@@ -87,9 +95,12 @@ def main():
             '-map', '[out]', os.path.join(a.out_dir, 'contact_sheet.png')]
     run(cmd)
 
-    with open(os.path.join(a.out_dir, 'report.json'), 'w', encoding='utf-8') as f:
-        json.dump({'video': os.path.abspath(a.video), 'total': tl.get('total'),
-                   'clips': report}, f, ensure_ascii=False, indent=2)
+    try:
+        with open(os.path.join(a.out_dir, 'report.json'), 'w', encoding='utf-8') as f:
+            json.dump({'video': os.path.abspath(a.video), 'total': tl.get('total'),
+                       'clips': report}, f, ensure_ascii=False, indent=2)
+    except OSError as e:
+        sys.exit('无法写入 report.json: %s' % e)
 
     print('已抽 %d 帧 → %s/contact_sheet.png' % (len(clips), a.out_dir))
     print('报告: %s/report.json（成片 %.2fs）' % (a.out_dir, tl.get('total', 0)))

@@ -29,8 +29,13 @@ def count_chars(text):
 
 def estimate_script(script_path, cps=DEFAULT_CPS, target=None,
                     pre=0.6, gap=0.45, tail=1.5):
-    with open(script_path, encoding='utf-8') as f:
-        data = json.load(f)
+    try:
+        with open(script_path, encoding='utf-8') as f:
+            data = json.load(f)
+    except OSError as e:
+        sys.exit('无法读取脚本 %s：%s' % (script_path, e))
+    except json.JSONDecodeError as e:
+        sys.exit('脚本不是合法 JSON（%s）：%s' % (script_path, e))
     segs = data.get('segments') or []
     rows = []
     for s in segs:

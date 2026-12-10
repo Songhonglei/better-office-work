@@ -72,9 +72,9 @@ DEFAULT_BAR_ALPHA = 120
 
 
 def bar_alpha():
-    raw = os.environ.get('VIDEO_SUBTITLE_BAR_ALPHA')
+    raw = os.environ.get('VIDEO_SUBTITLE_BAR_ALPHA') or str(DEFAULT_BAR_ALPHA)
     try:
-        return max(0, min(255, int(raw))) if raw else DEFAULT_BAR_ALPHA
+        return max(0, min(255, int(raw)))
     except ValueError:
         return DEFAULT_BAR_ALPHA
 
@@ -181,10 +181,17 @@ def rasterize(text, out, width, height, font_path=None, bottom_edge=DEFAULT_BOTT
 
 def raster_python():
     cfg = read_json(local_config(), {})
-    choices = [os.environ.get('VIDEO_RASTER_PYTHON'), cfg.get('raster_python'), sys.executable]
+    override = os.environ.get('VIDEO_RASTER_PYTHON') or cfg.get('raster_python')
+    choices = [override, sys.executable]
     for exe in choices:
-        if exe and subprocess.run([exe, '-c', 'import PIL'], stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0:
+        if not exe:
+            continue
+        try:
+            ok = subprocess.run([exe, '-c', 'import PIL'], stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL).returncode == 0
+        except OSError:
+            ok = False   # 解释器路径不存在/不可执行，试下一个候补
+        if ok:
             return exe
     raise RuntimeError('Chinese subtitle rasterization needs Pillow. Set VIDEO_RASTER_PYTHON to an existing Pillow environment.')
 
@@ -207,7 +214,7 @@ def burn(video, timeline_path, out_dir=None, font=None, platform=None, bottom_ed
         raise ValueError('No subtitle cues')
     dest = Path(out_dir or project / 'out/subtitles').resolve()
     dest.mkdir(parents=True, exist_ok=True)
-    baseline = project / '.cache/qa' / (file_hash(video) + '.mp4')
+    baseline = project / '.cache' / 'qa' / (file_hash(video) + '.mp4')
     baseline.parent.mkdir(parents=True, exist_ok=True)
     receipt_path = dest / 'render_receipt.json'
     previous = read_json(receipt_path, {})
@@ -286,7 +293,8 @@ def main():
     b.add_argument('--video', required=True)
     b.add_argument('--timeline', default='timeline.json')
     b.add_argument('--out-dir')
-    b.add_argument('--font', default=os.environ.get('VIDEO_SUBTITLE_FONT'))
+    font_env = os.environ.get('VIDEO_SUBTITLE_FONT') or ''
+    b.add_argument('--font', default=font_env)
     b.add_argument('--platform', choices=known_platforms(), help='按平台选字幕底边档位与限宽')
     b.add_argument('--bottom-edge', type=float, help='覆盖平台档位：字幕盒底边占画面高度比例')
     b.add_argument('--max-width-ratio', type=float, help='覆盖平台限宽：底板最大宽度占画面宽比例')

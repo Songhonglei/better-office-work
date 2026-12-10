@@ -83,7 +83,10 @@ def pixels(path, at=None, bbox=None, rgba=False):
         cmd += ['-vf', 'format=%s,crop=%d:%d:%d:%d:exact=1' %
                 ('rgba' if rgba else 'rgb24', w, h, x, y)]
     cmd += ['-f', 'rawvideo', '-pix_fmt', 'rgba' if rgba else 'rgb24', '-']
-    p = subprocess.run(cmd, capture_output=True)
+    try:
+        p = subprocess.run(cmd, capture_output=True)
+    except OSError as e:
+        raise RuntimeError('Subtitle sample decode failed to start: %s' % e)
     if p.returncode or not p.stdout:
         raise RuntimeError('Subtitle sample decode failed: ' + p.stderr.decode()[-500:])
     return p.stdout

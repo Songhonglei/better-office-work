@@ -69,8 +69,11 @@ class ComfyClient:
                  '\r\n--' + boundary + '--\r\n').encode())
         req = urllib.request.Request(self.url + '/upload/image', data=body,
                                       headers={'Content-Type': 'multipart/form-data; boundary=' + boundary})
-        with urllib.request.urlopen(req, timeout=60) as response:
-            result = json.loads(response.read())
+        try:
+            with urllib.request.urlopen(req, timeout=60) as response:
+                result = json.loads(response.read())
+        except urllib.error.URLError as e:
+            raise RuntimeError('ComfyUI 上传失败（%s/upload/image）：%s' % (self.url, e))
         if result.get('name') != name or result.get('subfolder'):
             raise ValueError('ComfyUI changed uploaded image name; workflow reference would be ambiguous')
         return name
@@ -187,7 +190,7 @@ def generate(project, config, timeout=1800, poll=2, resubmit=False):
     client = ComfyClient(cfg.get('url', 'http://127.0.0.1:8188'))
     manifest_path = project / 'asset_manifest.json'
     manifest = read_json(manifest_path, {'version': 1, 'assets': {}})
-    cache = project / '.cache/comfy'
+    cache = project / '.cache' / 'comfy'
     cache.mkdir(parents=True, exist_ok=True)
     active_ids = {s['id'] for s in segments(data)}
     manifest['assets'] = {k: v for k, v in manifest['assets'].items() if k in active_ids}

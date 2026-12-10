@@ -37,7 +37,7 @@ def render(project, width=1080, height=1920, fps=30, pre=.6, gap=.45,
     if not re.fullmatch(r'#[0-9a-fA-F]{6}', canvas):
         raise ValueError('canvas must be #RRGGBB')
     manifest = read_json(project / 'asset_manifest.json', {'assets': {}})
-    cache = project / '.cache/scenes'
+    cache = project / '.cache' / 'scenes'
     cache.mkdir(parents=True, exist_ok=True)
     clips, rendered, t = [], [], pre
     for index, seg in enumerate(rows, 1):
