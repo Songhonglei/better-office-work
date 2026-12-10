@@ -106,7 +106,7 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 `find_safe_area.py` 会输出 `confidence`，判 `low` 的必须人工复核并用段级 `text_pos` 固化。
 判据细节、算法根因、生图提示词硬约束见 [card-text-safety.md](card-text-safety.md)。
 
-以下几条是**有意保留**的行为边界，别当 bug 重复报（19 项修复清单见 [CHANGELOG.md](CHANGELOG.md)）：
+以下几条是**有意保留**的行为边界，别当 bug 重复报（19 项修复清单见 [CHANGELOG.md](../CHANGELOG.md)）：
 
 - **`--text-x-ratio` / `--text-anchor` 在自动留白检测开启时被覆盖**：自动检测只给 `y`，
   默认 `axis=vertical` 恒返回 `x=0.5 / middle`。要改水平位置先加 `--no-auto-safe-area`。

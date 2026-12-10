@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.8.7
+version: 1.8.8
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
 python_optional: [PIL]
 metadata:
@@ -367,8 +367,8 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 ## 必须知道的坑
 
 脚本已经把这些处理掉了，只在排查「点了没反应 / 传完了内容却丢了」时看
-[references/platform-pitfalls.md](references/platform-pitfalls.md)（**现行实测结论**，
-与 `platform-specs.md` 冲突以它为准）。每个平台一条最容易被误判的：
+[references/platform-pitfalls.md](references/platform-pitfalls.md)（**操作判据的唯一真源**）。
+每个平台一条最容易被误判的：
 
 - **视频号**：内容全在 `wujie-app` 的 shadowRoot 里，`el.click()` 不触发事件，必须 CDP 真实鼠标；
   「未登录」必须早于「wujie 缺失」判断。上传完成判据是 `发表`按钮可用**且** `video.duration > 0`，
@@ -419,7 +419,7 @@ references/
 ├── voice-and-timing.md    音色选型、时间轴公式、rate 与时长失控
 ├── mixed-production.md    ComfyUI 生图、动态混剪、逐段缓存、任务恢复
 ├── subtitle-prompt.md     指针：正文已迁到独立 skill `subtitle-safe-area`
-├── platform-specs.md      平台 DOM 结构与选择器清单（**部分过期**，冲突以 pitfalls 为准）
+├── platform-specs.md      硬参数：视频/封面规格、字段长度、Qwen TTS 契约、ego 环境事实
 └── replace-published-video.md  三平台删旧发新的入口与实测坑（只在替换线上内容时读）
 assets/music/
 ├── README.md              曲目清单 + CC-BY 署名要求
@@ -437,12 +437,11 @@ assets/music/
 | 换字体、做历史题材、调画布底色、改文字位置 | `card-production.md` |
 | 配音超时、成片比预期长、选音色 | `voice-and-timing.md` |
 | 用 ComfyUI 生图或做混剪 | `mixed-production.md` |
-| 改选择器、看 DOM 结构 | `platform-specs.md`（**部分过期**） |
+| 查尺寸/时长/体积/编码/封面比例、TTS 端点参数、ego 环境事实 | `platform-specs.md` |
 | 要换掉线上视频 | `replace-published-video.md` |
 
-⚠ 两份平台文档有重叠：`platform-pitfalls.md` 是 2026-11 之后逐次实测的**现行结论**，
-`platform-specs.md` 截至 2026-11-02（上传完成判据、视频号成功标志、抖音封面结论已被推翻）。
-冲突一律以 pitfalls 为准。
+选择器不在文档里，**直接读 `scripts/xhs.mjs` 的 `SEL`、`douyin.mjs` 的 `TITLE_SEL`/`EDITOR_SEL`、
+`channels.mjs` 的查询**——页面一改，代码先改，文档抄一遍只会过期。
 
 ## 依赖
 
