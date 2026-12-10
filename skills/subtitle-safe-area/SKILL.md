@@ -6,13 +6,13 @@ description: >
   触发场景：字幕看着偏高或偏低、压住作者名/时间码/右侧按钮、换平台后位置不对、
   想用真机截图反推该烧多少档位、接手别人的视频要检查字幕合规。
   前置依赖：ffmpeg / ffprobe；重烧另需 Pillow 中文字体。
-version: 1.0.0
-slug: subtitle-safe-area
-displayName: 竖屏字幕安全区检查与修复
+version: 1.0.1
 bins: [ffmpeg, ffprobe, python3]
 python_optional: [PIL]
 license: MIT
 homepage: https://github.com/Songhonglei/better-office-work
+metadata:
+  displayName: 竖屏字幕安全区检查与修复
 ---
 
 # subtitle-safe-area
