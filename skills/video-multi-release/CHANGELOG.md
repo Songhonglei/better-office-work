@@ -14,6 +14,28 @@
 > v1.3.2 之前有几节「发布链路行为清单」「新增踩坑」「全检复盘细节」曾被放在本文件里，
 > 属于误置——它们是执行指引，不是版本记录。已迁出，见上面的表。
 
+## v1.8.7 (2026-12-10)
+
+**SKILL.md 瘦身 733 → 497 行**（GLIC 的长度预算是 ≤500）。删的都是「翻回去才用得上」的细节，
+执行步骤和硬规则一条没动。搬出去的内容全部落到 references，并在按需加载表里挂了入口——
+不是删掉，是换个位置等着被查。
+
+- 新增 `references/platform-pitfalls.md`（101 行）：原「必须知道的坑」全量迁入（视频号 wujie/CDP、
+  上传完成判据、短标题白名单、抖音回车与草稿、小红书 closed Shadow DOM、ego 交权）。
+  SKILL.md 只留每平台一条最容易被误判的 + 指针。
+- 新增 `references/voice-and-timing.md`（66 行）：音色预设表、时间轴公式（`pre/gap/tail`、
+  末卡不收 gap 的原因）、`rate` 与时长失控的实测对比。
+- 新增 `references/card-production.md`（120 行）：卡片编号规格、古风字体表与优先级、历史题材画布、
+  文字位置四级、视觉与配置的已知边界。和 `card-text-safety.md` 分工：那份讲「怎么判」，这份讲「怎么配」。
+- 删掉「生产链路脚本清单」小节：和「目录」段的 `scripts/` 清单重复，合并成一份（脚本从 15 条补到 23 条，
+  把 1.4 之后新增的 `produce.py` 系列补齐）。
+- 「封面」「热点话题」「发布后核验」三段的重复解释压掉一半，细节指向 `release-behavior.md`。
+- 顺带修：`platform-pitfalls.md` 里指向 `error-handling.md` / `release-behavior.md` 的相对链接
+  （从 references 目录出发本应是同目录名，原写法带回 `references/` 前缀）。
+
+验证：迁出的 216 行逐行比对无丢失（只少了一句被新头部取代的引导语）；
+`skill-release-audit` 仍 6/6 PASS 0 警告；23 项单测 OK。
+
 ## v1.8.6 (2026-12-10)
 
 发布审计从 42 条警告清零（`skill-release-audit --target github`：6/6 模块 PASS）。逐条处理，

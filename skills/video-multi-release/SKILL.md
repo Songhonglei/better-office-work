@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.8.6
+version: 1.8.7
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
 python_optional: [PIL]
 metadata:
@@ -35,9 +35,14 @@ python3 scripts/produce.py --project /path/to/project --status
 
 - ComfyUI 节点、模型、API 工作流必须以本机盘点为准。没有视频模型时可以生图并混入已有视频；
   不把图片运动称为 AI 生成动态镜头，不自动下载模型、更新运行时、切换服务或调用云端 Partner Nodes。
-- `produce.py` 只制作和检查，发布继续用 `release.sh`；现有三平台的登录、人工验证与发布授权边界保留。
+- `produce.py` 只制作和检查，发布继续用 `release.sh`；每阶段实活在独立脚本里，单独排障直接调
+  （清单见下方目录）。三平台的登录、人工验证与发布授权边界保留。
 - 新制作默认烧录完整旁白字幕。自动时序按字数分配，也支持人工提供相对时间；不声称是逐字强制对齐。
-- **平台 UI 安全区是硬约束**：底部 UI 三平台不同（实测首行：小红书 `0.90` 昵称行、抖音 `0.875` 昵称行、视频号详情页 `0.849` 时间码行 / `0.927` 简介）。卡片大字中心 `<=0.54`。烧录字幕按 `references/platform-ui-anchors.json`（**档位与质检门槛的唯一真源**）分档：小红书 `0.82`、抖音 `0.85`、视频号 `0.83`，并受该表 `min_bottom`/`max_bottom` 双向夹（太低压 UI、太高悬空），抖音另按 `max_width_ratio 0.72` 限宽避右侧按钮列。字幕文字**按墨迹在底板里水平和垂直双居中**、底板随文字宽度收窄、不透明度 `120`、标点不出现在行首。小红书旧档 `0.76` 会让字幕悬在画面下部中间（距昵称 213px），`0.82` 收窄到 120px；视频号**不要往上放**——`0.70` 同样悬空。质检拿锚点表比对，不信回执自己写的档位。
+- **平台 UI 安全区是硬约束**：卡片大字中心 `<=0.54`；字幕底边按 `references/platform-ui-anchors.json`
+  （档位与质检门槛的唯一真源）分档：小红书 `0.82` / 抖音 `0.85` / 视频号 `0.83`，双向夹在
+  `min_bottom`~`max_bottom` 之间，抖音另限宽 `0.72W` 避右侧按钮列。文字按墨迹在底板里**双居中**、
+  不透明度 `120`、标点不上行首。**别凭手感往上挪**：小红书 `0.76`、视频号 `0.70` 都会悬在画面中部。
+  质检拿锚点表比对，不信回执自己写的档位。
 - **三平台字幕位置不同**：主成片 `out/final.mp4` 走小红书档；抖音、视频号用 `subtitle_variants.py` 从 clean 渲染另出 `out/final-douyin.mp4` / `out/final-channels.mp4`，画面与配音不重做，只重烧字幕。
 - `<project>/out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
   并抽样核对每条字幕是否真正叠加到成片。报告不代替视觉审美或语义复核。
@@ -46,21 +51,6 @@ python3 scripts/produce.py --project /path/to/project --status
 
 跟 `xhs-image-note-release` 的关系：那个管**单条**小红书图文/视频笔记，这个管**多平台同发**（视频号 + 抖音，也含小红书）。
 两者共用卡片生成器，但发布流程完全不同，不要互相塞；只有一条小红书笔记时走那个，别为了发一条笔记拉起三平台编排。
-
-### 生产链路脚本清单（v1.4）
-
-`produce.py` 只做编排，每个阶段的实际工作在下面这些脚本里；单独跑某个阶段排障时直接调它们。
-
-| 脚本 | 职责 |
-|---|---|
-| `produce.py` | 阶段编排入口：生成素材／配音／卡片／混剪／混音／字幕／质检，写项目状态与缓存回执 |
-| `production_common.py` | 阶段间共用件：项目路径解析、JSON 读写、文件指纹、子进程调用封装 |
-| `comfy_assets.py` | ComfyUI 模型与工作流盘点、节点参数绑定、图片／视频结果接收、参考图上传 |
-| `render_mixed.py` | 卡片／图片／视频混剪：循环、冻结末帧、长度不足报错、cover／contain |
-| `subtitle_track.py` | 中文旁白字幕：Pillow 光栅化 + FFmpeg 叠加烧录，无需 libass；档位与限宽从 `platform-ui-anchors.json` 读 |
-| `subtitle_variants.py` | 从 clean 渲染另出抖音／视频号字幕版本，可选 `--qa` 逐版质检，不重做画面与配音 |
-| `quality_check.py` | 成片质检：时长／黑帧／静音／字幕文字与时间覆盖，产出 `<project>/out/quality_report.json` |
-| `release_receipt.py` | 发布前的持久化回执：记录已完成阶段与产物指纹，支持中断后从阶段继续 |
 
 ## 不适用场景
 
@@ -245,111 +235,42 @@ MODE=stage \
 
 ## 封面：自定义封面 + 竖横双版
 
-三个参数，都可选：
-
 | 参数 | 说明 | 谁在用 |
 |---|---|---|
-| `COVER` | 竖版 3:4 封面图路径 | 三平台通用；抖音会连同横版一起设成双封面 |
-| `COVER_HORIZONTAL` | 横版封面图路径（抖音实测 4:3） | 留空时自动探测 `VIDEO` 同目录的 `../assets/card_01_h.png` |
-| — | 不传则用平台自动截帧封面 | 全部 |
+| `COVER` | 竖版 3:4 封面 | 三平台通用；抖音会连同横版设成双封面 |
+| `COVER_HORIZONTAL` | 横版封面（抖音实测 4:3） | 留空时自动探测 `VIDEO` 同目录的 `../assets/card_01_h.png` |
+| — | 都不传则用平台自动截帧 | 全部 |
 
-**生成横版封面**（同款古风样式，用第一段金句）：
+生成横版：`gen_cards.py ... --cover-h` → `assets/card_01_h.png`（1920x1080）。
 
-```bash
-python3 $SKILL/scripts/gen_cards.py --script voice_script.json --images images/ \
-  --tag 古人情话 --account @雨夜心灯 --cover-h        # → assets/card_01_h.png (1920x1080)
-```
-
-**平台实情（2026-11-07 实测）**：
-- **视频号只有一个 3:4 封面**，个人主页和分享卡片共用，没有独立的横版位。
-  脚本会自动走完「编辑 → 上传封面 → 确认」；`COVER_HORIZONTAL` 对视频号会被忽略并打提示。
-- **抖音封面编辑器是图层式**（2026-12-07 实测）：脚本会切到「设置横封面」投横图，
-  再切「设置竖封面」投竖图，按文字定位「完成」，并校验面板关闭 + 检测文案。
-  只传 `COVER` 时横竖共用同一张；`COVER` + `COVER_HORIZONTAL` 都传才是真双封面（推荐）。
-- 封面设置失败**不会**中断发布（自动降级为平台自动封面）；但发布前自检若明确报
-  「封面检测未通过」会拦下来（`E_PRECHECK_FAILED`），此时用 `FINISH=1` 补封面再发。
+三件容易搞错的事：**视频号只有一个 3:4 封面**，`COVER_HORIZONTAL` 会被忽略并打提示；
+**抖音封面编辑器是图层式**，脚本按「投横图 → 切竖 tab → 投竖图 → 文字定位完成 → 校验面板关闭」处理，
+只传 `COVER` 时横竖共用一张；**封面设置失败不中断发布**（降级为平台自动封面），
+但发布前自检明确报「封面检测未通过」会拦下来（`E_PRECHECK_FAILED`），用 `FINISH=1` 补封面再发。
 
 ## 热点话题：自动关联
 
-`HOT_TOPICS=auto` 会拉抖音热榜（iesdouyin 公开接口，无需鉴权），按 `DESC` 与
-`TOPICS` 关键词的相关度挑最多 `HOT_TOPICS_MAX`（默认 2）个热榜词，追加为附加话题。
+`HOT_TOPICS=auto` 拉抖音热榜（公开接口，无需鉴权），按 `DESC`/`TOPICS` 的相关度挑最多
+`HOT_TOPICS_MAX`（默认 2）个追加为附加话题；`HOT_TOPICS="立冬吃什么,初雪"` 可手动指定。
 
-```bash
-HOT_TOPICS=auto bash release.sh              # 自动挑
-HOT_TOPICS="立冬吃什么,初雪" bash release.sh   # 手动指定
-HOT_TOPICS_MAX=3 bash release.sh             # 自动挑 3 个
-```
+相关度用字符 bigram 重合度，**至少命中 2 个描述片段或 1 个关键词**才算数——防止「热点」这类泛词
+把全部热榜拉进来（实测历史内容被挂过「S16 淘汰赛」）。无相关热点时静默跳过，不硬凑。
+调试匹配效果：`hot_topics.py --desc "…" --keywords "…" --pick 3`。
 
-匹配用字符 bigram 重合度，且**至少命中 2 个描述片段或 1 个关键词**才算相关——
-这是为了防止「热点」「话题」这类泛词把所有热榜词都拉进来（实测踩过：历史内容
-被挂上「S16 淘汰赛」）。无相关热点时静默跳过，不会硬凑。
+## 配音：音色与时长
 
-单独调试匹配效果：
+四套内置音色（`tts.py` 的 `PRESETS`）：`female` 40 岁电台 / `female-warm` 42 岁温柔 /
+`male` 55 岁浑厚 / `male-narrative` 44 岁叙事。**模型只能用 `qwen-audio-3.0-tts-plus`**，
+3.1 系列在 token-plan 端点返回 404，跨模型混用报 `[cosyvoice:]Engine error [411]`。
 
-```bash
-python3 $SKILL/scripts/hot_topics.py --desc "今天立冬，聊聊立冬吃什么" --keywords "节气" --pick 3
-```
+时长由音频实测时长驱动，不是按字数估。两条硬结论：
 
-## 配音：音色预设
+- **默认 `rate=1.12`，指令只说语气、不说快慢。** `rate<1.0` 再叠加「语速偏慢」会双重放大
+  （实测同一句 30 字：7.68s → 10.34s）。6 段 150 字约 36-40 秒，想进 30 秒只能砍字。
+- **配之前先估**：`estimate.py --script voice_script.json --target 180`，按 3.7 字/秒算要砍多少。
 
-内置四套，都在 `scripts/tts.py` 的 `PRESETS` 里：
-
-| preset | 音色 | 年龄/特质 | 适用 |
-|---|---|---|---|
-| `female` | 龙蝶霜鸾 `longdieshuangluan` | 40 岁 电台质感 | 哲思随笔、深夜电台感 |
-| `female-warm` | 龙昕筝荷 `longxinzhenghe` | 42 岁 温柔坚韧 | 情感向、叙事 |
-| `male` | 龙朗涟玥 `longlanglianyue` | 55 岁 浑厚沉稳 | 有声书感、沉稳讲述 |
-| `male-narrative` | 龙荷松蕊 `longhesongrui` | 44 岁 叙事沉浸 | 讲故事 |
-
-**模型只能用 `qwen-audio-3.0-tts-plus`。** 3.1 系列在 token-plan 端点返回 404 `Model not exist`。
-音色必须属于该模型的基础音色，跨模型混用报 `[cosyvoice:]Engine error [411]`。
-
-选音色别只看名字，用官方年龄 + 特质两列筛，`docs.bailian.console.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list`。
-系统音色里女性最大只有 25-30 岁，要「岁月沉淀感」必须从 597 个基础音色里挑。
-
-## 配音时长是怎么变成视频时长的
-
-`build_composition.py` 读每段音频的真实时长，算出每张卡的 `data-start` / `data-duration`，
-同时把这条时间轴落盘成 `<project>/timeline.json`（**当前工作目录 CWD**，不随 `--out` 变化——所以必须在项目目录执行）。
-`mix_audio.py` 读的是**同一份**时间轴，所以音画不会各算一遍导致错位——这是配音视频最容易翻车的地方。
-
-时间轴公式：
-
-```
-卡片 i 起点 = pre + Σ(前面各段音频时长) + i × gap
-卡片 i 可见 = 音频i时长 + gap（中间卡，留给下一卡的转场）
-末卡 可见 = 末卡音频 + tail            ← 末卡不再叠 gap
-总时长 total = 末卡 start + 末卡音频 + tail
-```
-
-默认 `pre=0.6 gap=0.45 tail=1.5`（与 `rebuild.sh` 一致；`build_composition.py` 单独调用时 gap 默认 0.5，以 rebuild.sh 为准）。想更从容就调大 gap。
-末卡原先也叠了 gap，导致末卡结束比 root 的 `total` 晚 `gap` 秒（GSAP 尾巴越界），
-2026-11-10 审计后修掉，现在末卡结束与 `total` 严格相等。
-
-## 时长失控的头号原因
-
-**`rate < 1.0` 再叠加指令里写「语速偏慢」，两者会叠加放大。**
-
-实测同一句 30 字：
-
-| 配置 | 时长 |
-|---|---|
-| rate 0.9 + 「语速偏慢」 | 10.34s |
-| rate 1.0 + 「语速偏慢」 | 8.66s |
-| rate 1.0 + 「语速自然」 | 9.07s |
-| **rate 1.15 + 「语速自然」** | **7.68s** |
-
-所以默认 `rate=1.12`，并且指令里**只说语气、不说快慢**。
-6 段 150 字左右，配出来约 36-40 秒；想要 30 秒内必须砍字，不是调参数能解决的。
-
-**配之前先估**，别配完才发现超时长：
-
-```bash
-python3 $SKILL/scripts/estimate.py --script voice_script.json --target 180   # 按 3.7 字/秒估，算要砍多少字
-```
-
-实测 `male-narrative` rate=1.12 约 3.7 字/秒，1036 字 → 245s，比 180s 目标多 65s。
-`tts.py` 还会在每段标出 >10s / <5s 的节奏不均段落。
+音色年龄/特质对照、时间轴公式（`pre/gap/tail`，末卡不收 gap 的原因）、实测对比表：
+[references/voice-and-timing.md](references/voice-and-timing.md)。
 
 ## 发布后必须核验（别只信退出码）
 
@@ -366,10 +287,8 @@ python3 $SKILL/scripts/estimate.py --script voice_script.json --target 180   # �
 | 抖音 | `creator.douyin.com/creator-micro/content/manage` | 标题出现**且作品数 +1**（发布前抓基线；复用现场无基线时降级为标题匹配，OK 块标 `verified: title`） |
 | 视频号 | `channels.weixin.qq.com/platform/post/list` | 递归取 `wujie-app.shadowRoot.textContent`，`body.innerText` 只有「视频号 · 助手」6 个字 |
 
-两个容易误判的地方：
-
-1. `document.body.innerText.slice(0, N)` 常常只截到导航栏，列表在后面——`includes` 判断要读全文。
-2. 视频号后台列表展示的是**描述开头**，不是短标题。搜标题搜不到时改搜描述首句。
+两处误判：`innerText.slice(0, N)` 常只截到导航栏，`includes` 要读全文；视频号后台列表展示的是
+**描述开头**不是短标题，搜标题搜不到时改搜描述首句。
 
 ## 失败时怎么办
 
@@ -447,101 +366,19 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 
 ## 必须知道的坑
 
-按平台分组。每条只留「判据 + 为什么」；完整错误码对照看
-[references/error-handling.md](references/error-handling.md)，脚本行为细节看
-[references/release-behavior.md](references/release-behavior.md)。
+脚本已经把这些处理掉了，只在排查「点了没反应 / 传完了内容却丢了」时看
+[references/platform-pitfalls.md](references/platform-pitfalls.md)（**现行实测结论**，
+与 `platform-specs.md` 冲突以它为准）。每个平台一条最容易被误判的：
 
-### 渲染（hyperframes）
-
-- **gsap 外链必须内联。** 模板里的 `<script src="assets/vendor/gsap.min.js">` 在 hyperframes 渲染时必挂：
-  `SUB_TIMELINE_SCRIPT_FAILURE` + `TypeError: Cannot read properties of null (reading 'timeline')`——
-  sub-timeline 脚本先于外链库执行。`rebuild.sh` 第 2 步已自动内联，手动渲染前要自己做。
-- **Chrome 路径要显式指。** 默认的 chrome-headless-shell 常报 `All providers failed`。
-  设 `HYPERFRAMES_BROWSER_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`，
-  任意版本 Chrome 都能走 screenshot capture。`rebuild.sh` 已内置回退。
-
-### 视频号（wujie 微前端，坑最多）
-
-- **内容全在 `wujie-app` 的 shadowRoot 里**，`document.querySelector` 一律失效。上传文件走
-  CDP `DOM.getDocument({pierce:true})` 拿 nodeId 再 `DOM.setFileInputFiles`。
-- **`el.click()` 不触发事件**，必须 `Input.dispatchMouseEvent` 派发真实鼠标事件。
-- **滚动后必须重新取坐标。** 「发表」常在首屏外（实测 `y=1268`，视口 756）。
-  `scrollIntoView()` 之后不能立刻 `getBoundingClientRect()`——`scroll-behavior: smooth` 下拿到的还是滚动**前**的位置，
-  CDP 就点在了屏幕外。表现极具迷惑性：点了没反应、页面不跳，只报 `E_PUBLISH_UNCONFIRMED`(80)，
-  容易误判成「平台拒发」。正确顺序：`scrollIntoView({block:'center',behavior:'instant'})` → 等 1.2s
-  → 重取 rect → 校验 `top>=0 && bottom<=innerHeight` → 再点。`channels.mjs` 的 `clickByText()` 已实现，
-  视口外返回 `out_of_view` 而非盲点。
-- **二维码在 iframe 里，且要等 9 秒。** 登录页 DOM 只有 logo，码在
-  `open.weixin.qq.com/connect/qrconnect` 的 iframe（208×208）。`Page.reload {ignoreCache:true}` 后
-  **6 秒截图是带循环箭头的模糊占位**，看着像失效，其实没渲染完；等满 9 秒才可扫。
-  点 iframe 中心不会刷新，只能整页重载。
-- **必须有人在場。** 码约 5 分钟过期，扫完还要在手机上点「确认登录」。实测三次「生成码 → 等 5 分钟」全部超时。
-  所以视频号**不能进无人值守的定时流程**。另外 ego 里微信号有时先显示「微信快捷登录」，
-  点了报「加载失败」（缺微信客户端），要点「使用其他头像、昵称或账号」切回二维码。
-- **「未登录」必须早于「wujie 缺失」判断。** 登录页本身没有 `wujie-app`，先查 wujie 会把未登录
-  误报成 `E_WUJIE_MISSING`(11)，`what_now` 跟着指向查网络。现在的顺序是：打开 → 等 → 先判 `login` 重定向 → 再查 wujie。
-- **上传完成判定：`发表`按钮可用 && `video.duration > 0`，两个都要。** 单看 duration 会误判——
-  浏览器解码本地文件立刻就有值，实测卡在 14%/90% 时已经 `>0`，日志报「上传完成 18.5s」，
-  接着填文案点发表，一刷新内容全丢。单看「重新上传」也不行，那是传完之后的正常按钮。
-- **别用 `sr.textContent` 搜状态词。** shadowRoot 的 textContent 会把 `<style>` 里的 CSS 一起读进来，
-  CSS 本来就有 `0%` / `uploading` 字样，正则恒命中。要读文案就用
-  `createTreeWalker(sr, NodeFilter.SHOW_TEXT)` 并跳过 `SCRIPT`/`STYLE` 父节点。
-- **删除后重传会卡 0%。** 删 → 确认 → 重传，进度永久停 0%，只能刷新（内容清空）。没有「传错再换」这条路。
-- **短标题有字符白名单。** 含逗号（，）等非法符号时，**保存草稿/手机预览/发表三个按钮全部静默禁用**
-  （`weui-desktop-btn_disabled`），无任何报错。官方只支持书名号、引号、冒号、加号、问号、百分号、摄氏度；
-  **逗号用空格代替**，`channels.mjs` 预处理会替换。
-
-### 抖音
-
-- **上传完成判据：「上传中 / 正在上传 / 取消上传 / 已上传 xxMB」全部消失，且至少过 4 轮。**
-  编辑页出现 ≠ 传完——78MB 原件时编辑页 24 秒就出来，页面还显示「已上传 15MB/23MB」，
-  此时点发布会跳到 `content/manage`，看着像成功、**作品数纹丝不动**。
-  **别再匹配泛化 `\d+%`**：会命中「发文助手·检测中 95%」，白等 120 秒后误报失败。
-  抖音没有「重新上传」这种信号，别照抄视频号那套。出现「上传失败」立即报错。
-  发布前还会等平台自检文案，明确报封面未通过会拦下来。
-- **话题必须回车。** 输入 `#话题名` 后 `Enter`，下拉首项就是精确匹配。`el.click()` 无效，
-  CDP 点坐标会点到隔壁（列表会重排）。**补挂失败别用退格**——标签是整体单元，连按会把已挂的一起删
-  （实测误删 `#历史真相`），宁可留成纯文本。
-- **刷新即清空。** 内容没提交前刷新，标题描述话题全没。
-- **「暂存离开」不保存。** 点完回上传页，内容管理和首页都找不到草稿，别当草稿用。
-  因此 **`MODE=draft` 在抖音退化为 stage**（只准备不提交），不是真存草稿。
-- **封面编辑器是图层式。** 两个 tab（设置横封面 / 设置竖封面）共用两个同 class 的上传控件，
-  第 1 个是「生成参考图」、第 2 个才是「上传封面」；底部「完成」随步骤换位。
-  脚本已按步骤处理（投横图 → 切竖 tab → 投竖图 → 文字定位完成 → 校验面板关闭），
-  上传的图会进「生成参考图」区时说明投错控件，需要人工接管。
-- **登录态撑不过 reload（2026-11-07 实测）。** ego 任务空间存储隔离，passport 登录后一刷新就掉回登录页，
-  所以 `release.sh` 开头的 `Page.reload` 每次都会杀掉刚扫的码。用户扫码后**不要重跑 release.sh**，
-  在同空间开连续会话现场驱动（`uploadFile` → `fillInput` → `Input.insertText` →
-  `caretToEnd` + `#话题` + `pressKey('Enter')`）。`caretToEnd` 是 douyin.mjs 内部函数需内联，
-  `fillInput/uploadFile/pressKey` 是 ego 全局可直接用。短信验证是概率性触发，命中即 exit 75。
-
-### 小红书
-
-- **发布按钮在 closed Shadow DOM。** `<xhs-publish-btn>` 内部拿不到，`click()` 全部失效，
-  只能 `host._onPublish()` / `host._onSave()`，调用前先查 `submit-disabled` / `save-disabled`。
-- **自定义封面失败不再阻断（2026-11-09 实测）。** 平台改版后「编辑封面」入口会消失
-  （`E_COVER_ENTRY_HIDDEN`），旧逻辑直接 exit 60，等于为一个封面放弃整条发布。现在降级为警告，
-  改用平台自动生成的三张 PK 封面试选——效果反而更贴视频本身。
-- **话题必须从下拉点选。** 直接插入 `#话题名` 只是纯文本。流程：输 `#话题` → 等
-  `#creator-editor-topic-container` 出现 `.item` → 点 `.name` → Escape。下拉没出来重试一次（刚打完字或网络慢常见）。
-- **点编辑区会被发布按钮挡住。** `click('div.tiptap')` 报 `<xhs-publish-btn> intercepts pointer events`，
-  要用 `el.focus()`。
-- **草稿只在本地。** 草稿箱面板改版后入口挪到右上角且点不开，验证要直读 IndexedDB
-  `draft-database-v1` 的 `video-draft`/`image-draft`，按 `timeStamp` 倒序取最新
-  （不能取数组末尾，主键是 draftId 字符串）。
-
-### ego 通用
-
-- **排障铁律：按钮整行禁用 → 先查校验，别查网络。** 第一动作是把整页（含视口外）的校验红字、必填提示
-  全找出来，其次才查网络。本次曾在网络层空转一小时，实际是表单校验不过。
-- **排障必须用脚本同款空间名。** `claimTaskSpace(N)` 之后要 `taskSpace('publish channels video')`
-  （与脚本 acquireSpace 同名）才能连到那个 tab；挂到自己的调试空间看到的是别的 tab，会得出「内容丢了」的错误结论。
-- **任务空间存储隔离。** 在空间 A 扫码登录 → 清理 A → 新开 B，登录态随 A 销毁。跨空间复用不可行；
-  重跑失败发布**不要清理脚本空间**，直接同名 acquireSpace 复用。
-- **位置权限弹窗会让 ego 静默交权（2026-11-05 实测）。** 小红书请求 geolocation → Chrome 弹框 →
-  ego 判定需要用户 → 命令被拒、挂起后被杀（exit 90，缓冲输出全丢）。根治：退出 ego-lite 后写
-  `Default/Preferences`（geolocation=2 + `creator.xiaohongshu.com:443,*` 例外 block）再重启。
-  排障探针要用 `process.stdout.write` 直写，`console.log` 的缓冲在被杀时会全丢。
+- **视频号**：内容全在 `wujie-app` 的 shadowRoot 里，`el.click()` 不触发事件，必须 CDP 真实鼠标；
+  「未登录」必须早于「wujie 缺失」判断。上传完成判据是 `发表`按钮可用**且** `video.duration > 0`，
+  单看 duration 会误判——本地解码立刻有值，实测 14% 就已经 `>0`。
+- **抖音**：上传完成是「上传中 / 取消上传 / 已上传 xxMB」全部消失且至少过 4 轮，**别匹配 `\d+%`**
+  （会命中「发文助手·检测中 95%」）；话题必须回车；「暂存离开」等于没存，所以 `MODE=draft` 退化为 stage。
+- **小红书**：发布按钮在 closed Shadow DOM 里，只能调 `host._onPublish()` / `_onSave()`；
+  话题必须从下拉点选，直接插 `#话题名` 只是纯文本。
+- **ego 通用**：按钮整行禁用 → **先查表单校验红字，别查网络**；重跑失败发布要复用脚本同名空间，
+  清掉空间等于把登录态一起清了。
 
 ## 目录
 
@@ -549,6 +386,14 @@ SPACE_ID=66 PLATFORMS=channels MODE=stage ... bash release.sh
 README.md                  安装、依赖、快速开始、三平台差异
 LICENSE                    MIT
 scripts/
+├── produce.py             制作阶段编排：素材/配音/卡片/混剪/混音/字幕/质检，写状态与缓存回执
+├── production_common.py   阶段间共用件：路径解析、JSON 读写、文件指纹、子进程封装
+├── comfy_assets.py        ComfyUI 模型与工作流盘点、参数绑定、结果接收、参考图上传
+├── render_mixed.py        卡片/图片/视频混剪：循环、冻结末帧、长度不足报错、cover/contain
+├── subtitle_track.py      旁白字幕：Pillow 光栅化 + FFmpeg 叠加，无需 libass
+├── subtitle_variants.py   从 clean 渲染另出抖音/视频号字幕版，可选 --qa 逐版质检
+├── quality_check.py       成片质检 → <project>/out/quality_report.json
+├── release_receipt.py     发布前回执：记录已完成阶段与产物指纹，支持中断续跑
 ├── gen_cards.py           批量生成卡片（含 --cover-h；古风主题/字体透传/自动留白定位）
 ├── find_safe_area.py      自动留白检测（ffmpeg 灰度滑窗 + 置信度，找适合叠字的暗部）
 ├── cards_contact_sheet.py 卡片全检联系表（强制逐张目视复核，禁止抽样）
@@ -567,10 +412,14 @@ scripts/
 references/
 ├── release-behavior.md    发布链路实际行为（体积转码/上传判据/现场复用/汇总/配置键）
 ├── error-handling.md      完整 code↔exit↔step 对照 + 常见故障判断顺序
-├── card-text-safety.md    卡片叠字定位：全检铁律、confidence 判据、算法根因、text_pos 兜底
+├── platform-pitfalls.md   平台踩坑现行结论：wujie/CDP、上传判据、删除重传、ego 交权
 ├── platform-ui-anchors.json  平台画面内 UI 锚点实测表：字幕档位/限宽/上下界的唯一真源
+├── card-text-safety.md    卡片叠字定位：全检铁律、confidence 判据、算法根因
+├── card-production.md     卡片编号规格、古风字体、历史题材画布、文字位置与配色边界
+├── voice-and-timing.md    音色选型、时间轴公式、rate 与时长失控
+├── mixed-production.md    ComfyUI 生图、动态混剪、逐段缓存、任务恢复
 ├── subtitle-prompt.md     指针：正文已迁到独立 skill `subtitle-safe-area`
-├── platform-specs.md      平台规格细节与完整踩坑记录（改选择器/排查 DOM 时才读）
+├── platform-specs.md      平台 DOM 结构与选择器清单（**部分过期**，冲突以 pitfalls 为准）
 └── replace-published-video.md  三平台删旧发新的入口与实测坑（只在替换线上内容时读）
 assets/music/
 ├── README.md              曲目清单 + CC-BY 署名要求
@@ -582,13 +431,18 @@ assets/music/
 | 什么时候读 | 读哪个 |
 |---|---|
 | 脚本返回非零、FAILED 块看不懂 | `error-handling.md` |
+| 「点了没反应 / 传完了内容却丢了 / 上传看着完成其实没有」 | `platform-pitfalls.md` |
 | 想确认「脚本到底做不做某件事」（会不会自动转码、draft 怎么走、汇总怎么判） | `release-behavior.md` |
 | 卡片文字压住人物 / `find_safe_area.py` 报 low | `card-text-safety.md` |
-| 改选择器、新增平台、排查 DOM 结构 | `platform-specs.md`（**已部分过期**） |
+| 换字体、做历史题材、调画布底色、改文字位置 | `card-production.md` |
+| 配音超时、成片比预期长、选音色 | `voice-and-timing.md` |
+| 用 ComfyUI 生图或做混剪 | `mixed-production.md` |
+| 改选择器、看 DOM 结构 | `platform-specs.md`（**部分过期**） |
 | 要换掉线上视频 | `replace-published-video.md` |
 
-⚠ `platform-specs.md` 截至 2026-11-02，其中上传完成判据、视频号成功标志、抖音封面结论
-**已被 11-09/11-10 的修复推翻**。冲突时一律以本文件与上述三个新 reference 为准。
+⚠ 两份平台文档有重叠：`platform-pitfalls.md` 是 2026-11 之后逐次实测的**现行结论**，
+`platform-specs.md` 截至 2026-11-02（上传完成判据、视频号成功标志、抖音封面结论已被推翻）。
+冲突一律以 pitfalls 为准。
 
 ## 依赖
 
@@ -604,120 +458,30 @@ assets/music/
   用 `VIDEO_RASTER_PYTHON` 或数据目录 `<data>/local-comfy.json` 的 `raster_python` 指定；不自动安装依赖。
 - 卡片生成（gen_cards.py）：依赖 `xhs-image-note-release` skill 的 `<xhs-skill>/references/card-generator/card_generator.py` 与 Google Chrome headless；缺失时启动即报错，可用 `--generator` 指定其他路径
 
-## 卡片生成约定
+## 卡片生成与文字位置
 
-- 输出 `card_01.png ~ card_NN.png`，按 segments 数组顺序编号，与 `build_composition.py` 的读取约定严格对齐。
-- **段数与背景图数必须一致**，不一致直接报错退出（防止视频卡片静默错位）。
-- 金句分行：优先用 segments 里的 `"lines": ["上句", "下句"]`；没写就按第一个逗号自动拆两行；整句无逗号则单行。
-- 卡片规格默认 1080x1440（3:4），与 `--card-h 1440` 默认值匹配，一般不用动。
+- 输出 `card_01.png ~ card_NN.png`，按 segments 顺序，**段数与背景图数必须一致**（不一致直接报错退出）。
+- 金句分行：优先 `"lines": ["上句","下句"]`，没写就按第一个逗号拆两行，整句无逗号则单行。
+- 规格默认 1080x1440（3:4），一般不用动。
 
-### 古风字体：历史题材优先（2026-11-09 起原生支持）
-
-**生成器已原生支持字体参数，不需要再复制 `<project>/card_generator_gufeng.py` 到项目里。**
-`xhs-image-note-release` 的 `<xhs-skill>/card_generator.py` 现已新增 `history` 主题与 `--font-main`。
-
-历史 / 古风 / 传统文化题材直接：
-
-```bash
-python3 $SKILL/scripts/gen_cards.py --script voice_script.json --images images/ \
-  --content-type history --out-dir assets      # 自动套 history 主题
-```
-
-字体优先级（显式指定 > 默认）：
-`segments[i].font_main` > `--font-main` > `config.font_main` > 主题自带字体。
-小字（标签 / 页码 / 署名）仍用主题 `font_tag`，避免隶书小字号糊成一团。
-
-macOS 自带、可直接用的古风字体（在 `AssetsV2/com_apple_MobileAsset_Font8/*/AssetData/`，需已下载）：
-
-| CSS 字体名 | 字体 | 观感 | 适用 |
-|---|---|---|---|
-| `Baoli SC` | 报隶 | 隶书、横扁厚重、碑刻感 | **history 默认**，秦汉史 / 翻案解说最贴 |
-| `Weibei SC Bold` | 魏碑-简 粗体 | 方笔峻利、金石味 | 碑刻、考古、制度史 |
-| `Xingkai SC` | 华文行楷 | 连笔飘逸、字重轻 | 古装剧片头感，抒情/诗词向 |
-| `Libian SC` | 隶变 | 隶书偏细 | 古意弱于报隶，作 fallback |
-| `Kaiti SC` | 楷体 | 规整清正，最易读 | 长句、信息量大的段落 |
-
-> 旧文档写「系统没有魏碑（Weibei）」是错的：`WeibeiSC-Bold.otf` / `WeibeiTC-Bold.otf` 实测都在，
-> CSS 名用 `Weibei SC Bold`。之前大概是查了简体 Regular 没查到 Bold。
-
-**为什么默认报隶而不是行楷（2026-11-09 同图对比实测）**：行楷笔画细、连笔飘，
-在暗底上像古装剧片头，压不住「翻案 / 考证」这类严肃叙述；报隶横扁厚重，
-既古朴又清晰，冲击力更强。诗词抒情向内容可用
-`--font-main "'Xingkai SC', 'Songti SC', serif"` 切回行楷。
-
-行楷字重轻，背景一亮字就糊：遇到大面积天空 / 浅色底图，先
-`Brightness(0.55) + Contrast(1.12)` 压暗再进卡片，比调 scrim 更保画面层次。
-
----
-
-## 历史题材：项目配置与文字位置
-
-快速开始那套命令原样可用，**只需额外传画布底色**（`--content-type history` 见上一节）：
-
-```bash
-CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuild.sh $PROJ
-```
-
-后者必带：`history` 是近黑卡片，画布默认米白，不传会在卡片外圈出一圈刺眼白框。
-`rebuild.sh` 还会顺带产出 `out/sync_check/contact_sheet.png`（音画同步联系表，`VERIFY=0` 跳过）
-并清理 `out/silent.mp4`（`KEEP_SILENT=1` 保留）。
-
-### 文字位置：四级优先，别再压住人物头部
-
-`<xhs-skill>/card_generator.py` 原本把文字**硬编码垂直居中**（`start_y=(height-text_block_h)/2-20`），
-而 AI 历史插画的主体也常落在中部 —— 实测 6 张卡片有 3 张压住人物头部。
-现在按以下优先级决定位置：
+文字位置**四级优先**，防止压住人物头部：
 
 | 级别 | 来源 | 用法 |
 |---|---|---|
 | 1（最高） | `segments[i].text_pos` | 枚举或坐标对象，个别卡片人工覆盖 |
-| 2 | 自动留白检测 | 默认开启，`find_safe_area.py` 滑窗找「暗 + 平 + 无轮廓」的区带 |
-| 3 | 全局 `--text-y-ratio` | `--no-auto-safe-area` 关闭自动后生效，一刀切上移（如 0.35） |
+| 2 | 自动留白检测 | 默认开启，`find_safe_area.py` 找「暗 + 平 + 无轮廓」的区带 |
+| 3 | 全局 `--text-y-ratio` | `--no-auto-safe-area` 关闭自动后生效 |
 | 4 | 居中 0.5 | 以上都没给 |
 
-`text_pos` 枚举：`top` / `center` / `bottom` / `left` / `right` /
-`top-left` / `top-right` / `bottom-left` / `bottom-right`；
-也可写坐标对象 `{"y":0.28,"x":0.08,"anchor":"start"}`。
+枚举 `top/center/bottom/left/right/top-left/...`，也可写 `{"y":0.28,"x":0.08,"anchor":"start"}`。
+**平台安全区再压一层上限**：自动检测、`--text-y-ratio`、段内坐标、`bottom` 一律 clamp 到 `y<=0.54`，
+别把大字送进平台的标题与作者区。自动检测只给 `y`（`x` 恒 0.5），要改水平位置先关自动。
 
-```json
-{"id":"s06", "text":"…", "lines":["坑的是方士","不是儒生"],
- "text_pos":"top-left", "font_main":"'Kaiti SC', serif"}
-```
+历史题材另加两件事：`--content-type history` 套古风主题（默认报隶字体），
+`CANVAS_BG=#0a0806 CANVAS_STOPS='...'` 换深色画布（不传会在卡片外圈出一圈白框）。
 
-生成器新增 `--text-y-ratio` / `--text-x-ratio` / `--text-anchor`，
-并会把文字块 clamp 在顶部标签与底部页码之间的安全区。
-**平台安全区再压一层上限**：自动检测、全局 `--text-y-ratio`、段内坐标对象、 `bottom` 枚举
-一律 clamp 到 `y<=0.54`（`gen_cards.py` 的 `PLATFORM_TEXT_Y_MAX`），
-避免把大字送进平台的标题与作者区；烧录字幕底边按平台分档
-（小红书 `0.82h`、抖音 `0.85h`、视频号 `0.83h`，见 `references/platform-ui-anchors.json`），
-字幕文字按墨迹在底板里双居中、底板随文字宽度收窄并居中，不透明度 `120`（`VIDEO_SUBTITLE_BAR_ALPHA` 可调）。
-细节见 [references/card-text-safety.md](references/card-text-safety.md) 第 7 节。
-`--safe-axis both` 会让自动检测顺便选更空的左/右半边，但卡片间文字左右跳动，
-节奏要求高时建议只用默认 `vertical`。
-
-**算法局限**：亮度/方差/梯度只是「主体」的代理量，暗色人影仍可能被判成留白
-（实测 img_02 误选底部岩石）。所以段级 `text_pos` 必须保留作人工兜底。
-
-## 视觉与配置的已知边界
-
-卡片生成后**必须全检所有张**，不能抽查：`gen_cards.py` 会自动产出 `<out-dir>/_check/group_*.png`
-（每组 6 张）与 `all.png`，`--no-proof` 可关但不建议。重点看「白字有没有压住人物头部 / 面部」。
-抽样翻过车——18 张只抽 6 张、报了「5/6 没问题」，漏掉的第 01 张（钩子卡）正压在秦始皇额头上。
-`find_safe_area.py` 会输出 `confidence`，判 `low` 的必须人工复核并用段级 `text_pos` 固化。
-判据细节、算法根因、生图提示词硬约束见 [references/card-text-safety.md](references/card-text-safety.md)。
-
-以下几条是**有意保留**的行为边界，别当 bug 重复报（19 项修复清单见 [CHANGELOG.md](CHANGELOG.md)）：
-
-- **`--text-x-ratio` / `--text-anchor` 在自动留白检测开启时被覆盖**：自动检测只给 `y`，
-  默认 `axis=vertical` 恒返回 `x=0.5 / middle`。要改水平位置先加 `--no-auto-safe-area`。
-  同理，这三个位置参数只对 `text` 布局生效，`image-text` 布局仍固定居中。
-- **发布后核验**：抖音全新流程已改为「标题出现 + 作品数 +1」；小红书/视频号仍只按标题判定，
-  同标题原地重跑会命中旧作品，需人工比对。`FINISH=1` / `RESUME=1` 现场没有发布前基线，
-  抖音也降级为标题匹配，OK 块会标 `verified: title`。
-- **`<project>/config.json` 的 `topics_history_extra` / `image_prompt_presets` / `_canvas_dark_preset` 没有脚本消费者**：
-  前两个是生图提示词模板，第三个是环境变量备忘，属「文档即用途」，配了不会自动生效。
-- **`<project>/timeline.json` 落在 CWD**（`--out` 只改 `index.html` 路径，脚本会打印实际落点）；
-  `hot_topics.py` 的 `STOP` 是死代码。两处属 INFO，未改。
+字体表与优先级、文字压人物时的处置、算法局限、几条**有意保留**的行为边界（别当 bug 重复报）：
+[references/card-production.md](references/card-production.md)。
 
 ---
 

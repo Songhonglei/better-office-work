@@ -68,7 +68,8 @@ PLATFORMS=xhs,douyin MODE=publish \
 
 ```
 scripts/       制作与发布脚本（Python + Node ESM + bash）
-references/    发布链路行为、错误码对照、卡片叠字安全区、平台锚点表
+references/    平台踩坑现行结论、错误码对照、发布链路行为、卡片制作与叠字安全区、
+               音色与时长、平台 UI 锚点表（按需加载，日常发布一份都不用读）
 assets/music/  CC-BY 背景音乐（曲目不随包分发）
 tests/         单测
 ```
