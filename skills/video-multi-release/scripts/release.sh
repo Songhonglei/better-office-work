@@ -20,6 +20,8 @@
 #   FINISH=1 + SPACE_ID=N  现场续跑：不重传不重填，只补封面 + 发布 + 核验
 #   BGM_NOTICE=0        关闭 CC-BY 署名提醒（用项目自带配乐时）
 #   TOPICS / HOT_TOPICS 留空时取数据目录 config.json 的默认值
+#   ACCOUNT_ENFORCE=1   本次强制开启账号锁定（默认取 config.json accounts.enforce，缺省关）
+#   ACCOUNT_EXPECT="名1,名2"  本次覆盖期望账号名；ACCOUNT_ID="-" 本次跳过指纹只按昵称判
 
 set -euo pipefail
 
@@ -153,6 +155,51 @@ read_cfg() {
 [ -n "$TOPICS" ] || TOPICS="$(read_cfg topics)"
 [ -n "$HOT_TOPICS" ] || HOT_TOPICS="$(read_cfg hot_topics)"
 
+# ── 账号锁定（防发错号）────────────────────────────────────────
+# 默认关闭：config.json 里没有 accounts 段 = 不管账号，只在日志里提示读到谁。
+# 开启后各平台脚本会在登录态确认后、动表单之前核对该账号是否本地配置里的默认账号。
+# 覆盖方式：ACCOUNT_ENFORCE=1 / 0，ACCOUNT_EXPECT="名1,名2"（三平台共用同一组名字）。
+ACCOUNTS_JSON=$(python3 - "$CONFIG" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+try:
+    d = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {}
+    acc = d.get('accounts') or {}
+except Exception:
+    acc = {}
+env_enf = os.environ.get('ACCOUNT_ENFORCE', '').strip()
+if env_enf != '':
+    acc['enforce'] = env_enf.lower() in ('1', 'true', 'yes', 'on', '开')
+env_names = os.environ.get('ACCOUNT_EXPECT', '').strip()
+if env_names:
+    names = [s.strip() for s in env_names.replace('，', ',').split(',') if s.strip()]
+    acc['expected'] = {k: names for k in ('xhs', 'douyin', 'channels')}
+out = {
+    'enforce': bool(acc.get('enforce')),
+    'expected': acc.get('expected') or {},
+    'ids': acc.get('ids') or {},
+}
+# ACCOUNT_ID：调试/临时换指纹用；传空串或 - 表示本次不按指纹判，只按昵称判
+env_id = os.environ.get('ACCOUNT_ID', None)
+if env_id is not None:
+    if env_id.strip() in ('', '-'):
+        out['ids'] = {}
+    else:
+        out['ids'] = {k: env_id.strip() for k in ('xhs', 'douyin', 'channels')}
+print(json.dumps(out, ensure_ascii=False))
+PY
+)
+ACCOUNT_STATE=$(python3 -c "import json,sys;print('on' if json.loads(sys.argv[1]).get('enforce') else 'off')" "$ACCOUNTS_JSON")
+ACCOUNT_NAMES=$(python3 -c "
+import json, sys
+a = json.loads(sys.argv[1]); names = []
+for v in (a.get('expected') or {}).values():
+    for n in (v if isinstance(v, list) else []):
+        if n not in names: names.append(n)
+print(' / '.join(names) or '（未配置）')
+" "$ACCOUNTS_JSON")
+
+
 # 曲库全部是 CC-BY 4.0（assets/music/README.md），对外发布必须在简介里署名。
 # 这里只提醒、不改用户的 DESC —— 擅自追加文案属于意外副作用。
 BGM_NOTICE="${BGM_NOTICE:-auto}"
@@ -271,6 +318,11 @@ echo "  标题: ${TITLE}（${TITLE_LEN} 字）"
 echo "  描述: ${DESC_LEN} 字"
 echo "  话题: ${TOPICS:-（无）}"
 echo "  模式: ${MODE}"
+if [ "$ACCOUNT_STATE" = "on" ]; then
+  echo "  账号锁定: 开（期望 ${ACCOUNT_NAMES}）"
+else
+  echo "  账号锁定: 关（config.json accounts.enforce，发错号不会被拦）"
+fi
 if [ -n "$SPACE_ID" ]; then echo "  空间: ${SPACE_ID}（复用现场）"; fi
 echo "  日志: ${LOG}"
 echo "=========================================="
@@ -331,6 +383,11 @@ for h in hot:
     if w and w not in have:
         topics.append(w)
         have.add(w)
+# 账号锁定：按平台取对应名字，没配就用 default；id 是指纹（视频号 finder / 抖音 uid）
+acc = json.loads(sys.argv[14])
+plat = sys.argv[1]
+exp = acc.get('expected') or {}
+names = exp.get(plat) or exp.get('default') or []
 print(json.dumps({
     'platform': sys.argv[1],
     'video': sys.argv[2],
@@ -345,8 +402,13 @@ print(json.dumps({
     'spaceId': sys.argv[11] or None,
     'resume': sys.argv[12] == '1',
     'finish': sys.argv[13] == '1',
+    'accounts': {
+        'enforce': bool(acc.get('enforce')),
+        'names': names,
+        'id': (acc.get('ids') or {}).get(plat),
+    },
 }, ensure_ascii=False))
-" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME" "$FINISH")
+" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME" "$FINISH" "$ACCOUNTS_JSON")
 
   MJS="$SCRIPTS_DIR/${platform}.mjs"
   if [ ! -f "$MJS" ]; then

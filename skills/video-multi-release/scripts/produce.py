@@ -70,7 +70,8 @@ def produce(a):
                         invoke('mix_audio.py', args, project)
                         write_json(receipt_path, {'key': key, 'sha256': file_hash(out)})
                 elif stage == 'subtitles':
-                    burn(project / 'out/final.mp4', project / 'timeline.json')
+                    burn(project / 'out/final.mp4', project / 'timeline.json',
+                         platform=a.subtitle_platform)
                     # A completed burn is the current output of the same mix recipe.
                     receipt_path = project / '.cache/mix.json'
                     receipt = read_json(receipt_path, {})
@@ -117,6 +118,8 @@ def main():
     ap.add_argument('--canvas', default='#0a0806')
     ap.add_argument('--target', type=float)
     ap.add_argument('--target-tolerance', type=float, default=1.0)
+    ap.add_argument('--subtitle-platform', choices=['xhs', 'douyin', 'channels'],
+                    help='字幕底边档位；默认 xhs(0.82)。多平台分发见 subtitle_variants.py')
     a = ap.parse_args()
     if a.status:
         import json

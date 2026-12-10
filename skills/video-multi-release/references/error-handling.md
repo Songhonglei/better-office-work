@@ -17,6 +17,7 @@
 | 12 | ✓ | ✓ | ✓ | 任务空间被占用 / `SPACE_ID` 无效 |
 | 20 | ✓ | ✓ | ✓ | 未登录 |
 | 21 | ✓ | — | — | 找不到「上传视频」tab（仅小红书） |
+| 22 | ✓ | ✓ | ✓ | 账号锁定未通过：账号不符 / 读不到账号（仅 `accounts.enforce` 开启时出现） |
 | 30 | ✓ | ✓ | ✓ | 上传失败 / 超时 |
 | 40 | ✓ | ✓ | ✓ | 填表失败（含**抖音按钮 disabled**） |
 | 50 | ✓ | ✓ | ✓ | 话题没挂上 |
@@ -44,11 +45,28 @@
 查看 `out/quality_report.json` 的 blockers，修复后重新跑检查；此时尚未打开浏览器。
 独立旧视频仍保持原有使用方式；也可用 `QUALITY_REPORT` 显式要求质量报告。
 
+### 字幕质检 blocker（`quality_check.py`，发布前就会拦）
+
+门槛来自 `references/platform-ui-anchors.json`，不再取字幕回执自己写的档位。
+
+| blocker | 含义 / 处置 |
+|---|---|
+| `subtitle_edge_off_anchor` | 回执档位与锚点表推荐档位差 `> 0.02`：档位被改歪、或没按锚点表烧。按锚点表重烧；确实要改档就先改锚点表 |
+| `subtitle_in_platform_ui_zone` | 字幕盒底边越过 `max_bottom`，会压平台 UI（时间码、作者行、底栏）。降档 |
+| `subtitle_edge_out_of_range` | 回执档位本身已越过 `max_bottom`，连重烧前的参数都不合法 |
+| `subtitle_above_content_zone` | 字幕盒底边高于 `min_bottom`，悬在画面中部。升档重烧；纯审美差异用 `SUBTITLE_MIN_CHECK=0` 临时关 |
+| `subtitle_coverage:<段>` | 该段字幕时间覆盖 `< 98%`，或拼起来与口播稿文字不一致 |
+| `subtitle_not_visibly_rendered:<n>` | 抽帧与 clean 帧比对没看到该条字幕，overlay 没真正烧上 |
+| `subtitle_outside_frame` | 字幕盒越出画面边界 |
+
+
 | code | exit | step | 成因 / 处置 |
 |---|---|---|---|
 | `E_SPACE_ID_INVALID` | 10 | task-space | `SPACE_ID` 不是一个存在的空间号。核对后重跑，别硬猜 |
 | `E_SPACE_CLAIM_FAILED` | 12 | task-space | 认领失败，常因空间已被别的会话占着。先 `completeTaskSpace(N,{keep:false})` 再跑 |
 | `E_SPACE_OWNED` | 12 | task-space | 同名空间还在（上次失败保留了现场）。复用或清理，见主文档「失败之后怎么重跑」 |
+| `E_ACCOUNT_MISMATCH` | 22 | account | 当前登录账号不是 `config.json` 里的默认账号。切号再跑，或 `ACCOUNT_ENFORCE=0` 临时放行 |
+| `E_ACCOUNT_UNREADABLE` | 22 | account | 账号锁定开着但读不到账号身份（选择器失效 / 登录态异常 / 首屏没挂载）。先确认登录态；改版则改对应 `.mjs` 的 `checkAccount` |
 | `E_AUTH_EXPIRED` | 20 | auth | 未登录。小红书/视频号扫码后重跑；**抖音必须带 `SPACE_ID` 或 `RESUME=1`**，裸跑会 reload 杀掉刚扫的码 |
 | `E_UPLOAD_TIMEOUT` / `E_VIDEO_UPLOAD_TIMEOUT` | 30 | upload | 上传超时。先查体积（见 `release-behavior.md` 的 `MAX_VIDEO_MB`），再查文件能否正常播放 |
 | `E_EDITOR_MISSING` | 40 | fill-desc | 找不到正文编辑器（tiptap / wujie 内）。多半是页面没加载完或改版 |

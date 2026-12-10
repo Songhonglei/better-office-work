@@ -16,9 +16,12 @@ if (!CFG) {
 }
 
 const EXIT = {
-  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, TAB: 21, UPLOAD: 30,
+  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, TAB: 21, ACCOUNT: 22, UPLOAD: 30,
   FORM: 40, TOPIC: 50, COVER: 60, SUBMIT: 70, VERIFY: 80, INTERNAL: 90,
 }
+
+// 账号锁定：默认关闭（CFG.accounts.enforce=false），开启后账号不符就不进填表流程。
+const ACC = CFG.accounts || { enforce: false, names: [], id: null }
 
 let TASK = null
 const t0 = Date.now()
@@ -292,6 +295,52 @@ async function clickByText(text) {
   return 'clicked'
 }
 
+// ---------- 账号锁定（防发错号） ----------
+
+// 视频号助手页面不显示昵称：昵称只在「切换视频号」弹层的 DOM 里，弹层没挂载时读不到。
+// 所以主判据用 localStorage.finder_username 指纹（登录哪个视频号就是哪个 v2_…@finder），
+// 弹层昵称能读到就当第二信号。两者都拿不到时按「读不到」处理，不冒进发布。
+async function checkAccount() {
+  let got = null
+  try {
+    got = await js(`(() => {
+      let finder = ''
+      try { finder = localStorage.getItem('finder_username') || '' } catch (e) {}
+      const nicks = Array.from(document.querySelectorAll('.user-nickname'))
+        .map(e => (e.textContent || '').trim()).filter(Boolean)
+      return { finder, nicks }
+    })()`)
+  } catch (e) {
+    got = null
+  }
+  const actual = got || { finder: '', nicks: [] }
+  const want = ACC.names || []
+  const label = actual.nicks[0] || (actual.finder ? '指纹 ' + actual.finder.slice(0, 16) + '…' : '未读到')
+
+  if (!ACC.enforce) {
+    log('账号（未锁定，仅提示）: ' + label)
+    return
+  }
+  if (ACC.id ? actual.finder === ACC.id : (want.length ? actual.nicks.some(n => want.includes(n)) : false)) {
+    log('账号锁定：通过（' + label + '）')
+    return
+  }
+  if (!actual.finder && !actual.nicks.length) {
+    await fail('account', 'E_ACCOUNT_UNREADABLE', EXIT.ACCOUNT,
+      '账号锁定已开启，但读不到当前视频号身份（localStorage 指纹与昵称都为空）',
+      { url: (await pageInfo()).url },
+      ['先确认窗口里已登录视频号助手（登录页不会有指纹）',
+       '重跑一次：首屏刚加载时指纹可能还没写入',
+       '要临时放行：ACCOUNT_ENFORCE=0 重跑，或把 config.json 的 accounts.enforce 改为 false'])
+  }
+  await fail('account', 'E_ACCOUNT_MISMATCH', EXIT.ACCOUNT,
+    '视频号账号与本地配置不符：期望「' + (want.join(' / ') || ACC.id || '未配置') + '」，实际「' + label + '」',
+    { expect: { names: want, id: ACC.id }, actual },
+    ['在 ego 窗口里切到正确的视频号（左下角头像 → 切换视频号）再重跑',
+     '或临时放行：ACCOUNT_ENFORCE=0 ... bash release.sh',
+     '确认要换号：更新 config.json 的 accounts.ids.channels 为新账号指纹'])
+}
+
 // ---------- 主流程 ----------
 
 async function main() {
@@ -321,6 +370,9 @@ async function main() {
        '登录是用户手动操作，会触发 task space 接管，属正常',
        '用户回复 continue 后重跑；若旧空间仍占着，用 SPACE_ID=' + (TASK ? TASK.id : '<id>') + ' 复用'])
   }
+
+  // 登录态 OK 之后、动任何表单之前先校验账号，发错号比多花几秒糟得多
+  await checkAccount()
 
   const ready = await shadow(`
     return { url: location.href, hasWujie: true }

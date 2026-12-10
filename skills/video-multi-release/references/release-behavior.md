@@ -17,6 +17,26 @@
 每个平台执行后，向实际上传文件目录追加 `publish_log.jsonl`，记录模式、状态、退出码、
 URL 和实际文件哈希。该记录不把 stage／draft 当成 published，也不替代后台作品核验。
 
+## v1.8：账号锁定（防发错号）
+
+登录态确认之后、上传与填表之前，三个 `.mjs` 各跑一次 `checkAccount()`。判定顺序：
+
+| 状态 | 行为 |
+|---|---|
+| `accounts.enforce` 为假（默认） | 只 `log('账号（未锁定，仅提示）: …')`，不拦 |
+| 配了 `accounts.ids.<平台>` | 按指纹判：视频号 `localStorage.finder_username`、抖音 `user.uid`／`sec_uid`；不符即 `E_ACCOUNT_MISMATCH`（exit 22） |
+| 没配指纹 | 按昵称判：小红书 `.name-box`；视频号 `.user-nickname`（常常没挂载）；抖音 `user/info` 的 `user.nickname` |
+| 昵称与指纹都读不到 | `E_ACCOUNT_UNREADABLE`（exit 22），不冒进发布 |
+
+失败发生在**上传之前**，所以不会在平台上留下半成品或要手工删的作品；现场空间照旧保留，切号后可直接 `SPACE_ID` 复用。
+
+`release.sh` 每次都会打印 `账号锁定: 开/关（期望 …）`，一眼能看出这次跑是不是受锁定约束。
+环境变量 `ACCOUNT_ENFORCE` / `ACCOUNT_EXPECT` / `ACCOUNT_ID` 覆盖配置文件，只影响本次进程。
+
+视频号这一项不能靠昵称：助手页 DOM 不渲染昵称，昵称只存在于「切换视频号」弹层里，弹层未挂载时读不到，
+所以主判据用 `localStorage.finder_username`（切换视频号会改写它）。抖音反之——页面顶栏只有头像图，
+昵称要么走 `user/info` 接口，要么就没有。
+
 ## v1.5：压缩闭环、抖音双封面与现场续跑
 
 2026-12-07 三平台发布实录后的修复，全部落在本文件后续各节：

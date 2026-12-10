@@ -6,11 +6,28 @@ its clean-frame composite. It does not transcribe speech or judge semantic fit.
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
 
 from production_common import file_hash, probe, read_json, run, write_json
+
+# 平台画面内 UI 锚点实测表：字幕档位的唯一真源。质检不再拿"回执自己写的档位"
+# 当门槛（那是自证），而是拿这张独立表比对，档位漂移与悬空都能拦住。
+ANCHORS_PATH = Path(__file__).resolve().parent.parent / 'references/platform-ui-anchors.json'
+
+
+def anchors():
+    return read_json(ANCHORS_PATH, {})
+
+
+def platform_spec(platform):
+    return (anchors().get('platforms') or {}).get(platform or '', {}) if platform else {}
+
+
+def min_check_enabled():
+    return os.environ.get('SUBTITLE_MIN_CHECK', '1').strip().lower() not in ('0', 'false', 'no', 'off')
 
 
 def intervals(log, kind, duration):
@@ -177,6 +194,22 @@ def check(video, timeline_path, report_path, receipt_path=None, target=None,
             errors.append('missing_or_changed_clean_reference')
         checks['subtitles'] = {'segments': [], 'samples': [], 'limitations':
             'Text/time coverage and one rendered midpoint sample per cue; no ASR/OCR or frame-by-frame semantic guarantee.'}
+        # 门槛来源：锚点表，不是回执。回执档位只用来核对"有没有按锚点表烧"。
+        platform = receipt.get('platform') or 'custom'
+        spec = platform_spec(platform)
+        receipt_edge = float(receipt.get('bottom_edge', 0.82))
+        anchor_edge = spec.get('bottom_edge')
+        max_bottom = float(spec.get('max_bottom') or (receipt_edge + 0.02))
+        min_bottom = float(spec.get('min_bottom') or 0)
+        checks['subtitles']['platform_anchor'] = {
+            'platform': platform, 'receipt_bottom_edge': receipt_edge,
+            'anchor_bottom_edge': anchor_edge, 'max_bottom': max_bottom,
+            'min_bottom': min_bottom, 'min_check': min_check_enabled(),
+            'anchors_version': anchors().get('version')}
+        if anchor_edge is not None and abs(receipt_edge - float(anchor_edge)) > 0.02:
+            errors.append('subtitle_edge_off_anchor')
+        if receipt_edge > max_bottom + 0.001:
+            errors.append('subtitle_edge_out_of_range')
         for clip in timeline['clips']:
             selected = sorted((c for c in cues if c.get('segment_id') == clip['id']), key=lambda c: c['start'])
             interval = (clip['start'], clip['start'] + clip['audio_dur'])
@@ -195,10 +228,13 @@ def check(video, timeline_path, report_path, receipt_path=None, target=None,
                 x, y, w, h = cue['bbox']
                 if not (0 <= x < x+w <= vs[0]['width'] and 0 <= y < y+h <= vs[0]['height']):
                     raise ValueError('subtitle_outside_frame')
-                # 平台 UI 硬门槛：小红书/抖音底部约 20% 有标题/作者/导航，
-                # 字幕底边越过 0.78 就会跟系统文字叠在一起，直接判失败。
-                if (y + h) / vs[0]['height'] > 0.78:
+                # 两条硬门槛都查锚点表：越过 max_bottom 是与系统 UI 叠字，
+                # 高于 min_bottom 是悬在画面中部（0.70 那类返工）。
+                bottom_ratio = (y + h) / vs[0]['height']
+                if bottom_ratio > max_bottom + 0.001:
                     raise ValueError('subtitle_in_platform_ui_zone')
+                if min_bottom and min_check_enabled() and bottom_ratio < min_bottom - 0.001:
+                    raise ValueError('subtitle_above_content_zone')
                 if file_hash(cue['overlay']) != cue['overlay_sha256']:
                     raise ValueError('subtitle_overlay_changed')
                 if clean_valid:

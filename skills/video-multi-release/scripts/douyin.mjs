@@ -19,9 +19,12 @@ if (!CFG) {
 }
 
 const EXIT = {
-  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, UPLOAD: 30,
+  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, ACCOUNT: 22, UPLOAD: 30,
   FORM: 40, TOPIC: 50, COVER: 60, SUBMIT: 70, HUMAN: 75, VERIFY: 80, INTERNAL: 90,
 }
+
+// 账号锁定：默认关闭（CFG.accounts.enforce=false），开启后账号不符就不进填表流程。
+const ACC = CFG.accounts || { enforce: false, names: [], id: null }
 
 let TASK = null
 const t0 = Date.now()
@@ -261,6 +264,54 @@ async function readWorkCount() {
   } catch (e) { return null }
 }
 
+// ---------- 账号锁定（防发错号） ----------
+
+// 抖音创作者中心顶栏只渲染头像图，DOM 里没有昵称文本（2026-12-10 实测），
+// 所以直接问自家的用户信息接口：/web/api/media/user/info/ → user.nickname / uid / sec_uid。
+// 该接口用页面已有 cookie，不需要额外凭据；读不到就按「读不到」处理。
+async function checkAccount() {
+  let got = null
+  try {
+    got = await js(`(async () => {
+      try {
+        const r = await fetch('https://creator.douyin.com/web/api/media/user/info/', { credentials: 'include' })
+        const j = await r.json()
+        const u = (j && j.user) || {}
+        return { nick: u.nickname || '', uid: u.uid || '', sec: u.sec_uid || '' }
+      } catch (e) { return { err: String(e && e.message || e) } }
+    })()`)
+  } catch (e) {
+    got = null
+  }
+  const actual = got || {}
+  const want = ACC.names || []
+  const idOk = ACC.id ? [actual.uid, actual.sec].filter(Boolean).includes(ACC.id) : null
+  const label = actual.nick || (actual.uid ? 'uid ' + actual.uid : '未读到')
+
+  if (!ACC.enforce) {
+    log('账号（未锁定，仅提示）: ' + label)
+    return
+  }
+  if (idOk === true || (idOk === null && actual.nick && want.includes(actual.nick))) {
+    log('账号锁定：通过（' + label + '）')
+    return
+  }
+  if (!actual.nick) {
+    await fail('account', 'E_ACCOUNT_UNREADABLE', EXIT.ACCOUNT,
+      '账号锁定已开启，但读不到抖音账号信息（user/info 接口没返回昵称）',
+      { url: (await pageInfo()).url, err: actual.err || null },
+      ['确认窗口里已登录抖音创作者中心',
+       '接口可能改版：改 douyin.mjs 里 checkAccount 的 URL 或字段',
+       '要临时放行：ACCOUNT_ENFORCE=0 重跑，或把 config.json 的 accounts.enforce 改为 false'])
+  }
+  await fail('account', 'E_ACCOUNT_MISMATCH', EXIT.ACCOUNT,
+    '抖音账号与本地配置不符：期望「' + (want.join(' / ') || ACC.id || '未配置') + '」，实际「' + label + '」',
+    { expect: { names: want, id: ACC.id }, actual },
+    ['在 ego 窗口里切到正确的抖音号再重跑（本地配置 accounts.expected.douyin）',
+     '或临时放行：ACCOUNT_ENFORCE=0 ... bash release.sh',
+     '确认要换号：更新 config.json 的 accounts.expected.douyin'])
+}
+
 async function main() {
   log('开始，模式=' + CFG.mode)
 
@@ -285,6 +336,9 @@ async function main() {
        '登录是用户操作，会触发 task space 接管',
        '用户回复 continue 后 claimTaskSpace(' + TASK.id + ') 接管再重跑'])
   }
+
+  // 登录态 OK 之后、上传/填表之前先校验账号（发错号会留一条要手工删的作品）
+  await checkAccount()
 
   // 发布前抓作品数基线（只在全新流程做；复用现场时已经传完，去 manage 会丢内容）。
   let baselineCount = null
@@ -588,10 +642,29 @@ async function main() {
        '验证完成后在作品列表确认是否发出'])
   }
 
-  const info2 = await pageInfo()
+  let info2 = await pageInfo()
+  if (info2.url.indexOf('post/video') >= 0) {
+    // 选择器点击 / CDP 坐标都可能只是「看上去点到了」：按钮有 class、也可见、日志报成功，
+    // 但 React 侧不触发提交，页面原地不动。2026-12-10 两个路径都失效，换成 DOM
+    // el.click() 一次就跳转了，所以这里补一次兜底重试，别直接判失败。
+    log('发布后未跳转，改用 DOM el.click() 兜底重试一次')
+    const retry = await js(`(() => {
+      const btn = [...document.querySelectorAll('button')].find(function (b) {
+        return (b.innerText || '').trim() === '发布' && b.getBoundingClientRect().width > 0
+      })
+      if (!btn) return 'no_btn'
+      btn.click()
+      return 'clicked'
+    })()`)
+    if (retry === 'clicked') {
+      await wait(6)
+      info2 = await pageInfo()
+      if (info2.url.indexOf('post/video') < 0) log('DOM el.click() 兜底后已跳转: ' + info2.url)
+    }
+  }
   if (info2.url.indexOf('post/video') >= 0) {
     await fail('verify', 'E_PUBLISH_UNCONFIRMED', EXIT.VERIFY,
-      '点了发布但页面没跳转，也没看到验证弹窗', {},
+      '点了发布但页面没跳转（选择器 + 坐标 + DOM 三种点法都试过），也没看到验证弹窗', {},
       ['不要立即重发，先去作品列表确认',
        '接管截图看是否有其他校验提示（封面检测、必填项）'])
   }

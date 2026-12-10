@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.5.1
+version: 1.8.5
 slug: video-multi-release
 displayName: 口播视频制作与多平台发布
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
@@ -38,7 +38,8 @@ python3 scripts/produce.py --project /path/to/project --status
   不把图片运动称为 AI 生成动态镜头，不自动下载模型、更新运行时、切换服务或调用云端 Partner Nodes。
 - `produce.py` 只制作和检查，发布继续用 `release.sh`；现有三平台的登录、人工验证与发布授权边界保留。
 - 新制作默认烧录完整旁白字幕。自动时序按字数分配，也支持人工提供相对时间；不声称是逐字强制对齐。
-- **平台 UI 安全区是硬约束**：小红书/抖音底部约 20–25% 有标题、作者、简介和导航。卡片大字中心 `<=0.54`、烧录字幕底边 `<=0.76h`；段级 `text_pos` 也不能越过上限，质检对越过 `0.78h` 的字幕直接判失败。
+- **平台 UI 安全区是硬约束**：底部 UI 三平台不同（实测首行：小红书 `0.90` 昵称行、抖音 `0.875` 昵称行、视频号详情页 `0.849` 时间码行 / `0.927` 简介）。卡片大字中心 `<=0.54`。烧录字幕按 `references/platform-ui-anchors.json`（**档位与质检门槛的唯一真源**）分档：小红书 `0.82`、抖音 `0.85`、视频号 `0.83`，并受该表 `min_bottom`/`max_bottom` 双向夹（太低压 UI、太高悬空），抖音另按 `max_width_ratio 0.72` 限宽避右侧按钮列。字幕文字**按墨迹在底板里水平和垂直双居中**、底板随文字宽度收窄、不透明度 `120`、标点不出现在行首。小红书旧档 `0.76` 会让字幕悬在画面下部中间（距昵称 213px），`0.82` 收窄到 120px；视频号**不要往上放**——`0.70` 同样悬空。质检拿锚点表比对，不信回执自己写的档位。
+- **三平台字幕位置不同**：主成片 `out/final.mp4` 走小红书档；抖音、视频号用 `subtitle_variants.py` 从 clean 渲染另出 `out/final-douyin.mp4` / `out/final-channels.mp4`，画面与配音不重做，只重烧字幕。
 - `out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
   并抽样核对每条字幕是否真正叠加到成片。报告不代替视觉审美或语义复核。
 - `VERIFY=0` 仅跳过旧音画联系表，不关闭质量检查。生成检查图不等于人工已审阅。
@@ -57,7 +58,8 @@ python3 scripts/produce.py --project /path/to/project --status
 | `production_common.py` | 阶段间共用件：项目路径解析、JSON 读写、文件指纹、子进程调用封装 |
 | `comfy_assets.py` | ComfyUI 模型与工作流盘点、节点参数绑定、图片／视频结果接收、参考图上传 |
 | `render_mixed.py` | 卡片／图片／视频混剪：循环、冻结末帧、长度不足报错、cover／contain |
-| `subtitle_track.py` | 中文旁白字幕：Pillow 光栅化 + FFmpeg 叠加烧录，无需 libass |
+| `subtitle_track.py` | 中文旁白字幕：Pillow 光栅化 + FFmpeg 叠加烧录，无需 libass；档位与限宽从 `platform-ui-anchors.json` 读 |
+| `subtitle_variants.py` | 从 clean 渲染另出抖音／视频号字幕版本，可选 `--qa` 逐版质检，不重做画面与配音 |
 | `quality_check.py` | 成片质检：时长／黑帧／静音／字幕文字与时间覆盖，产出 `out/quality_report.json` |
 | `release_receipt.py` | 发布前的持久化回执：记录已完成阶段与产物指纹，支持中断后从阶段继续 |
 
@@ -193,6 +195,54 @@ MODE=stage \
 ```
 
 先跑 `MODE=stage` 确认内容无误，再跑 `MODE=publish`。
+
+## 账号锁定（防发错号）
+
+**默认关闭。** 关闭时只在日志里打印「当前读到哪个账号」，不做任何拦截。
+开启后，各平台脚本在登录态确认之后、动表单之前核对账号，不符直接失败（`E_ACCOUNT_MISMATCH` / exit 22），
+不会上传、不会发布——发错号的代价是「上线一条要手工删的作品」，比多花两秒贵得多。
+
+配置写在数据目录（不是 skill 目录，升级不会被覆盖）：
+`~/space/skills-data/video-multi-release/config.json`
+
+```json
+{
+  "accounts": {
+    "enforce": true,
+    "expected": {
+      "channels": ["雨夜有心灯", "雨夜心灯"],
+      "xhs": ["雨夜有心灯", "雨夜心灯"],
+      "douyin": ["雨夜有心灯", "雨夜心灯"]
+    },
+    "ids": {
+      "channels": "v2_0600002310...@finder",
+      "douyin": "7703537855096013873"
+    }
+  }
+}
+```
+
+| 键 | 作用 |
+|---|---|
+| `enforce` | 总开关。`false`/缺省 = 不拦；`true` = 拦 |
+| `expected.<平台>` | 允许的账号名（数组，别名都写进去）。`default` 可作三平台共用兜底 |
+| `ids.<平台>` | 账号指纹，可选。视频号填 `localStorage.finder_username`，抖音填 `uid`；填了就按指纹判，比昵称可靠 |
+
+临时覆盖（不用改配置文件）：`ACCOUNT_ENFORCE=1|0`、`ACCOUNT_EXPECT="名1,名2"`（三平台共用）、
+`ACCOUNT_ID="-"`（本次不按指纹判，只按昵称判，调试用）。
+
+**各平台怎么读账号**（2026-12-10 实测，改版时改这里）：
+
+| 平台 | 判据 | 说明 |
+|---|---|---|
+| 视频号 | `localStorage.finder_username` 指纹为主，`.user-nickname` 为辅 | 助手页 DOM 根本不显示昵称，昵称只出现在「切换视频号」弹层里且常常没挂载 |
+| 小红书 | `.name-box` 文本 | 页面里另有 `.name` 是「创作服务平台」，别混用 |
+| 抖音 | `/web/api/media/user/info/` 的 `user.nickname` / `user.uid` | 创作者中心顶栏只渲染头像图，DOM 里没有昵称文本 |
+
+读不到身份时**不猜**：报 `E_ACCOUNT_UNREADABLE`（同为 exit 22），让你先确认登录态或改选择器，
+而不是抱着「大概对」的心态发出去。要放行就 `ACCOUNT_ENFORCE=0`。
+
+多账号用户建议开；只有一个账号、发布前会自己看一眼的，可以不开。
 
 ## 封面：自定义封面 + 竖横双版
 
@@ -517,6 +567,8 @@ references/
 ├── release-behavior.md    发布链路实际行为（体积转码/上传判据/现场复用/汇总/配置键）
 ├── error-handling.md      完整 code↔exit↔step 对照 + 常见故障判断顺序
 ├── card-text-safety.md    卡片叠字定位：全检铁律、confidence 判据、算法根因、text_pos 兜底
+├── platform-ui-anchors.json  平台画面内 UI 锚点实测表：字幕档位/限宽/上下界的唯一真源
+├── subtitle-prompt.md     指针：正文已迁到独立 skill `subtitle-safe-area`
 ├── platform-specs.md      平台规格细节与完整踩坑记录（改选择器/排查 DOM 时才读）
 └── replace-published-video.md  三平台删旧发新的入口与实测坑（只在替换线上内容时读）
 assets/music/
@@ -635,7 +687,9 @@ CANVAS_BG=#0a0806 CANVAS_STOPS='#0b0806,#0a0806,#100c08,#080604' bash .../rebuil
 并会把文字块 clamp 在顶部标签与底部页码之间的安全区。
 **平台安全区再压一层上限**：自动检测、全局 `--text-y-ratio`、段内坐标对象、 `bottom` 枚举
 一律 clamp 到 `y<=0.54`（`gen_cards.py` 的 `PLATFORM_TEXT_Y_MAX`），
-避免把大字送进小红书/抖音的标题与作者区；烧录字幕底边固定在 `0.76h`。
+避免把大字送进平台的标题与作者区；烧录字幕底边按平台分档
+（小红书 `0.82h`、抖音 `0.85h`、视频号 `0.83h`，见 `references/platform-ui-anchors.json`），
+字幕文字按墨迹在底板里双居中、底板随文字宽度收窄并居中，不透明度 `120`（`VIDEO_SUBTITLE_BAR_ALPHA` 可调）。
 细节见 [references/card-text-safety.md](references/card-text-safety.md) 第 7 节。
 `--safe-axis both` 会让自动检测顺便选更空的左/右半边，但卡片间文字左右跳动，
 节奏要求高时建议只用默认 `vertical`。

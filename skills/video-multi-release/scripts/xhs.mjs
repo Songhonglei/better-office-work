@@ -13,9 +13,12 @@ if (!CFG) {
 }
 
 const EXIT = {
-  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, TAB: 21, UPLOAD: 30,
+  OK: 0, PARAM: 10, DEP: 11, SPACE: 12, AUTH: 20, TAB: 21, ACCOUNT: 22, UPLOAD: 30,
   FORM: 40, TOPIC: 50, COVER: 60, SUBMIT: 70, VERIFY: 80, INTERNAL: 90,
 }
+
+// 账号锁定：默认关闭（CFG.accounts.enforce=false），开启后账号不符就不进填表流程。
+const ACC = CFG.accounts || { enforce: false, names: [], id: null }
 
 const SEL = {
   videoInput: 'input[type="file"][accept*=".mp4"]',
@@ -239,6 +242,51 @@ async function acquireSpace(name) {
   }
 }
 
+// ---------- 账号锁定（防发错号） ----------
+
+// 小红书创作服务平台右上角昵称：.name-box（2026-12-10 实测，页面里另有 .name 是「创作服务平台」，别混用）。
+// 读不到昵称时不猜，按「读不到」处理；要指纹可另配 accounts.ids.xhs。
+async function checkAccount() {
+  let got = null
+  try {
+    got = await js(`(() => {
+      const pick = (sel) => { const el = document.querySelector(sel); return el ? (el.textContent || '').trim() : '' }
+      const ls = {}
+      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/user_id|userId|red_id/i.test(k)) ls[k] = String(localStorage.getItem(k) || '') } } catch (e) {}
+      return { nick: pick('.name-box'), ids: ls }
+    })()`)
+  } catch (e) {
+    got = null
+  }
+  const actual = got || { nick: '', ids: {} }
+  const idHit = ACC.id ? Object.values(actual.ids).some(v => v === ACC.id) : null
+  const want = ACC.names || []
+  const label = actual.nick || (ACC.id ? '未读到昵称（按 id 判）' : '未读到')
+
+  if (!ACC.enforce) {
+    log('账号（未锁定，仅提示）: ' + label)
+    return
+  }
+  if (idHit === true || (idHit === null && actual.nick && want.includes(actual.nick))) {
+    log('账号锁定：通过（' + label + '）')
+    return
+  }
+  if (!actual.nick && idHit === null) {
+    await fail('account', 'E_ACCOUNT_UNREADABLE', EXIT.ACCOUNT,
+      '账号锁定已开启，但读不到小红书创作者昵称（.name-box 为空）',
+      { url: (await pageInfo()).url },
+      ['等页面完全加载后重跑（首屏慢时昵称区还没渲染）',
+       '页面改版导致选择器失效：改 xhs.mjs 里 checkAccount 的 .name-box',
+       '要临时放行：ACCOUNT_ENFORCE=0 重跑，或把 config.json 的 accounts.enforce 改为 false'])
+  }
+  await fail('account', 'E_ACCOUNT_MISMATCH', EXIT.ACCOUNT,
+    '小红书账号与本地配置不符：期望「' + (want.join(' / ') || ACC.id || '未配置') + '」，实际「' + label + '」',
+    { expect: { names: want, id: ACC.id }, actual },
+    ['在 ego 窗口里切到正确的账号再重跑（本地配置 accounts.expected.xhs）',
+     '或临时放行：ACCOUNT_ENFORCE=0 ... bash release.sh',
+     '确认要换号：更新 config.json 的 accounts.expected.xhs'])
+}
+
 async function main() {
   log('开始，模式=' + CFG.mode)
 
@@ -260,6 +308,9 @@ async function main() {
     await fail('auth', 'E_AUTH_EXPIRED', EXIT.AUTH, '小红书未登录', { url: info.url },
       ['让用户在 ego-lite 窗口里扫码登录', '回复 continue 后 claimTaskSpace(' + TASK.id + ') 接管再重跑'])
   }
+
+  // 登录态 OK 之后、动任何编辑器之前先校验账号
+  await checkAccount()
 
   if (CFG.finish) {
     const inEditor = await js(`!!document.querySelector('div.tiptap') || !!document.querySelector('[contenteditable="true"]')`)
