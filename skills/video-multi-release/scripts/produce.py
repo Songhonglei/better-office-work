@@ -14,7 +14,7 @@ from render_mixed import render
 from subtitle_track import burn
 
 SCRIPTS = Path(__file__).resolve().parent
-STAGES = ['assets', 'voice', 'cards', 'render', 'mix', 'subtitles', 'qa']
+STAGES = ['assets', 'voice', 'cards', 'covers', 'render', 'mix', 'subtitles', 'qa']
 
 
 def invoke(script, args, project):
@@ -56,6 +56,15 @@ def produce(a):
                         if a.theme:
                             args += ['--theme', a.theme]
                         invoke('gen_cards.py', args, project)
+                elif stage == 'covers':
+                    # 封面独立成步：竖 3:4 + 横 4:3 一次出全，抖音要双封面
+                    args = ['--script', 'voice_script.json', '--out-dir', 'covers',
+                            '--content-type', a.content_type]
+                    if a.images:
+                        args += ['--images', a.images]
+                    if a.theme:
+                        args += ['--theme', a.theme]
+                    invoke('gen_covers.py', args, project)
                 elif stage == 'render':
                     render(project, a.width, a.height, a.fps, a.pre, a.gap, a.tail, a.canvas)
                 elif stage == 'mix':

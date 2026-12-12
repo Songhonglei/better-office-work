@@ -6,7 +6,7 @@ description: >
   发布保留 stage（只准备）、draft（草稿）和 publish 三种模式。
   当用户要做卡片口播或混剪视频、给视频配音，或发布到上述平台时使用。
   前置依赖：ego-browser 已安装且目标平台已登录；ffmpeg；ffprobe。
-version: 1.8.9
+version: 1.8.11
 bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
 python_optional: [PIL]
 metadata:
@@ -44,6 +44,18 @@ python3 scripts/produce.py --project /path/to/project --status
   不透明度 `120`、标点不上行首。**别凭手感往上挪**：小红书 `0.76`/`0.82`、视频号 `0.70` 都会悬在画面中部。
   质检拿锚点表比对，不信回执自己写的档位。
 - **三平台字幕位置不同**：主成片 `out/final.mp4` 走小红书档；抖音、视频号用 `subtitle_variants.py` 从 clean 渲染另出 `out/final-douyin.mp4` / `out/final-channels.mp4`，画面与配音不重做，只重烧字幕。
+- **卡片标题不许压人脸**：顶部大字落在人物头发、额头、头帕上都算不合格（露出眼睛也不行）。
+  生成后跑 `python3 scripts/title_safe_check.py --cards assets --script voice_script.json --sheet /tmp/bands.png`
+  拿可疑排序 + 标题带裁图，再逐张过眼。**修复顺序：上移段级 `text_pos`（0.22→0.19→0.15，下限约 0.14）
+  → 左右换位 → 重出这张图**（构图里写「人物头顶 ≤50–55%、上方只放天空/墙面」）。
+  别用加深遮罩或缩字号硬扛——遮罩会把整张图压暗。判据与实战见
+  `references/card-text-safety.md` 第 5.1 节。
+- **文案红线：不引流、不提其他平台名称。** 标题/正文/话题/署名里都不出现公众号、微信、视频号、
+  小红书、抖音、快手、B 站、知乎、微博、淘宝、YouTube、TikTok 等平台名，也不写「关注公众号」
+  「移步 XX 看全文」这类引导。**三平台共用一份文案时按最严的小红书口径写**：它把「公众号」直接判成
+  「推广其他平台」，笔记会被限制推荐和搜索（实测 2026-12-12）。署名改成「文字改编自「<账号名>」。」
+  即可。`release.sh` 会在发布前扫 TITLE/DESC/TOPICS，命中即 `E_COPY_PLATFORM_NAME` 拦下；
+  确认是误判（如讲解平台本身）才用 `ALLOW_PLATFORM_MENTION=1` 放行。
 - `<project>/out/quality_report.json` 必须通过：时长／目标时长、黑帧、静音、字幕文字与时间覆盖，
   并抽样核对每条字幕是否真正叠加到成片。报告不代替视觉审美或语义复核。
 - `VERIFY=0` 仅跳过旧音画联系表，不关闭质量检查。生成检查图不等于人工已审阅。
@@ -79,7 +91,7 @@ python3 scripts/produce.py --project /path/to/project --status
 | 标题上限 | 20 字 | 短标题 **16 字** | **30 字** |
 | 描述上限 | 1000 字 | 1000 字 | 1000 字 |
 | 话题机制 | 输入 `#` 选词条 | **输入 `#话题名` 自动标签化** | 输入 `#话题名` + **回车** |
-| 封面 | 3:4 单张 | 3:4（默认首帧够用） | 竖 3:4 + 横 4:3 **双封面**（图层式编辑器，脚本已按步骤处理） |
+| 封面 | 竖 3:4 一张 | 竖 3:4 一张（横版会被忽略） | **竖 3:4 + 横 4:3 双封面**（图层式编辑器，脚本已按步骤处理） |
 | 草稿 | `_onSave()` | 「保存草稿」**云端可见** | 「暂存离开」**不可靠，等于没存** |
 | 全自动 | 是 | 是 | 多为是；短信验证概率性触发（命中即 exit 75） |
 
@@ -136,13 +148,24 @@ python3 $SKILL/scripts/gen_cards.py \
   --theme journal --tag "古人情话" --account "@雨夜心灯" \
   --out-dir assets
 
-# 1) 生成配音（分段，按卡片对齐）
+# 1) 生成发布封面（竖 3:4 + 横 4:3 + 备用 16:9，一次出全）
+#    封面是「列表门面」，不是视频里的一帧：文案单写、更大、不压脸。
+#    文案默认取第一段金句；想在 voice_script.json 里写 cover 块就写：
+#      "cover": {"lines": ["上句","下句"], "subtitle": "可选", "image": "...", "image_landscape": "..."}
+python3 $SKILL/scripts/gen_covers.py \
+  --script voice_script.json --mapping map.json \
+  --theme history --tag "历史的另一面" --account "@雨夜心灯" \
+  --out-dir covers
+#    产出：covers/cover_3x4.png(1080x1440) / cover_4x3.png(1440x1080) / cover_16x9.png
+#    发布时不用传 COVER，release.sh 会自动探测；复核图在 covers/_check/covers.png
+
+# 2) 生成配音（分段，按卡片对齐）
 python3 $SKILL/scripts/tts.py \
   --script voice_script.json \
   --preset female \
   --out-dir voice
 
-# 2a) 生成音频驱动的时间轴（分步复跑时才需要）
+# 3a) 生成音频驱动的时间轴（分步复跑时才需要）
 #     默认值与 rebuild.sh 对齐；改这三个值必须同步改 2b 的 PRE/GAP/TAIL，
 #     否则分步跑和一键跑会得到不同时长，音画对齐表就对不上。
 python3 $SKILL/scripts/build_composition.py \
@@ -150,24 +173,24 @@ python3 $SKILL/scripts/build_composition.py \
   --voice-dir voice \
   --pre 0.6 --gap 0.45 --tail 1.5
 
-# 2b) 一键重建：时间轴 + 渲染 + 混音 + 完整字幕 + 质量检查 → out/final.mp4
+# 3b) 一键重建：时间轴 + 渲染 + 混音 + 完整字幕 + 质量检查 → out/final.mp4
 #    （等于下面 3)(4) 两步；改了卡片或配音后重跑它即可，时间轴自动重算）
 bash $SKILL/scripts/rebuild.sh /path/to/project
 #    可选：BGM=/path/to.mp3 PRE=0.6 GAP=0.45 TAIL=1.5 bash rebuild.sh ...
 
-# 3)（rebuild.sh 的分解视图）无声画面（HyperFrames 项目里）
+# 4)（rebuild.sh 的分解视图）无声画面（HyperFrames 项目里）
 #    注意先内联 gsap：build_composition.py 产出的 index.html 引的是外链
 #    assets/vendor/gsap.min.js，只有 rebuild.sh 第 2 步会把它内联进 HTML。
 #    跳过这步直接 render，会命中 SUB_TIMELINE_SCRIPT_FAILURE。
 npx hyperframes@0.9.1 render --output /tmp/silent.mp4
 
-# 4)（rebuild.sh 的分解视图）混音成片
+# 5)（rebuild.sh 的分解视图）混音成片
 python3 $SKILL/scripts/mix_audio.py \
   --silent /tmp/silent.mp4 \
   --bgm "$HOME/space/skills-data/video-multi-release/music/Frost Waltz.mp3" \
   --out out/final.mp4
 
-# 5) 发布
+# 6) 发布
 #    体积超过 MAX_VIDEO_MB（默认 40）会自动转 final_web.mp4 再发，按 TARGET_VIDEO_MB
 #    反推码率、转完复查、超限二次压；MAX_VIDEO_MB=0 关闭。
 #    首帧纯黑且没传 COVER 会强告警。视频号 78MB 原件必超 160 秒，别手工跟它较劲。
@@ -233,20 +256,49 @@ MODE=stage \
 
 多账号用户建议开；只有一个账号、发布前会自己看一眼的，可以不开。
 
-## 封面：自定义封面 + 竖横双版
+## 封面：竖版 + 横版（三平台一次出全）
 
-| 参数 | 说明 | 谁在用 |
+封面是独立环节，**不是从卡片里挑一张**。卡面有页码、有字幕安全区、字号偏小；拿它当封面，
+在列表缩略图里字看不清，抖音的横版封面位还是空的。
+
+```bash
+python3 $SKILL/scripts/gen_covers.py --script voice_script.json --mapping map.json \
+  --theme history --tag "历史的另一面" --account "@雨夜心灯" --out-dir covers
+```
+
+| 文件 | 尺寸 | 谁用 |
 |---|---|---|
-| `COVER` | 竖版 3:4 封面 | 三平台通用；抖音会连同横版设成双封面 |
-| `COVER_HORIZONTAL` | 横版封面（抖音实测 4:3） | 留空时自动探测 `VIDEO` 同目录的 `../assets/card_01_h.png` |
-| — | 都不传则用平台自动截帧 | 全部 |
+| `covers/cover_3x4.png` | 1080×1440 | 小红书笔记封面、视频号封面、抖音**竖版**封面 |
+| `covers/cover_4x3.png` | 1440×1080 | 抖音**横版**封面（实测 4:3，不是 16:9） |
+| `covers/cover_16x9.png` | 1920×1080 | 备用：分享卡预览、公众号头图、网页 og:image |
 
-生成横版：`gen_cards.py ... --cover-h` → `assets/card_01_h.png`（1920x1080）。
+**文案优先取 `voice_script.json` 的 `cover` 块**，没有就用第一段金句：
 
-三件容易搞错的事：**视频号只有一个 3:4 封面**，`COVER_HORIZONTAL` 会被忽略并打提示；
-**抖音封面编辑器是图层式**，脚本按「投横图 → 切竖 tab → 投竖图 → 文字定位完成 → 校验面板关闭」处理，
-只传 `COVER` 时横竖共用一张；**封面设置失败不中断发布**（降级为平台自动封面），
-但发布前自检明确报「封面检测未通过」会拦下来（`E_PRECHECK_FAILED`），用 `FINISH=1` 补封面再发。
+```json
+"cover": {
+  "lines": ["一个男人还没咽气", "另一个住进了他家"],
+  "subtitle": "收继婚的故事",          // 可选
+  "image": "images_v2/图01.png",       // 可选，默认取 mapping 第一段的图
+  "image_landscape": "images_v2/图07.png"  // 可选，横版单独用图
+}
+```
+
+三件必须知道的事：
+
+1. **竖版和横版的文字位置不一样，脚本按尺寸分别定**。竖版 3:4 放上部（0.28 起，覆盖天空/墙面）；
+   横版 4:3 / 16:9 放下部（0.74）——竖构图裁成横版后人物头部会被推到画面上沿，标题放上面必压脸。
+   自动留白检测只在竖版的**上半部**范围内采信，检测到中部/下部直接不采信并告警。
+2. **横版最好单独给一张图**（`image_landscape`）。竖构图裁 16:9 会同时切掉天空和地面，
+   只剩人物胸口，字只能压在身体上。有横构图素材就给它。
+3. **发布不用传 COVER**：`release.sh` 自动探测 `covers/cover_3x4.png` 与 `covers/cover_4x3.png`
+   （找不到再退回旧的 `assets/card_01.png` / `card_01_h.png`）。项目根是向上找
+   `voice_script.json` 定的，`VIDEO` 在 `out/` 还是 `out/pub/xhs/` 都行。
+   显式传 `COVER` / `COVER_HORIZONTAL` 仍然优先。
+
+其余边界：**视频号只有一个 3:4 封面**，`COVER_HORIZONTAL` 传了也会被忽略并打提示；
+**抖音封面编辑器是图层式**，脚本按「投横图 → 切竖 tab → 投竖图 → 文字定位完成 → 校验面板关闭」处理；
+**封面设置失败不中断发布**（降级为平台自动封面），但发布前自检报「封面检测未通过」
+会拦下来（`E_PRECHECK_FAILED`），用 `FINISH=1` 补封面再发。
 
 ## 热点话题：自动关联
 
@@ -394,9 +446,11 @@ scripts/
 ├── subtitle_variants.py   从 clean 渲染另出抖音/视频号字幕版，可选 --qa 逐版质检
 ├── quality_check.py       成片质检 → <project>/out/quality_report.json
 ├── release_receipt.py     发布前回执：记录已完成阶段与产物指纹，支持中断续跑
-├── gen_cards.py           批量生成卡片（含 --cover-h；古风主题/字体透传/自动留白定位）
+├── gen_cards.py           批量生成卡片（古风主题/字体透传/自动留白定位）
+├── gen_covers.py          发布封面一步出全：竖 3:4 + 横 4:3 + 备用 16:9，含复核图
 ├── find_safe_area.py      自动留白检测（ffmpeg 灰度滑窗 + 置信度，找适合叠字的暗部）
 ├── cards_contact_sheet.py 卡片全检联系表（强制逐张目视复核，禁止抽样）
+├── title_safe_check.py    标题带预检：细节密度/肤色代理信号排可疑卡片，拼标题带复核图
 ├── estimate.py            TTS 前时长预估（字/秒 → 需砍多少字）
 ├── verify_sync.py         按时间轴抽帧，生成音画同步联系表
 ├── hot_topics.py          抖音热榜拉取 + 描述相关度筛选（HOT_TOPICS=auto）

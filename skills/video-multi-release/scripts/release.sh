@@ -34,10 +34,11 @@ DESC="${DESC:-}"
 TOPICS="${TOPICS:-}"
 COVER="${COVER:-}"
 COVER_HORIZONTAL="${COVER_HORIZONTAL:-}"
-# 封面（可选）：
-#   COVER —— 竖版(3:4)封面图路径，三个平台通用（抖音为尽力而为，失败只告警）
-#   COVER_HORIZONTAL —— 横版(16:9)封面；留空时若 assets/card_01_h.png 存在则自动用作横屏封面
-#     （该文件由 gen_cards.py --cover-h 生成，不是 --ratio horizontal）
+# 封面（可选，推荐用 gen_covers.py 一次出全）：
+#   COVER —— 竖版(3:4)封面；留空时自动探测 <project>/covers/cover_3x4.png
+#   COVER_HORIZONTAL —— 横版封面，抖音实测 4:3；留空时自动探测
+#     <project>/covers/cover_4x3.png，再退回旧的 assets/card_01_h.png
+#   两个都留空且没有 covers/ 时，三平台用自动截帧（首帧纯黑会强告警）
 # 热点话题（可选）：
 #   HOT_TOPICS=auto —— 拉抖音热榜按 DESC 相关度自动挑（最多 HOT_TOPICS_MAX 个，默认 2）
 #   HOT_TOPICS="词1,词2" —— 手动指定热点话题；留空则不关联热点
@@ -107,6 +108,19 @@ python3 "$SCRIPTS_DIR/release_receipt.py" "${QA_ARGS[@]}" \
   "视频号短标题最多 16 字，抖音标题最多 30 字" \
   "脚本会按平台自动截断并提示"
 
+# 文案红线：不引流、不提其他平台名称。
+# 小红书把「公众号」直接判成「推广其他平台」→ 限制推荐和搜索（2026-12-12 实测）；
+# 三平台共用一份文案时按最严口径写，所以在浏览器动作之前就拦下来。
+COPY_HAYSTACK="$(printf '%s\n%s\n%s\n' "$TITLE" "$DESC" "$TOPICS")"
+PLATFORM_NAME_RE='(公众号|微信|视频号|小红书|抖音|快手|哔哩哔哩|B站|知乎|微博|淘宝|京东|拼多多|YouTube|TikTok|Instagram|Facebook)'
+if [ "${ALLOW_PLATFORM_MENTION:-0}" != "1" ] && printf '%s' "$COPY_HAYSTACK" | grep -qE "$PLATFORM_NAME_RE"; then
+  HIT="$(printf '%s' "$COPY_HAYSTACK" | grep -oE "$PLATFORM_NAME_RE" | sort -u | paste -sd' ' -)"
+  usage_fail "E_COPY_PLATFORM_NAME" "文案里出现了其他平台名称: $HIT" \
+    "去掉平台名和引流话术（如「关注公众号」「移步 XX」）——小红书会判「推广其他平台」并限制推荐" \
+    "署名改成「文字改编自「账号名」。」即可，不要带「公众号」" \
+    "确认是误判（内容本身就在讲这个平台）才设 ALLOW_PLATFORM_MENTION=1 放行"
+fi
+
 case "$MODE" in
   stage|draft|publish) ;;
   *) usage_fail "E_PARAM_MODE" "MODE 只能是 stage / draft / publish，当前: $MODE" \
@@ -135,6 +149,32 @@ for p in "${PLATFORM_ARRAY[@]}"; do
     *) usage_fail "E_UNKNOWN_PLATFORM" "未知平台: $p" "可选: douyin / channels / xhs" ;;
   esac
 done
+
+# ── 封面自动探测：gen_covers.py 的 covers/ 优先，退回旧的 assets/card_01*.png ──
+# 抖音要「竖 3:4 + 横 4:3」两张，视频号/小红书只用竖版；都不传就是平台自动截帧。
+# 项目根不能按 dirname(VIDEO)/.. 猜：VIDEO 可能在 out/ 也可能在 out/pub/xhs/，
+# 一律向上找到含 voice_script.json 或 covers/ 的那一层。
+find_project_root() {
+  local d
+  d="$(cd "$(dirname "$1")" 2>/dev/null && pwd || true)"
+  [ -n "$d" ] || return 0
+  local i
+  for i in 0 1 2 3 4; do
+    if [ -f "$d/voice_script.json" ] || [ -d "$d/covers" ]; then
+      echo "$d"
+      return 0
+    fi
+    d="$(dirname "$d")"
+  done
+}
+PROJECT_ROOT=""
+if [ -n "$VIDEO" ]; then
+  PROJECT_ROOT="$(find_project_root "$VIDEO")"
+fi
+if [ -z "$COVER" ] && [ -n "$PROJECT_ROOT" ] && [ -f "$PROJECT_ROOT/covers/cover_3x4.png" ]; then
+  COVER="$PROJECT_ROOT/covers/cover_3x4.png"
+  echo "  竖版封面(自动探测): $COVER"
+fi
 
 # 封面三平台通用；抖音是「尽力而为」，失败只告警不阻断（douyin.mjs setDouyinCover）
 if [ -n "$COVER" ]; then
@@ -357,11 +397,17 @@ print(json.dumps([{'word': w.strip(), 'hot': 0, 'score': 0} for w in sys.argv[1]
   echo "  热点话题: $HOT_JSON"
 fi
 
-# ── 横屏封面自动探测：video 同目录的 card_01_h.png（gen_cards.py --cover-h 产物）──
+# ── 横版封面自动探测：covers/cover_4x3.png（gen_covers.py 产物）> assets/card_01_h.png ──
 COVER_H="$COVER_HORIZONTAL"
-if [ -z "$COVER_H" ] && [ -n "$VIDEO" ]; then
-  CAND="$(dirname "$VIDEO")/../assets/card_01_h.png"
-  [ -f "$CAND" ] && COVER_H="$CAND"
+if [ -z "$COVER_H" ] && [ -n "$PROJECT_ROOT" ]; then
+  for CAND in "$PROJECT_ROOT/covers/cover_4x3.png" \
+              "$PROJECT_ROOT/assets/card_01_h.png"; do
+    if [ -f "$CAND" ]; then
+      COVER_H="$CAND"
+      echo "  横版封面(自动探测): $COVER_H"
+      break
+    fi
+  done
 fi
 
 SUMMARY=""
