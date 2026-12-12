@@ -8,6 +8,7 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from lib.documentary_assets import preview_image, project_path, video_fit_filter
+from lib.documentary_sharpness import check_sharpness
 
 
 MIN_TITLE_SECONDS = 3
@@ -168,7 +169,12 @@ def _repeat_check(project, timeline):
             "sampled_shots": len(available), "skipped_short_shots": skipped, "errors": errors, "findings": findings}
 
 
-def check_edit(project, timeline):
+def check_edit(project, timeline, *, sharpness_evidence=None):
     titles = _title_check(timeline)
+    locks = [{"shot_id": shot["id"], **entry, "first_frame": shot["at_frame"] + entry["first_frame"],
+              "end_frame": shot["at_frame"] + entry["end_frame"]}
+             for shot in timeline["shots"] for entry in shot.get("action_locks", [])]
     return {"status": "fail" if titles["issues"] else "pass", "titles": titles,
-            "picture_repeats": _repeat_check(project, timeline)}
+            "action_locks": {"status": "declared" if locks else "not_declared", "ranges": locks},
+            "picture_repeats": _repeat_check(project, timeline),
+            "local_sharpness": check_sharpness(project, timeline, sharpness_evidence)}

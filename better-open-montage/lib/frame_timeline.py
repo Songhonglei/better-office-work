@@ -74,13 +74,55 @@ def compile_timeline(project, plan, subtitles=None):
             raise ValueError(f"{ident}: still images do not have a source-in time")
         crop = row.get("crop", {"mode": "contain"})
         picture_geometry((width, height), (width, height), crop)
+        regions = row.get("sharpness_regions", [])
+        if not isinstance(regions, list):
+            raise ValueError(f"{ident}: sharpness_regions must be a list")
+        checked_regions = []
+        if regions:
+            from lib.documentary_sharpness import checked_box
+
+            region_ids = set()
+            for region in regions:
+                name = region.get("id") if isinstance(region, dict) else None
+                if not isinstance(name, str) or not name.strip() or name in region_ids:
+                    raise ValueError(f"{ident}: sharpness regions require unique IDs")
+                region_ids.add(name)
+                checked_regions.append({"id": name, "box": list(checked_box(region.get("box")))})
         shots.append({"id": ident, "source": str(source.relative_to(project)), "at_frame": start,
                       "source_in_ms": source_in, "asset_id": row.get("asset_id"), "crop": crop,
-                      "still": still, "hold_last_frame": row.get("hold_last_frame") is True})
+                      "still": still, "hold_last_frame": row.get("hold_last_frame") is True,
+                      **({"sharpness_regions": checked_regions} if checked_regions else {})})
     if not shots:
         raise ValueError("Supply at least one timeline shot")
     for i, shot in enumerate(shots):
         shot["end_frame"] = shots[i + 1]["at_frame"] if i + 1 < len(shots) else total
+    for row, shot in zip(plan["shots"], shots, strict=True):
+        for field in ("action_locks", "sharpness_focus"):
+            windows = row.get(field, [])
+            if not isinstance(windows, list):
+                raise ValueError(f"{shot['id']}: {field} must be a list")
+            if not windows:
+                continue
+            if shot["still"]:
+                raise ValueError(f"{shot['id']}: {field} requires a video")
+            from lib.documentary_sharpness import checked_box
+
+            checked = []
+            seen = set()
+            span = shot["end_frame"] - shot["at_frame"]
+            for window in windows:
+                name = window.get("id") if isinstance(window, dict) else None
+                if not isinstance(name, str) or not name.strip() or name in seen:
+                    raise ValueError(f"{shot['id']}: {field} requires unique window IDs")
+                seen.add(name)
+                first, end = window.get("first_frame"), window.get("end_frame")
+                if any(type(v) is not int for v in (first, end)) or not 0 <= first < end <= span:
+                    raise ValueError(f"{shot['id']}: {field} must use shot-relative frames inside the shot")
+                item = {"id": name, "first_frame": first, "end_frame": end}
+                if field == "action_locks" and "box" in window:
+                    item["box"] = list(checked_box(window["box"]))
+                checked.append(item)
+            shot[field] = checked
     title_timing = {"title_cues": plan["title_cues"]} if "title_cues" in plan else {}
     return {"width": width, "height": height, "fps": fps, "duration_frames": total, "shots": shots, "cues": cues,
             **title_timing}
@@ -148,24 +190,32 @@ def _caption_image(path, text, font_path, size):
     canvas.save(path)
 
 
-def _render_shot(source, shot, fps, size, captions, font, output, work):
-    frames = shot["end_frame"] - shot["at_frame"]
+def shot_picture_input(source, shot, fps, size, work):
+    """Normalize the selected picture before subtitle or repair filters."""
     width, height = size
-    command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-filter_complex_threads", "1"]
+    picture_input = []
     if shot["still"]:
         still = work / "still.png"
         with Image.open(source) as image:
             preview_image(ImageOps.exif_transpose(image).convert("RGB"), size, shot["crop"]).save(still)
-        command += ["-loop", "1", "-framerate", str(fps), "-i", str(still)]
+        picture_input += ["-loop", "1", "-framerate", str(fps), "-i", str(still)]
         fit = ""
     else:
         if shot["source_in_ms"]:
-            command += ["-ss", str(shot["source_in_ms"] / 1000)]
-        command += ["-i", str(source)]
+            picture_input += ["-ss", str(shot["source_in_ms"] / 1000)]
+        picture_input += ["-i", str(source)]
         fit = video_fit_filter(width, height, shot["crop"])
+    frames = shot["end_frame"] - shot["at_frame"]
     hold = f",tpad=stop_mode=clone:stop_duration={frames / fps:.9f}" if shot["hold_last_frame"] else ""
     matrix = "scale=in_color_matrix=auto:out_color_matrix=bt709,"
-    filters = [f"[0:v]setpts=PTS-STARTPTS,{fit}{matrix}setsar=1,fps={fps},format=yuv420p{hold}[base]"]
+    return picture_input, f"[0:v]setpts=PTS-STARTPTS,{fit}{matrix}setsar=1,fps={fps},format=yuv420p{hold}[base]"
+
+
+def _render_shot(source, shot, fps, size, captions, font, output, work):
+    frames = shot["end_frame"] - shot["at_frame"]
+    picture_input, picture_filter = shot_picture_input(source, shot, fps, size, work)
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-y", "-filter_complex_threads", "1", *picture_input]
+    filters = [picture_filter]
     label = "base"
     for index, (start, end, caption) in enumerate(captions, 1):
         overlay = work / f"caption-{index}.png"
@@ -178,7 +228,7 @@ def _render_shot(source, shot, fps, size, captions, font, output, work):
                 "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv",
                 "-video_track_timescale", str(fps * 1000), str(output)]
     _run(command)
-    if not _count_matches(output, frames, width, height, fps):
+    if not _count_matches(output, frames, *size, fps):
         raise ValueError(f"{shot['id']}: source is too short or cannot produce {frames} whole frames")
 
 

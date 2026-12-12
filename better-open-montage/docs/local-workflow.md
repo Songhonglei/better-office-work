@@ -277,6 +277,40 @@ python scripts/documentary.py preflight --project "$PROJECT" --manifest "$ASSET_
 
 - **画面重复**。`picture_repeats` 按成片实际采用的源入点、剪辑区间和裁切抽帧。连续约 0.8 秒的画面匹配会列出两个镜头 ID 和成片时间码，素材改名、重新编码或截取不同区间后仍可比对。导演根据报告保留有意的回闪和蒙太奇呼应，并替换无意重复。报告会注明跳过的短镜头和解码失败，需要时逐条看片。
 - **标题停留**。在帧计划的 `title_cues` 中记录每个角标、城市名或章节标题的 `id`、`text`、`first_frame`、`fade_from_frame` 和 `end_frame`。帧号使用全片时间轴。`first_frame` 是完整显示的首帧，`fade_from_frame` 是淡出起点，`end_frame` 是标题消失后的边界。无淡出时后两者相同。完整显示不足 3 秒会阻止导出。连续显示的标题可以跨镜头。只有确认全片无标题时才使用空数组。旧项目缺少时序会显示 `unverified`，已烧在素材里的标题需从制作时序或看片补录。
+- **局部清晰度**。`local_sharpness` 按选用的源入点和裁切抽帧，常规抽样通常每秒 4 帧，每镜头最多 160 个常规样本。在 macOS 用 Apple Vision 逐脸检测，并在相邻帧关联脸框。通用区域比较同一镜头里构图相近的画面。可在镜头中填写 `sharpness_regions: [{"id":"letter","box":[0.2,0.3,0.7,0.6]}]`，用成片的归一化左、上、右、下坐标标出必须看清的区域。报告列出持续偏软和人脸跟踪中断，另记太小或缺乏纹理的采样数。正常远景和虚化结合看片判断。缺少 Vision 时，网格和手动区域仍可用，报告会记录人脸检查的覆盖缺口。
+- **首尾和转头区间**。每条视频镜头的前后半秒逐帧取样。填写 `sharpness_focus: [{"id":"head-turn","first_frame":13,"end_frame":32}]` 可增加转头等区间。这里用镜头内相对帧号，包含首帧、排除结束帧。报告的 `dense_coverage` 显示每区间的成片帧号、取样数和检到脸的帧数，`sampling: "dense"` 标记短时清晰度提示。已跟踪的人脸使用同一条轨迹的清楚帧作比较。可配合手动区域检查侧脸和眼部细节。
+- **关键动作锁帧**。在镜头填写 `action_locks: [{"id":"bag-lift-turn","first_frame":20,"end_frame":94,"box":[0.22,0.04,0.92,0.94]}]`。区间同样使用镜头相对帧号，`box` 可选，建议圈住手、包带和人物侧脸。预检报告记录锁定区间。试片替换和局部锐化在预览、应用时都会比较原片对应帧，检查缺失动作、可分辨的错帧和构图变化。校验基于低分辨率画面结构，仍需看片确认手部、包带等细节。
+
+预检加 `--sharpness-evidence artifacts/sharpness-frames` 可保存带框全景和原输出尺寸局部图。检查报告中标为 `repairable` 的轻度软焦候选后，生成待确认预览。
+
+```bash
+python scripts/documentary.py sharpness-preview --project "$PROJECT" \
+  --plan "$FRAME_PLAN" --manifest "$ASSET_MANIFEST" --subtitles "$SRT" \
+  --from-report "$PROJECT/artifacts/documentary-preflight.json" --finding "$FINDING" \
+  --review-dir artifacts/sharpness-candidate
+```
+
+请用户查看候选素材与 `comparison.png`，明确确认具体方案后再执行下列命令。`CONFIRM` 是所选预览的确认码。确认码绑定帧计划、原素材、对比图和候选文件。轻度修复使用带羽化的局部锐化，严重失焦、持续移动的人脸和跟踪中断交给看片剪辑。修复本身只作用于该区域与区间。
+
+已有超分、重生成或剪入点调整的试片时，用以下命令制作带接缝的并排预览。两个帧号使用全片时间轴。试片须用计划分辨率与帧率，帧数等于所选区间的长度。审批文件的 `application_scope` 记录实际应用区间、镜头边界和预览上下文。短试片扩到更长区间需要生成对应长度的试片并重新确认。
+
+```bash
+python scripts/documentary.py picture-preview --project "$PROJECT" \
+  --plan "$FRAME_PLAN" --manifest "$ASSET_MANIFEST" --subtitles "$SRT" \
+  --shot metro --candidate assets/video/metro-trial.mp4 \
+  --first-frame 4909 --end-frame 4999 --review-dir artifacts/metro-trial-review
+```
+
+左侧为原画面，右侧为候选。查看 `comparison.mp4` 后，沿用下列 `sharpness-apply` 命令传入这次的审批文件和确认码。同一确认码应用的帧段由审批文件确定。应用后在 `approved-repair.json` 核对 `applied_scope` 及动作锁帧证据。带该素材清单正式导出时，预检还会核对批准的镜头边界、入点、裁切和候选哈希。
+
+```bash
+python scripts/documentary.py sharpness-apply --project "$PROJECT" \
+  --plan "$FRAME_PLAN" --manifest "$ASSET_MANIFEST" --subtitles "$SRT" --mix "$MIX" \
+  --approval artifacts/sharpness-candidate/approval.json --confirm "$CONFIRM" \
+  --revision-dir artifacts/sharpness-approved --output renders/master-sharpness-revision.mp4
+```
+
+确认后会保存新的计划、素材清单和确认记录，并按原时间轴导出新成片。若导出阶段失败，可用修订目录下的 `plan.json` 和 `assets.json` 从正常导出入口重试。新成片仍需检查修复区域是否有锐化光晕，以及整段动作是否连贯。
 
 ### 千问样音、逐章生成和预算
 

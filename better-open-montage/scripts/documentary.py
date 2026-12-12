@@ -37,6 +37,19 @@ def check_release(project, manifest, video, sync, listening, visual):
     return {**report, "documentary_preflight": archive}
 
 
+def render_documentary(project, plan, manifest, subtitles, mix, output):
+    edit = {"render_runtime": "ffmpeg", "metadata": {"narration_revision": plan.get("narration_revision")},
+            "subtitles": {"source": str(subtitles.resolve()) if subtitles else ""}}
+    options = {"exact_timeline": plan}
+    if manifest is not None:
+        options["documentary_manifest"] = manifest
+    inputs = {"operation": "compose", "output_path": str(project_path(project, str(output))),
+              "edit_decisions": edit, "options": options}
+    if mix:
+        inputs["audio_path"] = str(mix.resolve())
+    return VideoCompose().execute(inputs)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="operation", required=True)
@@ -44,16 +57,34 @@ def main():
     preflight_parser = sub.add_parser("preflight")
     render_parser = sub.add_parser("render")
     release_parser = sub.add_parser("release-check")
-    for command in (compile_parser, preflight_parser, render_parser, release_parser):
+    preview_parser = sub.add_parser("sharpness-preview", help="Create a local repair candidate for confirmation")
+    replacement_parser = sub.add_parser("picture-preview", help="Review a video trial on a fixed timeline frame range")
+    apply_parser = sub.add_parser("sharpness-apply", help="Render a new master from a confirmed candidate")
+    for command in (compile_parser, preflight_parser, render_parser, release_parser, preview_parser,
+                    replacement_parser, apply_parser):
         command.add_argument("--project", type=Path, required=True)
-    for command in (compile_parser, preflight_parser, render_parser):
+    for command in (compile_parser, preflight_parser, render_parser, preview_parser, replacement_parser, apply_parser):
         command.add_argument("--plan", type=Path, required=command is not preflight_parser)
         command.add_argument("--subtitles", type=Path)
-    for command in (preflight_parser, render_parser, release_parser):
+    for command in (preflight_parser, render_parser, release_parser, preview_parser, replacement_parser, apply_parser):
         command.add_argument("--manifest", type=Path, required=command is not render_parser)
     preflight_parser.add_argument("--contact-sheet", type=Path)
-    render_parser.add_argument("--output", type=Path, required=True)
-    render_parser.add_argument("--mix", type=Path)
+    preflight_parser.add_argument("--sharpness-evidence", type=Path,
+                                  help="Write marked frames and region crops inside the project")
+    for command in (render_parser, apply_parser):
+        command.add_argument("--output", type=Path, required=True)
+        command.add_argument("--mix", type=Path)
+    preview_parser.add_argument("--from-report", type=Path, required=True)
+    preview_parser.add_argument("--finding", required=True)
+    for command in (preview_parser, replacement_parser):
+        command.add_argument("--review-dir", type=Path, required=True)
+    replacement_parser.add_argument("--shot", required=True)
+    replacement_parser.add_argument("--candidate", type=Path, required=True)
+    replacement_parser.add_argument("--first-frame", type=int, required=True, help="Inclusive timeline frame")
+    replacement_parser.add_argument("--end-frame", type=int, required=True, help="Exclusive timeline frame")
+    apply_parser.add_argument("--approval", type=Path, required=True)
+    apply_parser.add_argument("--confirm", required=True)
+    apply_parser.add_argument("--revision-dir", type=Path, required=True)
     for option in ("video", "sync", "listening", "visual"):
         release_parser.add_argument("--" + option, type=Path, required=True)
     for command in (compile_parser, preflight_parser, release_parser):
@@ -67,22 +98,44 @@ def main():
             if args.operation == "compile":
                 report = compiled
             else:
-                report = preflight(project, read(args.manifest), contact_sheet=args.contact_sheet, timeline=compiled)
+                if args.sharpness_evidence and compiled is None:
+                    raise ValueError("Sharpness evidence requires a timeline plan")
+                evidence = project_path(project, str(args.sharpness_evidence)) if args.sharpness_evidence else None
+                report = preflight(project, read(args.manifest), contact_sheet=args.contact_sheet, timeline=compiled,
+                                   sharpness_evidence=evidence)
                 status = int(report["status"] != "pass")
         elif args.operation == "render":
             plan = read(args.plan)
-            edit = {"render_runtime": "ffmpeg", "metadata": {"narration_revision": plan.get("narration_revision")},
-                    "subtitles": {"source": str(args.subtitles.resolve()) if args.subtitles else ""}}
-            options = {"exact_timeline": plan}
-            if args.manifest:
-                options["documentary_manifest"] = read(args.manifest)
-            inputs = {"operation": "compose", "output_path": str(project_path(project, str(args.output))),
-                      "edit_decisions": edit, "options": options}
-            if args.mix:
-                inputs["audio_path"] = str(args.mix.resolve())
-            result = VideoCompose().execute(inputs)
+            manifest = read(args.manifest) if args.manifest else None
+            result = render_documentary(project, plan, manifest, args.subtitles, args.mix, args.output)
             report = result.data if result.success else {"error": result.error, "details": result.data}
             status = int(not result.success)
+        elif args.operation in {"sharpness-preview", "picture-preview", "sharpness-apply"}:
+            from lib.sharpness_repair import apply_repair, preview_repair, preview_replacement
+
+            plan, manifest = read(args.plan), read(args.manifest)
+            timeline = compile_timeline(project, plan, args.subtitles)
+            if args.operation == "sharpness-preview":
+                directory = project_path(project, str(args.review_dir))
+                report = preview_repair(project, plan, manifest, timeline, read(args.from_report), args.finding, directory)
+            elif args.operation == "picture-preview":
+                directory = project_path(project, str(args.review_dir))
+                trial = project_path(project, str(args.candidate))
+                report = preview_replacement(project, plan, manifest, timeline, args.shot, trial,
+                                             args.first_frame, args.end_frame, directory)
+            else:
+                output = project_path(project, str(args.output))
+                if output.suffix.lower() != ".mp4" or output.exists() or output.with_suffix(".timeline.json").exists():
+                    raise ValueError("Choose a new MP4 output for the approved repair")
+                directory = project_path(project, str(args.revision_dir))
+                approval = project_path(project, str(args.approval))
+                revision = apply_repair(project, plan, manifest, timeline, approval, args.confirm, directory)
+                result = render_documentary(project, read(Path(revision["plan"])), read(Path(revision["manifest"])),
+                                            args.subtitles, args.mix, output)
+                status = int(not result.success)
+                report = {**revision, "status": "rendered" if result.success else "render_failed",
+                          "result": result.data, "error": result.error}
+                atomic_json(directory / "render.json", report)
         else:
             video = project_path(project, str(args.video))
             report = check_release(project, read(args.manifest), video, read(args.sync), read(args.listening), read(args.visual))
