@@ -74,7 +74,8 @@ def _faces(people, image, target, crop, report):
             report["cropped_faces"].append(person["subject"])
 
 
-def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), contact_sheet=None, timeline=None):
+def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), contact_sheet=None,
+              timeline=None, sharpness_evidence=None):
     """Check actual uses when a cut list is provided, otherwise check the inventory."""
     project = project.resolve()
     if timeline is not None:
@@ -129,6 +130,10 @@ def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), 
             issues.append(f"{asset_id}: archive portrait/group must name the depicted people and use an archive image")
             continue
         try:
+            if timeline is not None and asset.get("scoped_repair"):
+                from lib.shot_revision import validate_applied_scope
+
+                validate_applied_scope(project, timeline, shot, asset, path)
             is_video = shot.get("still") is False or path.suffix.lower() in {".mp4", ".mov", ".webm", ".mkv"}
             entry["media_type"] = "video" if is_video else "still"
             if is_video and kind in {"portrait", "group"}:
@@ -151,7 +156,7 @@ def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), 
                         image = source_image.convert("RGB")
             if contact_sheet and image:
                 previews.append((shot["id"], asset_id, preview_image(image, preview_size, crop)))
-        except (OSError, ValueError, TypeError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as exc:
             issues.append(f"{asset_id}: cannot inspect image or crop ({exc})")
             continue
         if entry["cropped_faces"]:
@@ -183,7 +188,7 @@ def preflight(project: Path, manifest: dict, *, shots=None, target=(1920,1080), 
     if timeline is not None:
         from lib.documentary_preflight import check_edit
 
-        edit = check_edit(project, timeline)
+        edit = check_edit(project, timeline, sharpness_evidence=sharpness_evidence)
         issues.extend(edit["titles"]["issues"])
     return {**edit, "status": "fail" if issues or missing else "pass", "scope": "timeline" if shots is not None else "inventory",
             "issues": issues, "missing": missing, "coverage": {key: {kind: sorted(used) for kind,used in kinds.items()}
