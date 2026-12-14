@@ -27,11 +27,12 @@
 """
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
 import sys
+
+from production_common import file_hash, write_json
 
 DEFAULT_GENERATOR = os.path.expanduser(
     '~/.workbuddy/skills/xhs-image-note-release/references/card-generator/card_generator.py')
@@ -62,14 +63,6 @@ def load_config():
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return {}
-
-
-def sha256(path):
-    h = hashlib.sha256()
-    with open(path, 'rb') as f:
-        for chunk in iter(lambda: f.read(1 << 20), b''):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def split_lines(text):
@@ -268,7 +261,8 @@ def main():
     if not os.path.exists(a.generator):
         sys.exit('找不到卡片生成器: %s\n  它属于 xhs-image-note-release skill' % a.generator)
     try:
-        data = json.load(open(a.script, encoding='utf-8'))
+        with open(a.script, encoding='utf-8') as src:
+            data = json.load(src)
     except (OSError, json.JSONDecodeError) as e:
         sys.exit('文案 JSON 读取失败: %s' % e)
 
@@ -347,10 +341,14 @@ def main():
             failures.append((key, (r.stderr or r.stdout)[-300:]))
             print('  ✗ %s 生成失败:\n%s' % (key, (r.stderr or r.stdout)[-400:]))
             continue
+        try:
+            checksum = file_hash(out)
+        except RuntimeError as e:
+            sys.exit('封面校验失败，请检查文件后重新生成：%s' % e)
         manifest['covers'][key] = {'file': fname, 'width': w, 'height': h,
                                    'background': bg, 'usage': desc,
                                    'text_y_ratio': round(y, 3),
-                                   'sha256': sha256(out)}
+                                   'sha256': checksum}
         print('  ✓ %s %dx%d' % (fname, w, h))
 
     if a.dry_run:
@@ -359,8 +357,11 @@ def main():
     if failures:
         sys.exit('%d 张封面生成失败' % len(failures))
 
-    with open(os.path.join(a.out_dir, 'cover_manifest.json'), 'w', encoding='utf-8') as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    manifest_path = os.path.join(a.out_dir, 'cover_manifest.json')
+    try:
+        write_json(manifest_path, manifest)
+    except OSError as e:
+        sys.exit('封面清单未更新，请检查目录权限和可用空间：%s (%s)' % (manifest_path, e))
 
     if not a.no_proof:
         sheet = build_sheet(a.out_dir, sizes)

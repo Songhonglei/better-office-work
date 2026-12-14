@@ -17,7 +17,7 @@
 | 混音 | 人声铺设 + BGM 垫底 + limiter；有内容指纹，输入没变就跳过 |
 | 字幕 | 按平台档位烧录，文字按墨迹在底板里双居中，标点不出现在行首 |
 | 质检 | 时长／黑帧／静音／字幕文字与时间覆盖，产出 `quality_report.json`；不过闸门不许发 |
-| 发布 | 小红书、视频号、抖音；`stage`（只准备）／`draft`（草稿）／`publish`（真发）三种模式 |
+| 发布 | 小红书、视频号、抖音；`stage`（上传并填表）／`draft`（草稿）／`publish`（真发）三种模式 |
 
 ## 依赖
 
@@ -33,15 +33,19 @@ bash scripts/onboard.sh --verify # 真调一次 TTS 验证密钥
 
 ## 快速开始
 
-```bash
-# 1) 写配音脚本（项目目录下的 voice_script.json），然后一键重建
-bash scripts/rebuild.sh
+按[任务入口](SKILL.md)检查依赖，进入项目目录后按[制作步骤](workflow-details.md#start)准备配音、素材与独立封面。下面假设已设置 `SKILL` 为本 Skill 的绝对路径。只需本地成片时，在质检后停止。
 
-# 2) 发布：先 stage 看参数，再 publish
-PLATFORMS=xhs,douyin MODE=stage bash scripts/release.sh
-PLATFORMS=xhs,douyin MODE=publish \
+```bash
+bash "$SKILL/scripts/rebuild.sh" "$PWD"
+```
+
+仅在允许上传到对应账号后执行下例。`stage` 会上传文件并填表。`publish` 和 `FINISH=1` 需要明确的发布授权，提交后[核对管理后台](workflow-details.md#verify)。
+
+```bash
+PLATFORMS=xhs,douyin MODE=stage VIDEO="$PWD/out/final.mp4" \
   TITLE="标题" DESC="描述" TOPICS="话题1,话题2" \
-  COVER=$PWD/assets/card_01.png bash scripts/release.sh
+  COVER="$PWD/covers/cover_3x4.png" COVER_HORIZONTAL="$PWD/covers/cover_4x3.png" \
+  bash "$SKILL/scripts/release.sh"
 ```
 
 非 `out/final.mp4` 的成片发布时必须带 `QUALITY_REPORT=out/quality_report-<平台>.json`，
@@ -67,9 +71,11 @@ PLATFORMS=xhs,douyin MODE=publish \
 ## 目录
 
 ```
+SKILL.md       任务入口与发布边界
+workflow-details.md  制作、质检、发布与故障处理步骤
 scripts/       制作与发布脚本（Python + Node ESM + bash）
 references/    平台踩坑现行结论、错误码对照、发布链路行为、卡片制作与叠字安全区、
-               音色与时长、平台 UI 锚点表（按需加载，日常发布一份都不用读）
+               音色与时长、平台 UI 锚点表（按任务查阅）
 assets/music/  CC-BY 背景音乐（曲目不随包分发）
 tests/         单测
 ```

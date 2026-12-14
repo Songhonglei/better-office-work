@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — 三个内容工作流（2026-12-14）
+
+- `mp-article-to-xhs`、`video-multi-release` 和 `zhihu-yanghao` 的入口改为按任务查阅，完整流程保留在各自的 `workflow-details.md`。安装时请复制整个 Skill 目录。
+- 核对图文字体、视频重发与知乎任务空间的操作顺序。视频封面清单改为原子写入，详见 [v1.8.12](skills/video-multi-release/CHANGELOG.md)。
+
 ### Added — 文章写作技能（2026-12-08）
 
 从 `Songhonglei/better-article-writing` 迁入历史故事写作、社会评论写作和公众号文章检查三个技能，并更新安装来源。
