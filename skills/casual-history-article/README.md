@@ -24,7 +24,7 @@ git clone https://github.com/Songhonglei/better-office-work.git
 
 ## Usage
 
-详细要求见 [SKILL.md](./SKILL.md)。例如：
+详细要求见 [操作说明](./workflow-details.md)。例如：
 
 > 使用 $casual-history-article，用百姓家常话写一篇约 2,500 字的拿破仑历史闲聊文章，从他的帽子讲起。多讲真实趣事，不编造亲历和对白，字数只算正文，不含标题和参考资料。
 

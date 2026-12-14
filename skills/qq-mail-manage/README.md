@@ -69,7 +69,7 @@ python3 scripts/onboard.py --profile cloud init --account YOUR@qq.com --mode rea
 
 ## Operations
 
-- [技能指令](SKILL.md)：工作流与用户授权边界。
+- [技能入口](SKILL.md)与[操作说明](workflow-details.md)：接入、收发邮件及授权边界。
 - [跨 Agent 接入](references/agent-integration.md)：无 Codex 接入、stdin/JSON 契约、附件命令及目标环境验收。
 - [初始化与跨机使用](references/onboarding.md)：权限、profile、复用本机授权及恢复。
 - [凭据与刷新](references/credentials.md)：来源、续期、并发及故障恢复。

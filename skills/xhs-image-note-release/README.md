@@ -113,9 +113,9 @@ python3 references/card-generator/card_generator.py \
 | **ego-browser** (ego-lite) | CLI 工具 + Skill | `bash ~/.workbuddy/skills/ego-browser/scripts/install.sh` |
 | **小红书账号** | 平台账号 | 在 ego-lite 中手动登录 creator.xiaohongshu.com |
 
-> **特别提示（仅 WorkBuddy 环境）**：较新版本的 WorkBuddy 需先关闭沙箱功能（设置 → 关闭沙箱），否则运行 ego-browser 会被中断。这**不是本技能的依赖**——在终端或其他 Agent 中直接运行本技能无需任何沙箱相关操作。
+> WorkBuddy 连接受阻时，先核对登录与允许的运行环境。未获授权不得更改安全设置。
 >
-> 详见 [SKILL.md](./SKILL.md) 的 Dependencies 章节。
+> 详见[依赖说明](./workflow-details.md#deps)。
 
 ## Quick Start
 
@@ -127,7 +127,7 @@ cp -r better-office-work/skills/xhs-image-note-release ~/.workbuddy/skills/
 
 ## Usage
 
-详细使用方法见 [SKILL.md](./SKILL.md)。
+先看 [SKILL.md](./SKILL.md)，再按任务查[操作说明](./workflow-details.md)。
 
 ## Install in your AI agent
 

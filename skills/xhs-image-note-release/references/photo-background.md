@@ -1,6 +1,6 @@
 # 照片背景卡片
 
-本文件是 [SKILL.md](../SKILL.md) 「照片背景卡片」一节的展开。**按需加载**：只有当用户要求「书籍实拍氛围」「暗色文字底图」「照片背景卡片」这类满幅照片作底图、文字压图上的效果时才读它；普通纯色卡片不需要。
+本文件是 [操作说明](../workflow-details.md#photo) 「照片背景卡片」一节的展开。**按需加载**：只有当用户要求「书籍实拍氛围」「暗色文字底图」「照片背景卡片」这类满幅照片作底图、文字压图上的效果时才读它；普通纯色卡片不需要。
 
 > **注意路径**：下文命令里的 `$CG` 指向本 skill 的 `references/card-generator/card_generator.py`，安装后通常为
 > `~/.workbuddy/skills/xhs-image-note-release/references/card-generator/card_generator.py`。
@@ -127,5 +127,5 @@ for i in 1 2 3 4 5; do
     -o "card_${i}.png"
 done
 
-# Step 3: 用 ego-browser 发布（见 SKILL.md「核心流程」）
+# Step 3: 用 ego-browser 发布（见 workflow-details.md「核心流程」）
 ```

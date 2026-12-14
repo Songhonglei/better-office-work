@@ -43,9 +43,13 @@ class DocumentTests(unittest.TestCase):
             self.assertTrue(case['expected'])
 
     def test_version_and_history_boundary(self):
-        self.assertIn('**Version**: 1.6.0', (ROOT / 'SKILL.md').read_text())
-        self.assertIn('旧版目标和写作规则已废弃', (ROOT / 'SKILL.md').read_text())
+        entry = (ROOT / 'SKILL.md').read_text()
         changelog = (ROOT / 'CHANGELOG.md').read_text()
+        versions = re.findall(r'^### v(\d+\.\d+\.\d+)\b', changelog, re.M)
+        self.assertTrue(versions)
+        self.assertEqual(re.findall(r'\*\*Version\*\*: (\S+)', entry), versions[:1])
+        self.assertIn('旧版目标和写作规则已废弃', entry)
+        self.assertLess(versions.index('1.7.0'), versions.index('1.6.0'))
         self.assertLess(changelog.index('### v1.6.0'), changelog.index('### v1.4.0'))
         self.assertIn('不作为当前操作规则', changelog)
 

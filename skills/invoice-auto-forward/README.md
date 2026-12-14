@@ -26,7 +26,7 @@ git clone https://github.com/Songhonglei/better-office-work-flow.git
 
 ## Usage
 
-详细使用方法见 [SKILL.md](./SKILL.md)。
+详细使用方法见 [操作说明](./workflow-details.md)。
 
 ## Install in your AI agent
 
