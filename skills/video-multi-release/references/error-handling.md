@@ -2,7 +2,7 @@
 
 **加载时机**：脚本返回非零退出码、或 FAILED 块里的 `code` 看不懂时。正常发布不需要读。
 
-主文档 `SKILL.md` 只给「exit → 该干什么」的粗表；这里是完整的 `code ↔ exit ↔ step ↔ 平台` 对照，
+[故障处理](../workflow-details.md#errors) 只给「exit → 该干什么」的粗表；这里是完整的 `code ↔ exit ↔ step ↔ 平台` 对照，
 以及每个码背后的真实成因。
 
 ## 1. 退出码总表

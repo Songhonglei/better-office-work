@@ -1,5 +1,6 @@
 """Behavioral regression tests; fake Comfy HTTP + real FFmpeg media failures."""
 import copy
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -19,9 +20,58 @@ from quality_check import check, covered
 from release_receipt import validate
 from render_mixed import render
 from subtitle_track import burn, cues_for
+import gen_covers
 import tts
 
 SCRIPTS = Path(__file__).resolve().parents[1] / 'scripts'
+
+
+class CoverManifestTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name)
+        self.out = root / 'covers'
+        self.manifest = self.out / 'cover_manifest.json'
+        self.script = root / 'voice_script.json'
+        write_json(self.script, {'cover': {'title': '示例', 'image': str(self.script)}})
+        write_json(self.manifest, {'previous': True})
+
+    def generate(self, render):
+        args = ['gen_covers.py', '--script', str(self.script), '--out-dir', str(self.out),
+                '--generator', str(self.script), '--text-y-ratio', '0.5', '--no-proof']
+        with patch.object(sys, 'argv', args), patch.object(gen_covers, 'load_config', return_value={}), \
+                patch.object(gen_covers.subprocess, 'run', side_effect=render):
+            gen_covers.main()
+
+    @staticmethod
+    def render(cmd, **kwargs):
+        target = Path(cmd[cmd.index('--output') + 1])
+        target.write_bytes(target.name.encode())
+        return subprocess.CompletedProcess(cmd, 0, '', '')
+
+    def test_manifest_contains_hashes_for_all_sizes(self):
+        self.generate(self.render)
+        covers = read_json(self.manifest)['covers']
+        self.assertEqual(set(covers), {'3x4', '4x3', '16x9'})
+        for cover in covers.values():
+            self.assertEqual(cover['sha256'], hashlib.sha256(cover['file'].encode()).hexdigest())
+
+    def test_unreadable_cover_keeps_previous_manifest(self):
+        def unreadable(cmd, **kwargs):
+            Path(cmd[cmd.index('--output') + 1]).mkdir()
+            return subprocess.CompletedProcess(cmd, 0, '', '')
+
+        with self.assertRaisesRegex(SystemExit, '封面校验失败.*cover_3x4.png'):
+            self.generate(unreadable)
+        self.assertEqual(read_json(self.manifest), {'previous': True})
+
+    def test_failed_replace_preserves_file_and_cleans_temporary_manifest(self):
+        with patch('production_common.os.replace', side_effect=OSError('disk full')):
+            with self.assertRaisesRegex(SystemExit, '封面清单未更新.*cover_manifest.json'):
+                self.generate(self.render)
+        self.assertEqual(read_json(self.manifest), {'previous': True})
+        self.assertFalse(list(self.out.glob('.cover_manifest.json*')))
 
 
 class ValidationTests(unittest.TestCase):

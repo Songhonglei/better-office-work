@@ -1,5 +1,5 @@
 // post_moment.js — 知乎发想法 / 动态（zhihu-yanghao v1.3.0）
-// 用法（Bash 必须 dangerouslyDisableSandbox:true，且关闭沙箱开关）：
+// 用法：在已获授权的 WorkBuddy 环境中运行，连接受限时停止并核对权限。
 //   先把参数写到 /tmp/zhihu_moment_params.json（见底部 schema），再：
 //   ego-browser nodejs < scripts/post_moment.js
 //   兼容 env：CONTENT / CONTENT_FILE / DRY_RUN

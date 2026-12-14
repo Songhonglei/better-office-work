@@ -1,7 +1,17 @@
 # 工作流与脚本调用（zhihu-yanghao v1.5.2）
 
 ## 运行环境要求
-- 命令前缀：`ego-browser nodejs`（Bash 工具必须加 `dangerouslyDisableSandbox: true`，且 WorkBuddy 安全中心「沙箱安全」开关临时关闭）。否则 ego-browser 连不上（报 `Failed to connect to ego_cli bootstrap`）。
+
+以下变量是单次命令参数，不要写成所有任务共用的凭据。先核实当前账号和当次授权，参数文件中不得沿用上次任务的确认。
+
+| 脚本 | 参数来源及省略时的行为 |
+|---|---|
+| `run_shift.js` | 班次由 `SHIFT` 或参数文件的 `shift` 指定。有 `SHIFT` 时不再从文件补齐普通参数。`CONFIG` 可覆盖配置路径，未指定时核对 `CONFIG_LOADED`。`COMMENT_TEXT` 仅在授权评论时提供。`ALLOW_EXAMPLE_CONFIG` 限本次已明确同意使用模板的场景，默认不预授权。 |
+| `edit_answer.js` | `QID` 可由参数文件提供，指定回答链接或回答 ID 时可省略。`CONTENT_FILE` 也可换为参数文件里的正文或正文路径。 |
+| `post_moment.js` | `DRY_RUN` 可由参数文件的 `dryRun` 指定。未设置时仅填表，真实提交前核对授权。 |
+| `like_top5.js` | 仅此独立命令必须传入目标 `QID`。候选数 `POOL` 默认 10，`LIKE_MIN`、`LIKE_MAX` 默认 3 和 5。 |
+
+- 使用 `ego-browser nodejs`。如遇 `Failed to connect to ego_cli bootstrap`，先核对登录会话和 WorkBuddy 授权，受限时停止并报告，不自行关闭沙箱。
 - ⚠️ **PATH 注意（v1.3.3）**：ego-browser 可能不在 shell PATH（本机实测须用 `~/.local/bin/ego-browser`）；zhihu-cli 通常也不在 PATH（真实路径 `~/Library/Application Support/zhihu-cli/current/zhihu-cli`，verify_via_cli.js 已内置此回退）。
 - 所有脚本在 `scripts/` 下，参数通过环境变量或参数文件传入。脚本内部用字符串拼接组装 js 代码，避免 `${}` 被外壳展开。
 
@@ -18,7 +28,7 @@
    - `account`：知乎账号 ID（如 `your-account-id`），用于日报/主页验证。
    - **`vertical_focus`**（v1.3.0）：垂直度收敛配置。`primary` = 只养的 2 个领域（当前「趣味历史」+「人文心理」）；`keyword_hints` = 各领域关键词，写作时自然融入 2–3 个帮算法打标签。**🚫 不在 `primary` 之外的话题下写回答**，否则垂直度永远点不亮。
    - `topic_pool`：全局话题池（数组）。三班按「日序号 + 班次偏移」轮转取关键词。历史类与人文类**交替排列**，保证每班取到的 3 个词横跨两个垂直领域。
-   - `answer_style`：标准回答字数区间与视角提示（LLM 写回答时参考）。**v1.5.1 新增 `writing_rules`**：观点先行 / 干净利落 / 有深度和判断三条硬要求（脚本不读取，仅给 agent 写作时使用，判据见 SKILL.md 第 6 节）。**v1.5.2 新增 `formatting`**：单 `\n` 分段、禁 Markdown、dry run 的 `extraBlank` / `doubleBlank` 双校验。
+   - `answer_style`：标准回答字数区间与视角提示（LLM 写回答时参考）。**v1.5.1 新增 `writing_rules`**：观点先行 / 干净利落 / 有深度和判断三条硬要求（脚本不读取，仅给 agent 写作时使用，判据见 [创作分提升套件第 6 节](../workflow-details.md#writing)）。**v1.5.2 新增 `formatting`**：单 `\n` 分段、禁 Markdown、dry run 的 `extraBlank` / `doubleBlank` 双校验。
    - `topic_selection`（v1.5.2）：选题优先级规则，脚本不读取、仅给 agent 用；热榜前列 + 新题答案池薄优先、避开老题与短期连续同质题材。`topic_pool` 轮转词降级为选题种子。
    - **`deep_answer`**（v1.3.0）：深度版配置。`frequency: "weekly"`；`mode` = `auto`（用户邀请优先 + 每周随机兜底）/ `invite`（仅用户邀请）/ `random`（仅自动随机）；`min_words`/`max_words` = 800–1200；`requirements` = 硬料 + 对比结构 + 可操作结论三项。
    - **`influence`**（v1.3.0）：创作影响力规范。`hook`（反直觉观点拉评论）、`actionable`（清单/框架拉收藏）、`cta`（结尾禁止机械问号收尾，用观点/留白收束；2026-09-09 修订）、`comment_reply`（发布后 24h 内回评论）。**v1.5.0 起去 AI 味是硬门禁，不是自检**——见下方「发布前两道硬门禁」。
@@ -32,7 +42,7 @@
 3. 改完保存即可，run_shift.js 下次运行自动读最新配置。
 
 ## 发布前两道硬门禁（v1.5.0，任何发布路径都适用）
-> 前置：正文先过「文案三条硬要求」自检（观点先行 / 干净利落 / 有深度和判断，见 SKILL.md 第 6 节）。没亮观点、堆了情绪铺垫就先改稿，别急着跑门禁——凭证绑定正文 sha256，改字要重跑。
+> 前置：正文先过「文案三条硬要求」自检（观点先行 / 干净利落 / 有深度和判断，见 [创作分提升套件第 6 节](../workflow-details.md#writing)）。没亮观点、堆了情绪铺垫就先改稿，别急着跑门禁——凭证绑定正文 sha256，改字要重跑。
 
 ### ① 去 AI 味（text-humanize，程序化拦截）
 
@@ -200,7 +210,7 @@ env 写法（其他机器若透传 env 可用）：`SHIFT=morning CONFIG=/abs/co
 > echo '{"aid":"<aid>","type":"answer"}' > /tmp/zhihu_verify_params.json
 > ego-browser nodejs < scripts/verify_via_cli.js
 > ```
-> `VERIFY_RESULT: OK_NOT_COLLAPSED` = 未折叠；`NOT_FOUND_YET` = 索引滞后（1–2 分钟后重跑，不是折叠）。
+> `VERIFY_RESULT: OK_NOT_COLLAPSED` 仅表示 CLI 初查通过，回答折叠以创作者中心为准；`NOT_FOUND_YET` = 索引滞后（1–2 分钟后重跑，不是折叠）。
 
 > ⚠️ **本机实测（macOS / ego-browser nodejs）不向运行时透传 shell 环境变量**——`process.env.*` 全为 `UNDEF`，故 heredoc/env 内联写法在本环境会失败。统一用「参数文件 `/tmp/zhihu_shift_params.json` + 不带 env 的 `ego-browser nodejs < scripts/run_shift.js`」最稳。脚本已同时兼容 env（其他机器若透传仍可用）。
 
@@ -241,7 +251,7 @@ QID=<qid> CONTENT_FILE=/tmp/zhihu-answer.txt ego-browser nodejs < scripts/write_
 echo '{"aid":"<上一步输出的aid>","type":"answer"}' > /tmp/zhihu_verify_params.json
 ego-browser nodejs < scripts/verify_via_cli.js
 ```
-   看到 `VERIFY_RESULT: OK_NOT_COLLAPSED` 即成功。
+   看到 `VERIFY_RESULT: OK_NOT_COLLAPSED` 后，仍要用 `scripts/fold_audit.js` 核对创作者中心。
 5. **回报链接（v1.4.0 起必做）**：把 `https://www.zhihu.com/question/<qid>/answer/<aid>` 和 `aid` 写进给用户的最终回复；文章用 `https://zhuanlan.zhihu.com/p/<id>`，想法用 `https://www.zhihu.com/pin/<id>`。链接只能取自发布后真实跳转的 URL 或 CLI 返回 id，**不要用 qid 拼猜 aid**；未拿到 `OK_NOT_COLLAPSED` 时照给但标注「发布未确认」。本次无新增内容要明说，不能略过。
 
 ## 模式 B：纯互动（只点赞）
