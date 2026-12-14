@@ -1,6 +1,7 @@
 ---
 name: oss-pages-sync
-description: 用一份外置 config.json（OSS AK/SK、目标域名、bucket、GitHub Pages / Vercel 源站清单、验真层级、CI 目标 repo 与调度）驱动静态站镜像：本地抓取改写后增量上传到阿里云 OSS 子目录，返回每站同步后的域名路径与结构化结果；同时能把脚本、站点清单、GitHub Actions 工作流与 Secrets 一键部署并维护到指定 repo，支持 ci status/run/update/enable/disable。This skill should be used when 用户要同步/更新静态站镜像、检查 OSS 是否漏文件、按 L1/L2/L3 层级验真、设置或维护某个 GitHub 仓库的自动同步、改定时频率、加删镜像站点，触发词包括：同步静态站、OSS 镜像、镜像同步、检查漏文件、深度验真、L2 检查、L3 验真、指定域名同步、自动同步、CI 同步、oss-pages-sync。
+description: >-
+  按外置配置将 GitHub Pages 或 Vercel 站点镜像到阿里云 OSS。适用于增量同步、链接改写、校验与同步任务配置。
 version: 2.0.1
 python_optional: ["oss2", "websocket"]
 metadata: {"openclaw": {"envVars": [{"name": "OSS_ACCESS_KEY_ID", "required": false, "description": "覆盖配置里的 OSS AK（可选）"}, {"name": "OSS_ACCESS_KEY_SECRET", "required": false, "description": "覆盖配置里的 OSS SK（可选）"}]}}

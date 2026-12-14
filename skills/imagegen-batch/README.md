@@ -35,7 +35,7 @@ git clone https://github.com/Songhonglei/better-office-work.git
 
 ## Usage
 
-详细规则见 [SKILL.md](./SKILL.md)，风格档案见 [references/style-library.md](./references/style-library.md)。
+先看 [SKILL.md](./SKILL.md)，具体步骤见[操作说明](./workflow-details.md)，风格档案见 [references/style-library.md](./references/style-library.md)。
 
 触发示例：
 

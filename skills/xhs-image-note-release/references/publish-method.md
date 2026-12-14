@@ -3,7 +3,7 @@
 > 通过 ego-browser 发布小红书笔记的方法论文档。
 >
 > ⚠️ **本文件写于 v1.x，部分结论已被后续实测推翻。** 下面 4 处已就地修正并标注；
-> **与 `SKILL.md` 冲突时一律以 SKILL.md 为准**。日常执行不要读本文件，
+> **以 [Skill 入口](../SKILL.md)的授权范围和[核心流程](../workflow-details.md#run)为准**。日常执行不要读本文件，
 > 它只用于理解 `_onPublish` / `_onSave` 这类底层机制。
 
 ## 一、整体流程（9 步）
@@ -19,9 +19,9 @@
 ### 1. 环境准备
 
 - ego-lite 必须在前台运行
-- WorkBuddy 沙箱必须关闭（沙箱会导致 ego-browser 进程被 SIGKILL，exit 137）
+- 使用已获授权的 WorkBuddy 环境。核对浏览器连接和运行权限。
 - ego-browser 继承用户登录态，小红书需已在 ego-lite 中登录
-- 检测沙箱：如果报错包含 `from the default agent sandbox`，说明沙箱未关闭
+- 如出现 `from the default agent sandbox`，停止并说明权限限制。
 
 ### 2. 打开创作平台
 
@@ -235,7 +235,7 @@ await completeTaskSpace(task.id, { keep: false })
 
 ## 三、注意事项
 
-1. **沙箱限制**：WorkBuddy 的 Bash 工具即使在"完全访问"模式下，ego-browser 仍可能检测到 macOS sandbox。如果报错 `from the default agent sandbox`，需要在 WorkBuddy 设置中关闭沙箱。
+1. **沙箱限制**：遇到 WorkBuddy 权限限制时停止，保留现场，报告阻塞。不得擅自关闭或绕过沙箱。
 2. **SPA 渲染**：小红书创作平台首次加载需要 15 秒，不要用 `waitForNetworkIdle` 代替。
 3. **话题标签**：输 `#` 会弹建议列表，**必须从列表里点选才算挂上**。直接粘贴 `#话题1 #话题2` 只生成纯文本，不会挂载。选完后按 `Escape` 关弹窗。
 4. **图片尺寸**：推荐 1080x1440（3:4 竖屏），最多 18 张。
