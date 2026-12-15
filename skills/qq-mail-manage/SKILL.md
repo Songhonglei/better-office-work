@@ -26,6 +26,6 @@ metadata:
 ## 按任务执行
 
 1. 查询及附件使用 `scripts/qq_mail.py`，按[查询参数](workflow-details.md#read)核对范围、时区、分页与附件结果。
-2. 发信、回复或转发前先读[写入流程](workflow-details.md#write)和[交付核验](references/operation-delivery.md)。核对收件人、内容、附件与确认要求。使用 `scripts/qq_mail_write.py`，遵循 `scripts/write_schemas.json` 和 `scripts/verification_rules.py`。
+2. 发信、回复或转发前先读[写入流程](workflow-details.md#write)和[交付核验](references/operation-delivery.md)。核对账号、收件人、正文、附件和授权。首次提交前保存 `--operation-id`。超时或换 Agent 后先查原回执，沿用原账号、状态目录和 ID。状态丢失时先核实投递结果，禁止换 ID 重发。使用 `scripts/qq_mail_write.py`，遵循 `scripts/write_schemas.json` 和 `scripts/verification_rules.py`。
 3. [删除与回查](workflow-details.md#delete)按批准的具体邮件执行。摘要变化、目标缺失或结果未知时停止，先回查再重试。服务端要求确认时不得跳过。
 4. 续期和批量操作查[操作参考](references/operations.md)。仅在指定云端发票案例时使用[专项验收](references/cloud-acceptance.md)。

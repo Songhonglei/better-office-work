@@ -1,13 +1,13 @@
 ---
 name: text-humanize
 description: >-
-  Use when asked to edit or humanize Chinese or English prose (润色、去 AI 味). Improve clarity, structure and tone while preserving meaning and facts.
+  Use when asked to edit or humanize Chinese or English prose (润色、自然化表达、去 AI 味). Improve clarity, structure and tone while preserving meaning and facts.
 ---
 
 - **Version**: 1.7.0
 - **License**: MIT
 - **Author**: Evan Song · [github.com/Songhonglei](https://github.com/Songhonglei)
-- **Repository**: https://github.com/Songhonglei/better-office-work-flow/tree/main/skills/text-humanize
+- **Repository**: https://github.com/Songhonglei/better-office-work/tree/main/skills/text-humanize
 
 # Text Humanize — 中英文清晰表达与风格润色
 
