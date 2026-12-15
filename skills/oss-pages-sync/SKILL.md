@@ -1,7 +1,7 @@
 ---
 name: oss-pages-sync
 description: >-
-  按外置配置将 GitHub Pages 或 Vercel 站点镜像到阿里云 OSS。适用于增量同步、链接改写、校验与同步任务配置。
+  按外置配置将 GitHub Pages 或 Vercel 静态站点镜像到指定的阿里云 OSS 目录。支持增量上传、链接改写、镜像校验和 CI 调度。
 version: 2.0.1
 python_optional: ["oss2", "websocket"]
 metadata: {"openclaw": {"envVars": [{"name": "OSS_ACCESS_KEY_ID", "required": false, "description": "覆盖配置里的 OSS AK（可选）"}, {"name": "OSS_ACCESS_KEY_SECRET", "required": false, "description": "覆盖配置里的 OSS SK（可选）"}]}}

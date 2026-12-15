@@ -35,11 +35,13 @@ metadata:
 | 字幕与成片检查 | [字幕要求](references/subtitle-prompt.md) · [质量检查](workflow-details.md#production) | `subtitle_track.py`、`subtitle_variants.py`、`verify_sync.py`、`quality_check.py`、`release_receipt.py` |
 | 封面与话题 | [独立封面](workflow-details.md#covers) · [热点关联](workflow-details.md#topics) | `gen_covers.py`、`hot_topics.py` |
 
-脚本位于 `scripts/`。封面单独生成，核对竖版 3:4、抖音横版 4:3 和备用 16:9。清单写入或校验失败时先修复再复核，不用旧清单证明本轮成功。使用曲库时按[曲目许可](assets/music/README.md)署名。
+脚本位于 `scripts/`。接续制作时核对当前素材、旁白和时间轴，逐平台确认字幕与成片匹配。交付前检查本轮 `out/quality_report.json` 并抽看字幕，旧报告不能证明新成片通过。
+
+封面单独生成，核对竖版 3:4、抖音横版 4:3 和备用 16:9。清单写入或校验失败时先修复再复核，不用旧清单证明本轮成功。使用曲库时按[曲目许可](assets/music/README.md)署名。
 
 ## 上传与发布
 
 1. 明确设置 `PLATFORMS`，只操作指定平台。`MODE=stage` 会上传并填表，`draft` 保存草稿（抖音退回 stage）。`publish` 和 `FINISH=1` 都需要明确发布授权。详见[发布行为](references/release-behavior.md)和[平台规格](references/platform-specs.md)。
 2. 替换线上作品须有删除和重发授权。先按[替换流程](references/replace-published-video.md)记录旧稿全部参数、封面和平台差异，确认材料齐全再操作。
-3. 按[发布后核验](workflow-details.md#verify)回查后台，逐平台报告草稿、已发布或待核实。短信验证交给本人处理，状态未知先回查，禁止直接重发。
+3. 按[发布后核验](workflow-details.md#verify)回查后台，逐平台记录账号、素材版本、执行模式和实际结果。仅填表、已存草稿、已发布、待核实分别报告。短信验证交给本人处理，状态未知先回查，禁止直接重发。
 4. 失败查[错误码](references/error-handling.md)、[重跑条件](workflow-details.md#errors)及[平台问题](references/platform-pitfalls.md)。`xhs.mjs`、`channels.mjs` 和 `douyin.mjs` 分别处理三个平台，界面基线见 [UI 锚点](references/platform-ui-anchors.json)。

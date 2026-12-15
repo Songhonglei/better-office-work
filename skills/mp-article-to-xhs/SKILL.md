@@ -27,7 +27,7 @@ Python 3.8+、Pillow、Node.js、Chrome / Chromium 和中文字体。抓取与�
 
 1. **选题与抓取**　用 `scripts/pipeline.py` 的 `pick`、`fetch`。按[三种选题方式](workflow-details.md#pick)核对 URL、标题、状态和来源许可。`scripts/list_articles.js` 与 `scripts/fetch_article.js` 由编排器调用。
 2. **卡片与校验**　按[卡片规范](workflow-details.md#cards)整理正文与全部配图。依照下方风格要求运行 `check`。漏图、重复用图、字体不匹配或退出码非零时先修正，不进入渲染或上传。
-3. **渲染与交付**　`render` 调用 `scripts/mp2xhs_card.py`。按[发布说明](workflow-details.md#publish)核对目标账号、标题、正文及话题后再运行 `scripts/publish.sh`。已发布内容不得自动重发。核实实际结果再用 `mark` 登记，草稿和公开发布分别报告。
+3. **渲染与交付**　`render` 调用 `scripts/mp2xhs_card.py`。按[发布说明](workflow-details.md#publish)核对目标账号、标题、正文及话题后再运行 `scripts/publish.sh`。已发布内容不得自动重发。用原文 URL 和标题核对去重记录。上传中断时先查创作后台，核实结果再用 `mark` 登记。分别报告草稿和公开发布。
 4. **回查**　[数据回收](workflow-details.md#stats)用 `stats` 和 `scripts/fetch_stats.js`。遇到失败先查[退出码](workflow-details.md#errors)及[已知问题](workflow-details.md#pitfalls)。
 
 ## 风格-字体对照
