@@ -1,0 +1,6 @@
+# Offline illustrated film composition, plus optional Token Plan speech client
+numpy>=1.24
+Pillow>=10.0
+opencv-python-headless>=4.8
+requests>=2.31
+python-dotenv>=1.0

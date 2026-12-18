@@ -1,4 +1,6 @@
-# video-multi-release
+# video-multi-release v1.8.13
+
+[连环画成片转三平台封面与文案](references/illustrated.md) 支持离线准备，上传另行授权。
 
 中文口播视频的**制作 + 发布**一条链：卡片/混剪素材 → Qwen 分段配音 → 音频驱动时间轴 → 混音 →
 烧录字幕 → 质检 → 发小红书 / 视频号 / 抖音。
