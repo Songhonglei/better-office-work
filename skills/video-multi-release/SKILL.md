@@ -1,10 +1,10 @@
 ---
 name: video-multi-release
-description: "当用户需要制作中文口播或混剪视频、配音、字幕与封面，或向小红书、视频号和抖音分发视频时使用。"
-version: 1.8.12
-bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
-python_optional: [PIL]
+description: "当用户需要制作中文口播或混剪视频、配音、字幕与封面、将连环画成片打包为三平台封面和文案，或向小红书、视频号和抖音分发视频时使用。"
 metadata:
+  version: "1.8.13"
+  bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
+  python_optional: [PIL]
   displayName: 口播视频制作与多平台发布
   openclaw:
     requires:
@@ -16,6 +16,8 @@ metadata:
 # 口播视频制作与多平台发布
 
 只做成片时停在质检与本地交付。`scripts/produce.py` 负责制作和恢复，`scripts/release.sh` 负责上传与发布。小红书纯图文用 `xhs-image-note-release`。
+
+连环画视频按 [有声连环画发布材料](references/illustrated.md) 走 `scripts/illustrated_release.py`，复用 `illustrated-film` 或旧版 OpenMontage 验收的母版。需要从书稿开始时，先用 `lianhuanhua-book` 导出，再用 `illustrated-film` 合成。只做封面无需配音密钥或平台登录。
 
 ## 依赖
 

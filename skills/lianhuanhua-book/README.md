@@ -1,4 +1,6 @@
-# lianhuanhua-book v1.6.1
+# lianhuanhua-book v1.6.2
+
+已有书转视频可用 [导出已审选稿](SKILL.md#已有书转连环画视频)，由 illustrated-film 续做。
 
 把故事做成可翻读的系列插图与图文连环画。新建小人书默认采用旧印本灰调，也可选留白白描、古画或其他原创画风。 [画风与审图](references/story-schema.md#插图画风)
 

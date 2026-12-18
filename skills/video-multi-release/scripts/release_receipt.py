@@ -14,13 +14,27 @@ def validate(video, report=None):
     state = read_json(production, {})
     if any(s.get('status') in ('running', 'failed') for s in state.get('stages', {}).values()):
         raise ValueError('Production has a running or failed stage; complete it before release')
+    illustrated = (video.parent / 'plan.json').is_file() and (video.parent / 'book.json').is_file()
     if not path.exists():
-        if report or production.exists():
+        if report or production.exists() or illustrated:
             raise ValueError('Production quality report missing; run quality_check.py before release')
         return  # Standalone pre-existing videos remain supported.
     data = read_json(path)
     if not data.get('passed') or data.get('video_sha256') != file_hash(video):
         raise ValueError('Quality report failed or video changed; rerun production QA')
+    if illustrated and data.get('schema') != 'illustrated-film/v1':
+        raise ValueError('Expected an illustrated film quality report')
+    if data.get('schema') == 'illustrated-film/v1':
+        sync = read_json(video.parent / 'sync.json', {})
+        if sync.get('automated_status') != 'pass' or any(
+            sync.get('inputs', {}).get(key, {}).get('sha256') != data.get(key + '_sha256')
+            for key in ('video', 'subtitles')
+        ):
+            raise ValueError('Illustrated film sync report missing or stale')
+        for key, name in [('timeline', 'timeline.json'), ('plan', 'plan.json'), ('subtitles', 'film.srt')]:
+            if data.get(key + '_sha256') != file_hash(video.parent / name):
+                raise ValueError('Illustrated film changed after quality verification: ' + name)
+        return
     timeline = video.parent.parent / 'timeline.json'
     if timeline.exists() and data.get('timeline_sha256') != file_hash(timeline):
         raise ValueError('Timeline changed after quality verification')

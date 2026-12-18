@@ -1,6 +1,6 @@
 ---
 name: lianhuanhua-book
-description: 将故事改编为可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、跨页连续性、逐页审图、候选稿修订和静态阅读器。可导入任意出图工具的成图，也可通过可用的 ComfyUI 工作流生成。
+description: 将故事改编为可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、跨页连续性、逐页审图、候选稿修订和静态阅读器，也可为有声连环画视频导出已审选稿。可导入任意出图工具的成图，也可通过可用的 ComfyUI 工作流生成。
 ---
 
 # 连环画故事书
@@ -11,6 +11,12 @@ description: 将故事改编为可翻读的连环画、图文书和系列插图�
 2. 在能访问项目文件并运行 Python 的环境，用 `python pipeline/init_project.py <新目录>` 从 Skill 目录初始化，目标保存到 Skill 目录之外。进入项目后按 README 安装依赖，CLI 使用 Python 3.10+ 和 Pillow。已有项目继续使用原归档。如果当前只能处理文本，交付分镜、逐页提示词、参考图顺序和审图清单，供有文件权限的环境入档。
 3. 从 `stories/_template.json` 建分镜。每页指定 `who`，空镜用空数组。每个角色记录年龄、脸型、衣饰和视觉差异，定妆图放在 `assets/images/<slug>/cast/`。把关键情节画成可看见的动作、对象和结果。传统小人书默认 3:2 横版，默认本机生成 1248×832、交付 1536×1024，启用 `output.fit: "strict"`。以用户指定的画幅为准。 [故事结构](references/story-schema.md) · [逐页文案](references/storytelling.md)
 4. 把跨页细节写进 `continuity`，单页风险写进 `checks`。用 `samples` 选择会暴露主要风险的样张，例如有人物参考的画面、空镜和关键动作。启用 `sample_gate` 的作品先审并选定当前样张。通过 `python pipeline/make_prompts.py --slug <slug>` 输出逐页提示词，可用 `--page N` 指定单页。 [连续性](references/continuity.md) · [提示词经验](references/prompt-playbook.md)
+
+## 已有书转连环画视频
+
+先查 stories 中版本、页数（含封面）、来源和增写范围。沿用用户选定版本。同名异稿以 slug 区分。核对关键动作是否有画可用，例如《鲁公女》土地祠呼唤与回家苏醒。《聂小倩》的《兰若寺》36 页版要保留身世、阿蘅、凭据追案并注明改编。需要补图时依原画风走候选稿与审图。
+
+在本 Skill 目录执行 `python pipeline/export_film.py --book 项目根目录 --slug 选定版标识 --out 新目录`。读取原项目的故事、样张、选稿与审核记录，导出 `book.json` 和顺序编号的 `pages/*.jpg`。检查页数、版本和首尾页。仅将该包交给 `illustrated-film` 制作有声版。原书、原始候选和阅读器保持不变。
 
 ## 插图画风
 
