@@ -9,6 +9,7 @@ import numpy as np
 
 from lib.illustrated_audio import FPS, load, sha
 from lib import illustrated_camera as camera
+from lib import illustrated_framing as framing
 
 # Match illustrated_panels.encode. The encoded midpoint check also tests that
 # the timeline prediction is actually visible in the delivered picture.
@@ -101,7 +102,9 @@ def _event(row, frame, kind, **details):
     )
 
 
-def inspect_scene(scene, timing, frames, *, first=False, last=False, pictures=None):
+def inspect_scene(
+    scene, timing, frames, *, first=False, last=False, pictures=None, proof=None
+):
     """Look for double exposures and isolated jumps inside uninterrupted moves."""
     shots = scene["shots"]
     n = timing["frames"]
@@ -129,13 +132,42 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False, pictures=No
             end = min(a + blend, b - 1)
             samples.update((a, (a + end) // 2, end))
             transitions.append((i, a, end))
+    # For a fixed or ordinary shot with a marked subject, sample the stable
+    # interval after any incoming dissolve and before the next camera move.
+    holds = {}
+    for i, shot in enumerate(shots):
+        if "keep_in_frame" not in shot or i in moves:
+            continue
+        start = max(
+            visible_start,
+            starts[i] + (BLEND if i and shot.get("dissolve", True) else 0),
+        )
+        end = min(
+            visible_end - 1, moves[i + 1][0] if i + 1 in moves else starts[i + 1] - 1
+        )
+        if start <= end:
+            holds[i] = (start, end)
     checks = {}
     if pictures is not None:
         for i, (a, b) in moves.items():
             for f in (a, (a + b) // 2, b):
                 if visible_start <= f < visible_end:
                     checks[f] = i
+        for i, (a, b) in holds.items():
+            if not shots[i].get("effect"):
+                for f in (a, (a + b) // 2, b):
+                    checks.setdefault(f, i)
         samples.update(checks)
+    views = {}
+    if proof is not None:
+        for i, (a, b) in moves.items():
+            # Show the landing and the last held frame before the next move.
+            end = moves[i + 1][0] if i + 1 in moves else starts[i + 1] - 1
+            views[i] = (a, (a + b) // 2, b, max(b, min(end, visible_end - 1)))
+            samples.update(views[i])
+        for i, (a, b) in holds.items():
+            views[i] = (a, a + (b - a) // 3, a + 2 * (b - a) // 3, b)
+            samples.update(views[i])
     saved = {}
     prev = None
     delta = np.zeros(n)
@@ -147,6 +179,13 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False, pictures=No
             delta[j] = _change(frame, prev)
         prev = frame
 
+    for i, indices in views.items():
+        proof(
+            i + 1,
+            [timing["start"] + j for j in indices],
+            [saved[j] for j in indices],
+            hold=i in holds,
+        )
     issues = []
     pose_errors = {}
     for f, i in checks.items():
@@ -237,6 +276,15 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False, pictures=No
     return dict(
         start=timing["start"],
         frames=n,
+        subject_holds=[
+            dict(
+                shot=i + 1,
+                first=timing["start"] + a,
+                last=timing["start"] + b,
+                pose_errors=pose_errors.get(i, []),
+            )
+            for i, (a, b) in holds.items()
+        ],
         camera_moves=[
             dict(
                 shot=i + 1,
@@ -267,7 +315,35 @@ def pose_error(actual, pictures, shots, starts, moves, i, frame):
     return float(np.abs(16 + y * (219 / 255) - actual.reshape(HEIGHT, WIDTH)).mean())
 
 
-def inspect_video(folder, plan, timeline, selected, video_sha, *, pictures=None):
+def proof_writer(folder, number, records):
+    from PIL import Image, ImageDraw
+
+    def write(shot, indices, frames, *, hold=False):
+        labels = (
+            ("Start", "1/3", "2/3", "End")
+            if hold
+            else ("Start", "Middle", "Arrival", "Hold end")
+        )
+        strip = Image.new("L", (4 * WIDTH, HEIGHT + 24), 28)
+        draw = ImageDraw.Draw(strip)
+        for j, (label, index, pixels) in enumerate(zip(labels, indices, frames)):
+            draw.text(
+                (j * WIDTH + 6, 5), f"{label}   #{index}   {index / FPS:.3f}s", fill=242
+            )
+            crop = Image.fromarray(pixels.reshape(HEIGHT, WIDTH))
+            strip.paste(crop, (j * WIDTH, 24))
+        rel = f"motion-frames/scene-{number:03d}-shot-{shot:03d}.png"
+        path = folder / rel
+        path.parent.mkdir(exist_ok=True)
+        strip.save(path)
+        records.append(dict(scene=number, shot=shot, frames=indices, path=rel))
+
+    return write
+
+
+def inspect_video(
+    folder, plan, timeline, selected, video_sha, *, pictures=None, proof_dir=None
+):
     from lib.illustrated_panels import A, B, X, Y
 
     if not timeline or len(plan["scenes"]) != len(timeline):
@@ -277,6 +353,9 @@ def inspect_video(folder, plan, timeline, selected, video_sha, *, pictures=None)
         if timing["start"] != cursor or timing["frames"] < 1:
             raise ValueError("Non-contiguous scene timeline")
         cursor += timing["frames"]
+    selected = list(selected)
+    layout = framing.review(plan, timeline, pictures, selected)
+    proofs = []
     rows = []
     # Decode consecutive scenes in a single pass, seeking only across gaps.
     groups = []
@@ -297,7 +376,23 @@ def inspect_video(folder, plan, timeline, selected, video_sha, *, pictures=None)
                     first=number == 1,
                     last=number == len(timeline),
                     pictures=pictures,
+                    proof=proof_writer(proof_dir, number, proofs)
+                    if proof_dir is not None
+                    else None,
                 )
+                for item in layout:
+                    if item["scene"] == number:
+                        row["findings"].append(
+                            _event(
+                                timeline[number - 1],
+                                item["local_frame"],
+                                item["kind"],
+                                shot=item["shot"],
+                                page=item["page"],
+                                repairable=item["repairable"],
+                            )
+                        )
+                row["findings"].sort(key=lambda x: x["frame"])
                 rows.append(dict(scene=number, **row))
             next(frames, None)  # collect FFmpeg exit status
         finally:
@@ -314,11 +409,12 @@ def inspect_video(folder, plan, timeline, selected, video_sha, *, pictures=None)
         sample_size=[WIDTH, HEIGHT],
         frames_checked=sum(r["frames"] for r in rows),
         finding_count=total,
+        proof_frames=proofs,
         scenes=rows,
     )
 
 
-def review_revision(folder, scenes=None, times=None, *, pictures=None):
+def review_revision(folder, scenes=None, times=None, *, pictures=None, proof_dir=None):
     quality = load(folder / "quality_report.json")
     if (
         quality.get("schema") != "illustrated-film/v1"
@@ -339,23 +435,35 @@ def review_revision(folder, scenes=None, times=None, *, pictures=None):
         raise ValueError("Expected illustrated-film 30 fps timeline")
     timeline = clock["scenes"]
     selected = selected_scenes(timeline, scenes, times)
+    if proof_dir is not None:
+        if proof_dir.resolve().is_relative_to(folder.resolve()):
+            raise ValueError(
+                "Keep the source revision read-only. Choose a new external proof directory"
+            )
+        proof_dir.mkdir(parents=True, exist_ok=False)
     return plan, inspect_video(
-        folder, plan, timeline, selected, quality["video_sha256"], pictures=pictures
+        folder,
+        plan,
+        timeline,
+        selected,
+        quality["video_sha256"],
+        pictures=pictures,
+        proof_dir=proof_dir,
     )
 
 
-def prepare(plan, timeline, report=None):
-    """Keep every composition. Only change how adjacent poses are connected."""
+def prepare(plan, timeline, report=None, *, pictures=None):
+    """Retain target shots, protect marked subjects and connect camera poses."""
     result = deepcopy(plan)
     changes = []
     allowed = (
         None
         if report is None
         else {
-            (row["scene"], f["shot"])
+            (row["scene"], f["shot"], f["kind"])
             for row in report["scenes"]
             for f in row["findings"]
-            if f["kind"] == "same_page_ghost" and f["repairable"]
+            if f["repairable"]
         }
     )
     if len(timeline) != len(result["scenes"]):
@@ -365,7 +473,7 @@ def prepare(plan, timeline, report=None):
         starts = camera.boundaries(shots, timeline[n - 1])
         for i in range(1, len(shots)):
             left, right = shots[i - 1 : i + 1]
-            if allowed is not None and (n, i + 1) not in allowed:
+            if allowed is not None and (n, i + 1, "same_page_ghost") not in allowed:
                 continue
             if right.get("camera_move") or not camera.eligible(left, right):
                 continue
@@ -375,12 +483,30 @@ def prepare(plan, timeline, report=None):
             except ValueError:
                 shots[i] = right
                 continue
-            changes.append(dict(scene=n, shot=i + 1, page=right["page"]))
+            changes.append(
+                dict(scene=n, shot=i + 1, page=right["page"], kind="camera_move")
+            )
+    selected = (
+        range(1, len(timeline) + 1)
+        if report is None
+        else [row["scene"] for row in report["scenes"]]
+    )
+    events = framing.review(
+        result, timeline, pictures, selected, apply=True, allowed=allowed
+    )
+    changes.extend(
+        e
+        for e in events
+        if e["repairable"]
+        and (allowed is None or (e["scene"], e["shot"], e["kind"]) in allowed)
+    )
     return result, changes
 
 
-def repair(plan, report, timeline):
-    result, changes = prepare(plan, timeline, report)
+def repair(plan, report, timeline, *, pictures=None):
+    result, changes = prepare(plan, timeline, report, pictures=pictures)
     if not changes:
-        raise ValueError("No repairable same-page blends in the selected scenes")
+        raise ValueError(
+            "No repairable motion or framing issues in the selected scenes"
+        )
     return result, sorted({item["scene"] for item in changes})
