@@ -29,7 +29,7 @@ Do not optimize only for information density.
 
 If a look, line, or gesture is doing the work, let it live. Do not over-cover it with extra inserts.
 
-For illustrated books, follow [illustrated motion](../../core/illustrated-motion.md). Keep each wide shot, close-up, reaction and return cue. Move a single viewport between crops of the same drawing. Check face and prop placement when the camera settles. Protect deliberate transitions before rendering.
+For illustrated books, follow [illustrated motion](../../core/illustrated-motion.md). Keep each wide shot, close-up, reaction and return cue. Move a single viewport between crops of the same drawing. Mark vulnerable faces and props with source-relative `keep_in_frame` bounds including breathing room. Check placement at arrival and hold end. Mark intentional same-page scene cuts explicitly. Protect deliberate transitions before rendering.
 
 ### 3. Use Sound To Push The Edit
 
