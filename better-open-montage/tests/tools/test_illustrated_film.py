@@ -24,6 +24,76 @@ def test_import_both_script_styles_and_coda(tmp_path):
         film.initial(book, script)
 
 
+def test_male_voice_defaults_and_project_overrides():
+    book = dict(title="故事", pages=[dict(no=0, title="题")])
+    voices = film.initial(book)["voices"]
+
+    def payload(role):
+        return audio.request(voices, dict(role=role, text="明年，早些来。"))["input"]
+
+    for role in ("N", "Z"):
+        req = payload(role)
+        assert (req["voice"], req["pitch"], req["rate"]) == ("longanlufeng", 0.92, 0.91)
+    assert payload("N")["instruction"] != payload("Z")["instruction"]
+    assert payload("L")["voice"] == "longanlingxin"
+    voices["Z"].update(voice="custom", pitch=1.03)
+    assert payload("Z")["voice"] == "custom" and payload("Z")["pitch"] == 1.03
+    assert payload("N")["voice"] == "longanlufeng"
+    assert film.initial(book)["voices"]["Z"]["voice"] == "longanlufeng"
+
+
+def test_multi_voice_is_opt_in_and_keeps_defaults(tmp_path):
+    book = dict(title="故事", pages=[dict(no=0, title="题")])
+    script = tmp_path / "draft.txt"
+    script.write_text("00 N 天亮了。\n00A Z 走吧。\n00B L 等等。")
+    multi = film.initial(book, script, multi_voice=True)
+    assert multi["multi_voice"] is True
+    assert film.check_cast(multi) == {"N": 1, "Z": 1, "L": 1}
+    assert len({v["voice"] for v in multi["voices"].values()}) == 3
+    plain = film.initial(book, script)
+    assert "multi_voice" not in plain and not film.check_cast(plain)
+    assert plain["voices"]["N"]["voice"] == plain["voices"]["Z"]["voice"]
+    assert plain["voices"]["N"] == multi["voices"]["N"]
+    assert plain["voices"]["L"] == multi["voices"]["L"]
+
+
+def test_named_speakers_keep_their_cast_across_scenes(tmp_path):
+    book = dict(title="故事", pages=[dict(no=i, title="题") for i in range(3)])
+    script = tmp_path / "draft.txt"
+    script.write_text("00 N 灯下。\n01 陈氏 慢着。\n02 陈氏 回来。")
+    with pytest.raises(ValueError, match="N/L/Z"):
+        film.initial(book, script)
+    plan = film.initial(book, script, multi_voice=True)
+    with pytest.raises(ValueError, match="陈氏"):
+        film.check_cast(plan)
+    voices = plan["voices"]
+    voices["陈氏"].update(voice="wife", instruction="低声劝说。")
+    voices["unused"] = voices["N"].copy()
+    assert film.check_cast(plan) == {"N": 1, "陈氏": 2}
+    for scene in plan["scenes"][1:]:
+        assert audio.request(voices, scene["lines"][0])["input"]["voice"] == "wife"
+
+
+@pytest.mark.parametrize("prefix", ["", audio.MODEL + "-"])
+def test_multi_voice_blocks_reuse_even_with_different_pitch(prefix):
+    plan = dict(
+        multi_voice=True,
+        voices={"N": audio.PRESETS["N"].copy(), "A": audio.PRESETS["L"].copy()},
+        scenes=[dict(lines=[dict(role="N")]), dict(lines=[dict(role="A")])],
+    )
+    plan["voices"]["A"].update(voice=prefix + "longanlufeng", pitch=1.2)
+    with pytest.raises(ValueError, match="N.*A.*share voice"):
+        film.validate(plan, {})
+    plan["multi_voice"] = False
+    assert not film.check_cast(plan)
+
+
+def test_multi_voice_requires_dialogue():
+    plan = dict(multi_voice=True, scenes=[dict(lines=[dict(role="N")])])
+    with pytest.raises(ValueError, match="dialogue"):
+        film.check_cast(plan)
+
+
 def test_only_request_changes_invalidate_speech():
     line = dict(role="N", text="山门｜开了。")
     req = audio.request(audio.PRESETS, line)

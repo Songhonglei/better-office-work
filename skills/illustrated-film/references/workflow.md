@@ -22,7 +22,13 @@ P="$M/projects/episode-01"
 
 ## 只编辑数据
 
-`edit/plan.json` 的 `title` 为片名，`font` 指向中文字体文件，`score` 控制本地生成的轻音乐，`tail` 是尾留白秒数，默认 2.5。`voices` 保留初始化的 N 旁白、L 女声、Z 书生，可扩展。每个角色有 `voice/rate/pitch/instruction`，可补 `reason`。沿用《鲁公女》时，N 为 `qwen-audio-3.0-tts-plus` 的 `longanlufeng`，rate 0.94、pitch 0.92。讲述沉静克制，避免朗读导演指令。每场的例子如下。
+`edit/plan.json` 的 `title` 为片名，`font` 指向中文字体文件，`score` 控制本地生成的轻音乐，`tail` 是尾留白秒数，默认 2.5。`voices` 保留初始化的 N 旁白、L 女声、Z 男角色，可扩展。每个角色有 `voice/rate/pitch/instruction`，可补 `reason`。
+
+普通模式沿用《鲁公女》男旁白和《牛郎织女》牛郎的录音参数。N 和 Z 均用 `qwen-audio-3.0-tts-plus` 的 `longanlufeng`，rate 0.91、pitch 0.92。N 沉静讲述，Z 自然对话。普通模式新增男角色可复制 Z，再按人物调整演绎提示。用户指定其他声线时只改对应角色。既有项目继续读取原 `plan.json`。
+
+需要听出不同人物时，按[多角色配音](multi-voice.md)分配独立音色。该模式允许在导入稿中直接用人物名作角色 ID。
+
+以下是一场戏的示例。
 
 ```json
 {
