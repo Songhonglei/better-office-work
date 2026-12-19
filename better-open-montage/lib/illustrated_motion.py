@@ -7,11 +7,12 @@ import subprocess as sp
 
 import numpy as np
 
-from lib.illustrated_audio import FPS, cue_time, load, sha
+from lib.illustrated_audio import FPS, load, sha
+from lib import illustrated_camera as camera
 
 # Match illustrated_panels.encode. The encoded midpoint check also tests that
 # the timeline prediction is actually visible in the delivered picture.
-BLEND = 14
+BLEND = camera.BLEND
 WIDTH, HEIGHT = 342, 228
 
 
@@ -100,27 +101,41 @@ def _event(row, frame, kind, **details):
     )
 
 
-def inspect_scene(scene, timing, frames, *, first=False, last=False):
+def inspect_scene(scene, timing, frames, *, first=False, last=False, pictures=None):
     """Look for double exposures and isolated jumps inside uninterrupted moves."""
     shots = scene["shots"]
     n = timing["frames"]
     # The opening and closing fades affect every pixel, including static scenes.
     visible_start, visible_end = (12 if first else 0), (n - 45 if last else n)
-    starts = [0] + [round(cue_time(timing, q) * FPS) for q in shots[1:]] + [n]
-    if any(b <= a for a, b in zip(starts, starts[1:])):
-        raise ValueError("Invalid shot boundaries")
+    starts = camera.boundaries(shots, timing)
+    moves = camera.windows(shots, starts)
     samples = set()
     transitions = []
     spans = []
     for i, shot in enumerate(shots):
         a, b = starts[i : i + 2]
-        blend = min(BLEND, b - a) if i and shot.get("dissolve", True) else 0
+        blend = (
+            min(BLEND, b - a)
+            if i and i not in moves and shot.get("dissolve", True)
+            else 0
+        )
         if not shot.get("effect"):
-            spans.append((i, max(a + blend, visible_start), min(b, visible_end)))
+            if i in moves:
+                prior, begin, _ = spans[-1]
+                spans[-1] = (prior, begin, min(b, visible_end))
+            else:
+                spans.append((i, max(a + blend, visible_start), min(b, visible_end)))
         if blend and shot["page"] == shots[i - 1]["page"]:
             end = min(a + blend, b - 1)
             samples.update((a, (a + end) // 2, end))
             transitions.append((i, a, end))
+    checks = {}
+    if pictures is not None:
+        for i, (a, b) in moves.items():
+            for f in (a, (a + b) // 2, b):
+                if visible_start <= f < visible_end:
+                    checks[f] = i
+        samples.update(checks)
     saved = {}
     prev = None
     delta = np.zeros(n)
@@ -133,6 +148,34 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False):
         prev = frame
 
     issues = []
+    pose_errors = {}
+    for f, i in checks.items():
+        error = pose_error(saved[f], pictures, shots, starts, moves, i, f)
+        pose_errors.setdefault(i, []).append(round(error, 3))
+        if error > 8:
+            issues.append(
+                _event(
+                    timing,
+                    f,
+                    "camera_mismatch",
+                    shot=i + 1,
+                    page=shots[i]["page"],
+                    mean_error=round(error, 3),
+                    repairable=False,
+                )
+            )
+    for i in moves:
+        if not pose_errors.get(i):
+            issues.append(
+                _event(
+                    timing,
+                    starts[i],
+                    "camera_unverified",
+                    shot=i + 1,
+                    page=shots[i]["page"],
+                    repairable=False,
+                )
+            )
     for i, a, end in transitions:
         left, right = shots[i - 1], shots[i]
         mid = (a + end) // 2
@@ -145,7 +188,9 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False):
             continue
         same_pose = left.get("zoom", [1, 1.095])[1] == right.get("zoom", [1, 1.095])[
             0
-        ] and left.get("focus", [0.5, 0.46]) == right.get("focus", [0.5, 0.46])
+        ] and left.get("end_focus", left.get("focus", [0.5, 0.46])) == right.get(
+            "focus", [0.5, 0.46]
+        )
         confirmed = (
             not same_pose
             and visible_start <= a
@@ -183,7 +228,7 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False):
                         timing,
                         int(j),
                         "frame_jump",
-                        shot=i + 1,
+                        shot=int(np.searchsorted(starts, j, side="right")),
                         page=shots[i]["page"],
                         step_mad=round(float(delta[j]), 3),
                         repairable=False,
@@ -192,12 +237,37 @@ def inspect_scene(scene, timing, frames, *, first=False, last=False):
     return dict(
         start=timing["start"],
         frames=n,
+        camera_moves=[
+            dict(
+                shot=i + 1,
+                page=shots[i]["page"],
+                first=timing["start"] + a,
+                pose_errors=pose_errors.get(i, []),
+                cue=timing["start"] + starts[i],
+                last=timing["start"] + b,
+            )
+            for i, (a, b) in moves.items()
+        ],
         peak_step_mad=round(float(delta.max()), 3),
         findings=sorted(issues, key=lambda x: x["frame"]),
     )
 
 
-def inspect_video(folder, plan, timeline, selected, video_sha):
+def pose_error(actual, pictures, shots, starts, moves, i, frame):
+    """Compare encoded luma to a single source crop at the intended camera pose."""
+    from lib import illustrated_panels as panels
+
+    cv = panels.cv
+    src = panels.picture(*pictures[shots[i]["page"]])
+    h, w = src.shape[:2]
+    pose = camera.pose(shots, starts, moves, i, frame, w, h, panels.A, panels.B)
+    expected = panels.paint(src, shots[i], 0, 0, pose=pose)
+    small = cv.resize(expected, (WIDTH, HEIGHT), interpolation=cv.INTER_AREA)
+    y = small @ np.array([0.0722, 0.7152, 0.2126])
+    return float(np.abs(16 + y * (219 / 255) - actual.reshape(HEIGHT, WIDTH)).mean())
+
+
+def inspect_video(folder, plan, timeline, selected, video_sha, *, pictures=None):
     from lib.illustrated_panels import A, B, X, Y
 
     if not timeline or len(plan["scenes"]) != len(timeline):
@@ -226,6 +296,7 @@ def inspect_video(folder, plan, timeline, selected, video_sha):
                     frames,
                     first=number == 1,
                     last=number == len(timeline),
+                    pictures=pictures,
                 )
                 rows.append(dict(scene=number, **row))
             next(frames, None)  # collect FFmpeg exit status
@@ -247,7 +318,7 @@ def inspect_video(folder, plan, timeline, selected, video_sha):
     )
 
 
-def review_revision(folder, scenes=None, times=None):
+def review_revision(folder, scenes=None, times=None, *, pictures=None):
     quality = load(folder / "quality_report.json")
     if (
         quality.get("schema") != "illustrated-film/v1"
@@ -269,50 +340,47 @@ def review_revision(folder, scenes=None, times=None):
     timeline = clock["scenes"]
     selected = selected_scenes(timeline, scenes, times)
     return plan, inspect_video(
-        folder, plan, timeline, selected, quality["video_sha256"]
+        folder, plan, timeline, selected, quality["video_sha256"], pictures=pictures
     )
 
 
-def repair(plan, report):
-    """Collapse only consecutive confirmed same-page blends. Keep entry cues."""
+def prepare(plan, timeline, report=None):
+    """Keep every composition. Only change how adjacent poses are connected."""
     result = deepcopy(plan)
-    changed = []
-    for row in report["scenes"]:
-        number = row["scene"]
-        shots = result["scenes"][number - 1]["shots"]
-        joins = {
-            x["shot"] - 1
-            for x in row["findings"]
-            if x["kind"] == "same_page_ghost" and x["repairable"]
+    changes = []
+    allowed = (
+        None
+        if report is None
+        else {
+            (row["scene"], f["shot"])
+            for row in report["scenes"]
+            for f in row["findings"]
+            if f["kind"] == "same_page_ghost" and f["repairable"]
         }
-        if not joins:
-            continue
-        if min(joins) < 1 or max(joins) >= len(shots):
-            raise ValueError("Invalid motion repair boundary")
-        kept = []
-        for i, shot in enumerate(shots):
-            if i not in joins:
-                kept.append(shot)
+    )
+    if len(timeline) != len(result["scenes"]):
+        raise ValueError("Scene count does not match timeline")
+    for n, scene in enumerate(result["scenes"], 1):
+        shots = scene["shots"] = list(scene["shots"])
+        starts = camera.boundaries(shots, timeline[n - 1])
+        for i in range(1, len(shots)):
+            left, right = shots[i - 1 : i + 1]
+            if allowed is not None and (n, i + 1) not in allowed:
                 continue
-            first = kept[-1]
-            if (
-                shot["page"] != first["page"]
-                or not shot.get("dissolve", True)
-                or _protected(first)
-                or _protected(shot)
-            ):
-                raise ValueError("Unsafe motion repair boundary")
-            # One continuous camera move. Preserve the initial focus and
-            # the start/end zoom of the run, dropping intermediate crops.
-            kept[-1] = dict(
-                first,
-                zoom=[
-                    first.get("zoom", [1, 1.095])[0],
-                    shot.get("zoom", [1, 1.095])[1],
-                ],
-            )
-        result["scenes"][number - 1]["shots"] = kept
-        changed.append(number)
-    if not changed:
+            if right.get("camera_move") or not camera.eligible(left, right):
+                continue
+            shots[i] = dict(right, camera_move=True)
+            try:
+                camera.windows(shots, starts)
+            except ValueError:
+                shots[i] = right
+                continue
+            changes.append(dict(scene=n, shot=i + 1, page=right["page"]))
+    return result, changes
+
+
+def repair(plan, report, timeline):
+    result, changes = prepare(plan, timeline, report)
+    if not changes:
         raise ValueError("No repairable same-page blends in the selected scenes")
-    return result, changed
+    return result, sorted({item["scene"] for item in changes})

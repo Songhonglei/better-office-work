@@ -10,7 +10,8 @@ import cv2 as cv
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, __version__ as pillow_version
 
-from lib.illustrated_audio import FPS, cue_time, digest, load, save, sha
+from lib.illustrated_audio import FPS, digest, load, save, sha
+from lib import illustrated_camera as camera
 
 W, H = 1920, 1080
 X, Y, A, B = 68, 38, 1362, 908
@@ -73,13 +74,15 @@ def picture(path, expected):
     return image
 
 
-def paint(src, shot, u, t):
+def paint(src, shot, u, t, *, pose=None):
     h, w = src.shape[:2]
     first, last = shot.get("zoom", [1, 1.095])
     z = first + (last - first) * (0.5 - 0.5 * math.cos(math.pi * u))
     x, y = shot.get("focus", [0.5, 0.46])
     scale = max(A / w, B / h) * z
     dx, dy = (w * scale - A) * x, (h * scale - B) * y
+    if pose is not None:
+        scale, dx, dy = pose
     im = cv.warpAffine(
         src,
         np.float32([[scale, 0, -dx], [0, scale, -dy]]),
@@ -125,6 +128,7 @@ def encode(plan, scene, timing, images, cache, first, last):
     key = digest(
         [
             sha(Path(__file__)),
+            sha(Path(camera.__file__)),
             cv.__version__,
             pillow_version,
             sha(Path(plan["font"])),
@@ -148,15 +152,20 @@ def encode(plan, scene, timing, images, cache, first, last):
         for c in timing["cues"]
     ]
     frames = timing["frames"]
-    starts = [0] + [round(cue_time(timing, s) * FPS) for s in shots[1:]] + [frames]
-    if any(b <= a for a, b in zip(starts, starts[1:])):
-        raise ValueError("Shot starts must increase within each scene")
+    starts = camera.boundaries(shots, timing)
+    moves = camera.windows(shots, starts)
 
     def frame(i, f):
         span = starts[i + 1] - starts[i]
         elapsed = min(span - 1, f - starts[i])
         source = picture(*images[shots[i]["page"]])
-        return paint(source, shots[i], elapsed / max(1, span - 1), elapsed / FPS)
+        pose = None
+        if i in moves or i + 1 in moves or "end_focus" in shots[i]:
+            h, w = source.shape[:2]
+            pose = camera.pose(shots, starts, moves, i, starts[i] + elapsed, w, h, A, B)
+        return paint(
+            source, shots[i], elapsed / max(1, span - 1), elapsed / FPS, pose=pose
+        )
 
     with tempfile.TemporaryDirectory(dir=cache) as tmp:
         pending = Path(tmp) / "panel.mp4"
@@ -204,7 +213,9 @@ def encode(plan, scene, timing, images, cache, first, last):
                 if f == starts[i + 1]:
                     i += 1
                 im = frame(i, f)
-                blend = min(14, starts[i + 1] - starts[i])
+                blend = (
+                    0 if i in moves else min(camera.BLEND, starts[i + 1] - starts[i])
+                )
                 if i and f - starts[i] < blend and shots[i].get("dissolve", True):
                     a = (f - starts[i]) / blend
                     im = cv.addWeighted(frame(i - 1, f), 1 - a, im, a, 0)
