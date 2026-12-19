@@ -1,0 +1,64 @@
+# 从选稿到成片
+
+安装时保留仓库结构，可将 `skills/illustrated-film` 链接到本机 Skills 目录。下例在仓库根目录运行。需要 Python 3.10+、FFmpeg（含 libx264）、ffprobe 和中文字体。首次创建独立环境并安装 `better-open-montage/requirements-illustrated.txt`，已有环境可直接复用。
+
+```bash
+PY="$HOME/.local/share/illustrated-film/venv/bin/python"
+M="$PWD/better-open-montage"
+F="$M/scripts/illustrated_film.py"
+P="$M/projects/episode-01"
+"$PY" skills/lianhuanhua-book/pipeline/export_film.py \
+  --book "$BOOK_PROJECT" --slug "$SLUG" --out "$P/edition"
+"$PY" "$F" --work "$P/edit" init --book "$P/edition" --narration "$P/narration.txt"
+```
+
+`BOOK_PROJECT` 为书的项目根目录，含 stories、styles、assets/images。`SLUG` 精确到版次。无旧稿省略 `--narration`，从页注起草，逐页改成口语。封面常无页注，先补开场旁白，检查所有空行。支持两部片的 UTF-8 稿式，一行一条录音。页号从 0 开始，须逐页，字母后缀区分同页多条。可加页数对应的尾声编号，例如 36 页的 `36A`。导入后可在计划里自由拆并场景。
+
+```text
+00A N 荒寺里，门响了两声。
+00B N 门外站着的，｜正是前晚来过的姑娘。
+01 L 快走，天一黑就迟了。
+```
+
+## 只编辑数据
+
+`edit/plan.json` 的 `title` 为片名，`font` 指向中文字体文件，`score` 控制本地生成的轻音乐，`tail` 是尾留白秒数，默认 2.5。`voices` 保留初始化的 N 旁白、L 女声、Z 男角色，可扩展。每个角色有 `voice/rate/pitch/instruction`，可补 `reason`。
+
+普通模式沿用《鲁公女》男旁白和《牛郎织女》牛郎的录音参数。N 和 Z 均用 `qwen-audio-3.0-tts-plus` 的 `longanlufeng`，rate 0.91、pitch 0.92。N 沉静讲述，Z 自然对话。普通模式新增男角色可复制 Z，再按人物调整演绎提示。用户指定其他声线时只改对应角色。既有项目继续读取原 `plan.json`。
+
+需要听出不同人物时，按[多角色配音](multi-voice.md)分配独立音色。该模式允许在导入稿中直接用人物名作角色 ID。
+
+以下是一场戏的示例。
+
+```json
+{
+  "chapter":"片头", "heading":"聂小倩", "caption":"据原著改编", "credit":"蒲松龄原著",
+  "shots":[{"page":0},{"page":4,"cue":2,"focus":[0.75,0.42],"zoom":[1.06,1.19]}],
+  "lines":[
+    {"role":"N","text":"金华城北，有座荒寺。｜夜半，房门响了两下。","pause":1.15},
+    {"role":"N","text":"门外又是那个姑娘。","direction":"停一下，语气转轻。"}
+  ],
+  "sounds":[{"kind":"knock","cue":2,"after":true,"offset":0.08}]
+}
+```
+
+- 同章相邻场景共用一个 MP4 章节。右侧短题签，左侧 3:2 插图，底部单行字幕。先检查书页和裁切，必要时另选构图。`shots` 第一张从场首开始，后续用递增的 `cue`，从本场第 1 条字幕起跨行计数。`after` 改用字幕结束时刻，`offset` 是秒差。`focus` 是水平和垂直裁切比例，0 靠左或上，1 靠右或下。`zoom` 起止为 1–4。可关 `dissolve`。`effect` 可用 rain、lamp（需原图比例坐标 point）、sword（需 point 和 to）。`sounds` 支持雨声 rain、剑声 sword、两声敲门 knock。对照画面定位，不必每场都用。
+- `before` 场首停顿默认 0.32 秒，首场 0.7。`pause` 句后默认 0.26。用全角 `｜` 划分字幕，每段含标点至多 25 字，保持完整语意。`tempo` 是后期速度，N 默认 1.18，其他 1.08，程序会按实测字速限制提速。情绪段先留气口。`direction` 追加演绎提示。只有文案、声线、语速、音高、演绎、seed 等合成请求变化才换录音。移动字幕分隔线、换画面和改停顿可复用原音。
+
+同一页连续对白优先用一个平缓推拉。按[抖动检查与修复](../../../better-open-montage/skills/core/illustrated-motion.md)复核最终画面的 motion.json，需要时按时间码局部重渲染，分别记录选中场景与全片的复核结果。
+
+## 录音、验收和修订
+
+```bash
+"$PY" "$F" --work "$P/edit" speech
+# 已有授权才运行下面两行，会调用 Token Plan 语音合成和识别
+"$PY" "$F" --work "$P/edit" speech --online --scene 1
+"$PY" "$F" --work "$P/edit" speech --online
+"$PY" "$F" --work "$P/edit" render --revision v1
+```
+
+`speech` 默认离线列出请求指纹与缺口，`--scene` 从 1 起可重复指定。用本机 `TOKEN_PLAN_API_KEY` 或 `--env-file`，不把密钥写入项目。离线迁移可用 `speech --import-dir 旧项目/speech`，在各请求指纹目录下读取 request.json、tts.json、asr.json、voice.wav。可只迁移与当前稿件相符的部分，其余列为缺口。只导入来源可靠、文案参数完全相同的录音。已有目录缺回执、已变动或调用中断时，先检查请求结果、账单和已存音频，保留原件，恢复完整证据后再继续。禁止盲目重试。
+
+对照原音、合成时间戳和独立 ASR。发音错则修稿重录。确属识别同音字且已听清，才在对应行写 `checked_asr`（识别全文）或 `checked_tts`（等长的规范化实测全文）。不得批量放行。`render` 全程离线，以解码采样数、词时间和后期变速重算时间线，在 30 fps 对齐场界，复用未改的场景，混音与字幕重新验收。任何修订另取 `--revision v2` 等新名字。
+
+`edit/renders/v1/` 内检查 film.mp4、film.srt、sync.json、quality_report.json，与 plan.json、book.json、timeline.json 对照。缺报告即未通过。目视确认字幕语意、画面动作、人物一致、情节完整和尾音，再如需准备封面或发布材料，使用 [main 分支的发布层和配套脚本](https://github.com/Songhonglei/better-office-work/blob/main/skills/video-multi-release/references/illustrated.md)。仅在本机保存音频、原图和请求记录。

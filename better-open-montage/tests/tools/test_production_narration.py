@@ -90,3 +90,24 @@ def test_stale_mix_and_missing_asr_fail_but_music_only_can_still_render(export):
     validate_production_narration(inputs)
     with pytest.raises(ValueError, match="recognition.json"):
         validate_production_narration({**inputs, "asset_manifest": {"assets": [{"type": "narration"}]}})
+
+
+def test_dialogue_checks_each_role_against_its_own_selection(export):
+    project, inputs, path, evidence = export
+    dialogue = dict(evidence["selection"], voice="longanlufeng")
+    evidence["dialogue"] = {"Z": dialogue}
+    line = dict(evidence["takes"][0], role="Z")
+    evidence["takes"].append(line)
+    path.write_text(json.dumps(evidence))
+    with pytest.raises(ValueError, match="voice"):
+        validate_production_narration(inputs)
+    request = json.loads((project / line["request"]).read_text())
+    request["input"]["voice"] = dialogue["voice"]
+    line["request"] = "artifacts/dialogue.json"
+    (project / line["request"]).write_text(json.dumps(request))
+    path.write_text(json.dumps(evidence))
+    validate_production_narration(inputs)
+    line["role"] = "unknown"
+    path.write_text(json.dumps(evidence))
+    with pytest.raises(ValueError):
+        validate_production_narration(inputs)

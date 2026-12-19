@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.6.2
+
+- 导出已审选稿、版次、来源、逐页文案与图像指纹，供有声连环画使用。支持直接读取旧书项目。
+
 ## v1.6.1
 
 - 新增 `references/agent-imagegen.md`：本机没有 ComfyUI 时用 Agent 自带文生图出图，含画幅设置、参考图顺序、`--backend imagegen` 导入与右下角水印处理。
