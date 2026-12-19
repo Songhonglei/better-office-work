@@ -18,11 +18,11 @@ RATE = 48000
 FPS = 30
 TICK = RATE // FPS
 MODEL = "qwen-audio-3.0-tts-plus"
+# Shared by the Lugongnv narrator and the Cowherd dialogue.
+MALE_DEFAULTS = dict(voice="longanlufeng", rate=0.91, pitch=0.92)
 PRESETS = {
     "N": dict(
-        voice="longanlufeng",
-        rate=0.94,
-        pitch=0.92,
+        **MALE_DEFAULTS,
         instruction="低声、沉静、克制地说一段古典志怪。按语意断句，有轻重和气口。普通话清楚，少气声，不拖腔，不读指令。",
     ),
     "L": dict(
@@ -32,10 +32,8 @@ PRESETS = {
         instruction="古典志怪里的年轻女子，像在灯下低声说话，清亮平静，不用戏腔。",
     ),
     "Z": dict(
-        voice="longanlufeng",
-        rate=0.92,
-        pitch=1.03,
-        instruction="青年书生，清朗真挚，语气自然，不读说明。",
+        **MALE_DEFAULTS,
+        instruction="低声、沉静、克制。按语意断句，有轻重和气口。用自然清楚的普通话，像面对面说话，温厚，有余韵，少气声，不拖腔，不读指令。",
     ),
 }
 

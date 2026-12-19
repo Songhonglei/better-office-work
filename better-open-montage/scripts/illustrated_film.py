@@ -53,7 +53,15 @@ def split_cues(text):
     return "｜".join(result)
 
 
-def initial(book, narration=None):
+def initial(book, narration=None, *, multi_voice=False):
+    voices = {role: spec.copy() for role, spec in audio.PRESETS.items()}
+    if multi_voice:
+        voices["Z"].update(
+            voice="qwen-audio-3.0-tts-plus-longbaixingyu",
+            rate=0.97,
+            pitch=1.03,
+            instruction="青年男子，语气自然，像面对面说话，普通话清晰，只说台词。",
+        )
     scenes = []
     for p in book["pages"]:
         no = p["no"]
@@ -75,8 +83,12 @@ def initial(book, narration=None):
                 continue
             tag, role, text = row.split(maxsplit=2)
             match = re.fullmatch(r"([0-9]+)[A-Z]?", tag)
-            if not match or role not in audio.PRESETS:
-                raise ValueError(f"Expected page, role N/L/Z and spoken text: {row}")
+            if not match or (not multi_voice and role not in voices):
+                allowed = "speaker ID" if multi_voice else "role N/L/Z"
+                raise ValueError(f"Expected page, {allowed} and spoken text: {row}")
+            if role not in voices:
+                # Let the editor cast named speakers before any speech request.
+                voices[role] = dict(voice="", rate=1.0, pitch=1.0, instruction="")
             page = int(match[1])
             if groups and page < max(groups):
                 raise ValueError(f"Out-of-order narration: {row}")
@@ -96,14 +108,17 @@ def initial(book, narration=None):
             )
         for i, scene in enumerate(scenes):
             scene["lines"] = groups[i]
-    return dict(
+    plan = dict(
         title=book["title"],
         font="/System/Library/Fonts/Supplemental/Songti.ttc",
-        voices=audio.PRESETS,
+        voices=voices,
         score=True,
         tail=2.5,
         scenes=scenes,
     )
+    if multi_voice:
+        plan["multi_voice"] = True
+    return plan
 
 
 def number(value, low, high):
@@ -111,7 +126,39 @@ def number(value, low, high):
         raise ValueError(f"Expected number in [{low},{high}]: {value!r}")
 
 
+def check_cast(plan):
+    """Check all speaking roles, even before a single-scene audition."""
+    enabled = plan.get("multi_voice", False)
+    if type(enabled) is not bool:
+        raise ValueError("multi_voice must be true or false")
+    if not enabled:
+        return {}
+    first_scene = {}
+    for i, scene in enumerate(plan["scenes"], 1):
+        for line in scene["lines"]:
+            first_scene.setdefault(line["role"], i)
+    if not first_scene.keys() - {"N"}:
+        raise ValueError("Multi-voice needs character dialogue in addition to N")
+    assigned = {}
+    for role, scene_no in first_scene.items():
+        spec = plan["voices"].get(role, {})
+        voice = spec.get("voice", "").strip()
+        key = voice.removeprefix(audio.MODEL + "-").strip()
+        if not key or not spec.get("instruction", "").strip():
+            raise ValueError(
+                f"Scene {scene_no}: set voice and instruction for role {role!r}"
+            )
+        if key in assigned:
+            raise ValueError(
+                f"Roles {assigned[key]!r} and {role!r} share voice {key!r}. "
+                "Choose distinct voice IDs for multi_voice."
+            )
+        assigned[key] = role
+    return first_scene
+
+
 def validate(plan, pictures):
+    first_scene = check_cast(plan)
     from lib.illustrated_panels import plate, caption
 
     if type(plan.get("score", True)) is not bool:
@@ -185,6 +232,7 @@ def validate(plan, pictures):
             number(item.get("offset", 0), -60, 60)
     if "N" not in roles:
         raise ValueError("Include a narrator line (role N)")
+    return first_scene
 
 
 def speech(plan, args):
@@ -410,6 +458,11 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     init = sub.add_parser("init")
     init.add_argument("--book", type=Path, required=True)
+    init.add_argument(
+        "--multi-voice",
+        action="store_true",
+        help="Require distinct narrator and character voices. Allows named speakers in the draft.",
+    )
     init.add_argument("--narration", type=Path, help="UTF-8 rows: 00A N phrase｜phrase")
     voice = sub.add_parser("speech")
     choice = voice.add_mutually_exclusive_group()
@@ -429,7 +482,9 @@ def main():
     if args.cmd == "init":
         if args.work.is_relative_to(args.book):
             raise ValueError("Choose a work directory outside the book bundle")
-        plan = initial(load(args.book / "book.json"), args.narration)
+        plan = initial(
+            load(args.book / "book.json"), args.narration, multi_voice=args.multi_voice
+        )
         args.work.mkdir(parents=True)
         shutil.copytree(args.book, args.work / "book")
     os.chdir(args.work)
@@ -440,8 +495,12 @@ def main():
         print("Adapt plan.json before speech; no network requests made.")
         return
     plan = load(Path("plan.json"))
-    validate(plan, pictures)
+    cast = validate(plan, pictures)
     if args.cmd == "speech":
+        if not args.online:
+            for role, scene_no in cast.items():
+                voice_id = plan["voices"][role]["voice"]
+                print(f"Cast {role}: {voice_id} (first scene: {scene_no})")
         if args.scene and not all(1 <= i <= len(plan["scenes"]) for i in args.scene):
             raise ValueError("Invalid scene selection")
         speech(plan, args)
