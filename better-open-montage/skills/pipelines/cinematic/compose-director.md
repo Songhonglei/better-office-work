@@ -111,7 +111,7 @@ Recommended metadata keys:
 
 ### 5. Verify Narration, Picture And Captions Together
 
-For illustrated-film exports, review [illustrated motion](../../core/illustrated-motion.md) and `motion.json` alongside sync. Check reported times in the encoded picture. Repair confirmed same-page ghosting in a new revision and report both scoped and full-film findings.
+For illustrated-film exports, review [illustrated motion](../../core/illustrated-motion.md) and `motion.json` alongside sync. Rendering automatically converts eligible same-page dissolves to single-source camera moves. Verify the original targets and holds survive. Inspect encoded start, midpoint and arrival frames, then watch representative passages with dialogue. Report unresolved findings separately.
 
 For narrated/captioned work, follow `skills/core/subtitle-sync.md` and run
 `scripts/verify_media_sync.py` against the **final encoded MP4**, its independently
