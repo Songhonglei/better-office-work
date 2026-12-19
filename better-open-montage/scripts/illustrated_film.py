@@ -1,6 +1,7 @@
 """Cinematic custom script for a reviewed illustrated-book edition. Offline by default."""
 
 import argparse
+import json
 import os
 from pathlib import Path
 import re
@@ -199,6 +200,7 @@ def validate(plan, pictures):
         for i, shot in enumerate(scene["shots"]):
             if (
                 type(shot["page"]) is not int
+                or type(shot.get("motion_lock", False)) is not bool
                 or shot["page"] not in pictures
                 or shot.get("effect")
                 not in (
@@ -372,12 +374,17 @@ def join(plan, timeline, clips, dest):
     )
 
 
-def render(book, plan, pictures, args):
+def revision_dir(name):
+    if not re.fullmatch("[A-Za-z0-9_-]+", name):
+        raise ValueError("Use an alphanumeric revision ID")
+    return Path("renders") / name
+
+
+def render(book, plan, pictures, args, *, repair=None):
+    from lib import illustrated_motion as motion
     from lib import illustrated_panels as panels
 
-    if not re.fullmatch("[A-Za-z0-9_-]+", args.revision):
-        raise ValueError("Use a new alphanumeric revision ID")
-    dest = Path("renders") / args.revision
+    dest = revision_dir(args.new_revision if repair else args.revision)
     if dest.exists():
         raise ValueError(f"Preserve existing {dest}; choose a new revision")
     for scene in plan["scenes"]:
@@ -394,6 +401,12 @@ def render(book, plan, pictures, args):
     save(dest / "book.json", book)
     dry, timeline, takes = audio.timeline(plan, Path("speech"), dest)
     audio.mix(dry, timeline, plan, dest)
+    if repair:
+        source, before, changed = repair
+        for name in ("film.srt", "timeline.json", "mix.wav", "dry.wav"):
+            if sha(source / name) != sha(dest / name):
+                raise ValueError(f"Motion-only repair changed {name}")
+        save(dest / "motion_before.json", before)
     evidence(plan, takes, dest)
     cache = Path("panels")
     cache.mkdir(exist_ok=True)
@@ -436,6 +449,35 @@ def render(book, plan, pictures, args):
     if sync["automated_status"] != "pass":
         raise ValueError("Inspect sync.json")
     check = panels.verify_captions(dest / "film.mp4", timeline, plan["font"])
+    report = motion.inspect_video(
+        dest,
+        plan,
+        timeline,
+        range(1, len(timeline) + 1),
+        sync["inputs"]["video"]["sha256"],
+    )
+    if repair:
+        selected = [row["scene"] for row in before["scenes"]]
+        remaining = sum(
+            len(row["findings"]) for row in report["scenes"] if row["scene"] in selected
+        )
+        report["repair"] = dict(
+            source=source.name,
+            selected_scenes=selected,
+            changed_scenes=changed,
+            selected_before=before["finding_count"],
+            selected_after=remaining,
+            selected_status="review" if remaining else "clear",
+            audio_and_timing_unchanged=True,
+            before_sha256=sha(dest / "motion_before.json"),
+        )
+        print(
+            f"Selected scenes {selected}: {before['finding_count']} -> {remaining} findings"
+        )
+    save(dest / "motion.json", report)
+    print(
+        f"Full film: {report['status']} ({report['finding_count']} findings). See {dest}/motion.json"
+    )
     save(
         dest / "quality_report.json",
         dict(
@@ -446,10 +488,34 @@ def render(book, plan, pictures, args):
             subtitles_sha256=sha(dest / "film.srt"),
             plan_sha256=sha(dest / "plan.json"),
             captions=check,
+            motion=dict(
+                status=report["status"],
+                findings=report["finding_count"],
+                sha256=sha(dest / "motion.json"),
+            ),
             visual_review_required=True,
         ),
     )
     print((dest / "film.mp4").resolve())
+
+
+def review_motion(args):
+    from lib import illustrated_motion as motion
+
+    source = revision_dir(args.revision)
+    if args.cmd == "motion-fix" and not (args.scene or args.at):
+        raise ValueError("Select scenes to repair with --at or --scene")
+    plan, report = motion.review_revision(source, args.scene, args.at)
+    if args.cmd == "motion-check":
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
+    book = load(source / "book.json")
+    if book != load(Path("book/book.json")):
+        raise ValueError("Working book differs from the source revision")
+    pictures = images(book)
+    fixed, changed = motion.repair(plan, report)
+    validate(fixed, pictures)
+    render(book, fixed, pictures, args, repair=(source, report, changed))
 
 
 def main():
@@ -475,6 +541,25 @@ def main():
     voice.add_argument("--env-file", type=Path)
     voice.add_argument("--scene", type=int, action="append")
     sub.add_parser("render").add_argument("--revision", required=True)
+    for name, help_text in (
+        (
+            "motion-check",
+            "Inspect an encoded revision for picture jumps and same-page ghosting",
+        ),
+        ("motion-fix", "Repair confirmed same-page blends in selected scenes, offline"),
+    ):
+        motion = sub.add_parser(name, help=help_text)
+        motion.add_argument(
+            "--revision", required=True, help="Existing source revision"
+        )
+        motion.add_argument(
+            "--scene", type=int, action="append", help="1-based scene, repeatable"
+        )
+        motion.add_argument(
+            "--at", action="append", help="Select scene by MM:SS or seconds, repeatable"
+        )
+        if name == "motion-fix":
+            motion.add_argument("--new-revision", required=True)
     args = ap.parse_args()
     for k, v in vars(args).items():
         if isinstance(v, Path):
@@ -488,6 +573,9 @@ def main():
         args.work.mkdir(parents=True)
         shutil.copytree(args.book, args.work / "book")
     os.chdir(args.work)
+    if args.cmd in ("motion-check", "motion-fix"):
+        review_motion(args)
+        return
     book = load(Path("book/book.json"))
     pictures = images(book)
     if args.cmd == "init":
