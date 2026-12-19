@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from lib import illustrated_audio as audio
 from lib import illustrated_camera as camera
+from lib import illustrated_framing as framing
 from lib.illustrated_audio import FPS, load, save, sha, request
 from lib.narration_quality import validate_production_narration
 from scripts.verify_media_sync import normalized_text
@@ -220,6 +221,8 @@ def validate(plan, pictures):
                 not i or not camera.eligible(scene["shots"][i - 1], shot)
             ):
                 raise ValueError("Invalid same-page camera move")
+            if "keep_in_frame" in shot:
+                framing.check_box(shot["keep_in_frame"])
             if "move_seconds" in shot:
                 number(shot["move_seconds"], 0.4, 6)
             pairs = [key for key in ("focus", "end_focus") if key in shot]
@@ -412,12 +415,10 @@ def render(book, plan, pictures, args, *, repair=None):
     changes = []
     if automatic:
         original = plan
-        plan, changes = motion.prepare(plan, timeline)
+        plan, changes = motion.prepare(plan, timeline, pictures=pictures)
         if changes:
             save(dest / "plan_before_motion.json", original)
-            print(
-                f"Replaced {len(changes)} same-page dissolves with continuous camera moves"
-            )
+            print(f"Applied {len(changes)} camera and framing adjustments")
     save(dest / "plan.json", plan)
     audio.mix(dry, timeline, plan, dest)
     if repair:
@@ -475,6 +476,7 @@ def render(book, plan, pictures, args, *, repair=None):
         range(1, len(timeline) + 1),
         sync["inputs"]["video"]["sha256"],
         pictures=pictures,
+        proof_dir=dest,
     )
     report["mode"] = "selected" if repair else ("auto" if automatic else "check")
     report["automatic_changes"] = changes
@@ -540,9 +542,15 @@ def review_motion(args):
     ):
         reference = images(load(manifest))
     plan, report = motion.review_revision(
-        source, args.scene, args.at, pictures=reference
+        source,
+        args.scene,
+        args.at,
+        pictures=reference,
+        proof_dir=getattr(args, "proof_dir", None),
     )
     if args.cmd == "motion-check":
+        if args.proof_dir is not None:
+            save(args.proof_dir / "motion.json", report)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
     book = load(source / "book.json")
@@ -550,7 +558,7 @@ def review_motion(args):
         raise ValueError("Working book differs from the source revision")
     pictures = images(book)
     fixed, changed = motion.repair(
-        plan, report, load(source / "timeline.json")["scenes"]
+        plan, report, load(source / "timeline.json")["scenes"], pictures=pictures
     )
     validate(fixed, pictures)
     render(book, fixed, pictures, args, repair=(source, report, changed))
@@ -584,14 +592,17 @@ def main():
         "--motion-mode",
         choices=("auto", "check"),
         default="auto",
-        help="Auto converts eligible same-page dissolves into camera moves. Check keeps the authored plan.",
+        help="Auto protects marked subjects and smooths same-page transitions. Check retains authored framing.",
     )
     for name, help_text in (
         (
             "motion-check",
             "Inspect an encoded revision for picture jumps and same-page ghosting",
         ),
-        ("motion-fix", "Repair confirmed same-page blends in selected scenes, offline"),
+        (
+            "motion-fix",
+            "Repair eligible camera and framing issues in selected scenes, offline",
+        ),
     ):
         motion = sub.add_parser(name, help=help_text)
         motion.add_argument(
@@ -603,6 +614,12 @@ def main():
         motion.add_argument(
             "--at", action="append", help="Select scene by MM:SS or seconds, repeatable"
         )
+        if name == "motion-check":
+            motion.add_argument(
+                "--proof-dir",
+                type=Path,
+                help="Write frame strips and report to a new directory outside the source revision",
+            )
         if name == "motion-fix":
             motion.add_argument("--new-revision", required=True)
     args = ap.parse_args()
