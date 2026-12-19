@@ -45,7 +45,8 @@ Token Plan 视频、情感旁白、实测字幕对齐、本机混音渲染与音
 | [text-humanize](./skills/text-humanize/) | 中英文清晰表达与风格润色：改善冗余、结构、语气、节奏与排版，保留事实、引用及必要披露；不判断作者来源或以规避检测为目标（v1.5.0） |
 | [zhihu-yanghao](./skills/zhihu-yanghao/) | 知乎养号：三线选题模型 + 每日1回答（写→发布→折叠验证）+ 点赞互动（计数差值自校正防误 toggle），依赖 ego-browser |
 | [imagegen-batch](./skills/imagegen-batch/) | 批量生图：防同名覆盖 + 量水印而非猜 + 相框感后期加白边 + 人物「标识包」防塌脸；附 `白纸速写`/`水墨文艺风` 两套命名风格配方 |
-| [lianhuanhua-book](./skills/lianhuanhua-book/) | 连环画制作与审图：原生横版、角色和道具连续性、本机 ComfyUI 逐页出图、批注、返工影响预览与单页续跑、静态阅读器（v1.6.1） |
+| [lianhuanhua-book](./skills/lianhuanhua-book/) | 连环画制作与审图：原生横版、角色和道具连续性、本机 ComfyUI 逐页出图、批注、返工影响预览与单页续跑、静态阅读器、导出已审选稿（v1.6.2） |
+| [illustrated-film](./skills/illustrated-film/) | 将已审连环画交给 Better Open Montage，可选多角色配音（多人配音），支持独立音色预检、实测字幕、分场渲染、抖动检查与同图重影修复（v1.2.0） |
 | [mp-article-to-xhs](./skills/mp-article-to-xhs/) | 公众号长文转小红书图文：三条选题路径（URL/标题/热度候选）+ 配图滚动懒加载硬校验一张不漏 + 水印自动裁 + 8 套字体方案 + 默认只推草稿箱，发过的自动跳过（v1.3.0） |
 | [doubao-newmedia-writing](./skills/doubao-newmedia-writing/) | 中文新媒体写作：先定创作类型（小红书图文 / 公众号文章 / 3 分钟短视频分镜 / 复合方案），再交付可编辑的本地 Markdown + HTML，含配图落位与发布前检查 |
 | [history-short-video](./skills/history-short-video/) | 把历史话题写成 60 秒或 3 分钟短视频脚本，附事实核查、史料出处和画面建议（v1.0.0）。 |

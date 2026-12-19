@@ -6,6 +6,10 @@
 本地 Token Plan 客户端属于该管线允许的 custom scripts 路径，不跳过资产记录或审批。
 已有授权与模型选择继续有效，不因恢复项目而重新询问同一决定。
 
+## 有声连环画
+
+已有选稿按 [illustrated-film](../../skills/illustrated-film/SKILL.md) 的 cinematic 自定义脚本路线运行。`scripts/illustrated_film.py` 读取选稿、旁白和场景配置，复用语音客户端、正式旁白证据与同步验收，再逐帧核对硬字幕并扫描插画区的异常跳动。按[抖动检查与修复](../skills/core/illustrated-motion.md)复核 motion.json，旧片用 motion-check 定位，确认同图重影后用 motion-fix 另存并复验。安装 `requirements-illustrated.txt` 和 FFmpeg 即可使用独立入口。向发布层交付验收通过的版本目录，保留本地中间文件。
+
 ## 1. 项目与配置
 
 所有请求、任务状态、素材及结果写入 `projects/<id>/`。云端调用前沿用已有方案确定的

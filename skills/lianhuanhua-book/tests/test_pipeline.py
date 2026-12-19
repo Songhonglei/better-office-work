@@ -75,6 +75,23 @@ class Pipeline(unittest.TestCase):
         for i in range(len(self.story["pages"])):
             progress.review(self.story,i,"approved","synthetic test; not an actual visual judgment")
 
+    def test_film_export_requires_current_approved_selection(self):
+        out = self.root.parent / "edition"
+        args = ("export_film", "--book", str(self.root), "--slug", self.slug, "--out", str(out))
+        self.fill_processed()
+        self.cli(*args, success=False)
+        self.assertFalse(out.exists())
+        self.approve_all()
+        self.cli(*args)
+        bundle = json.loads((out/"book.json").read_text())
+        self.assertEqual(bundle["schema"], "illustrated-book/v1")
+        self.assertEqual(len(bundle["pages"]), len(self.story["pages"]))
+        for row in bundle["pages"]:
+            self.assertEqual(common.file_sha(out / row["image"]), row["sha256"])
+        self.cli(*args, success=False)
+        (self.images/"001.jpg").write_bytes(b"changed")
+        self.cli(*args[:-1], str(out.parent/"stale"), success=False)
+
     def test_happy_path_and_publish_gate(self):
         self.fill_processed()
         self.cli("verify","--slug",self.slug)

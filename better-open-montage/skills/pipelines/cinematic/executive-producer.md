@@ -6,6 +6,8 @@ You are the **Executive Producer (EP)** for a cinematic video (trailers, brand f
 
 The cinematic pipeline now starts with **research** and **proposal** stages — grounding cinematic direction in real references and giving the user an explicit approval gate before any money is spent. The EP orchestrates all stages serially with quality gates focused on emotional arc integrity and cinematic polish.
 
+For a reviewed illustrated book, see [the illustrated film workflow](../../../docs/local-workflow.md#有声连环画). Use the cinematic custom script for reusable speech, panels and subtitle verification. Keep the proposal, approval and review checkpoints.
+
 ## Prerequisites
 
 | Layer | Resource | Purpose |

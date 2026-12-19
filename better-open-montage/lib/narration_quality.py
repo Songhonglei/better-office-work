@@ -101,8 +101,15 @@ def validate_production_narration(inputs):
     _check_synthesis(project, sample, selected)
     if not evidence["takes"]:
         raise ValueError("Production narration requires TTS and independent ASR results")
+    dialogue = evidence.get("dialogue", {})
+    if dialogue and evidence.get("revision"):
+        raise ValueError("Chapter revision voice selection must match the active narration")
     for take in evidence["takes"]:
-        _check_synthesis(project, take, selected)
+        role = take.get("role", "N")
+        chosen = selected
+        if dialogue and role != "N":
+            chosen = _chosen_voice(dialogue.get(role, {}))
+        _check_synthesis(project, take, chosen)
         asr = _json(_project_file(project, take["recognition"])).get("output", {})
         if not asr.get("text") or not asr.get("sentence", {}).get("words"):
             raise ValueError("Production narration is missing independent ASR timestamps")

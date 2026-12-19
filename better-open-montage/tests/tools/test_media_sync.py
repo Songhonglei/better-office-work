@@ -9,7 +9,7 @@ import wave
 
 import numpy as np
 
-from scripts.verify_media_sync import RATE, check_captions, check_waveform, decode_audio
+from scripts.verify_media_sync import RATE, check_captions, check_waveform, decode_audio, local_match
 
 
 class SyncRegressionTests(unittest.TestCase):
@@ -42,6 +42,32 @@ class SyncRegressionTests(unittest.TestCase):
         unrelated = np.random.default_rng(8).normal(0, .12, len(self.voice))
         self.assertEqual(check_waveform(self.voice, unrelated, 1 / 30)["status"], "inconclusive")
         self.assertEqual(check_waveform(self.voice * 0, self.voice, 1 / 30)["status"], "inconclusive")
+        muted = check_waveform(self.voice, self.voice * 0, 1 / 30)
+        self.assertEqual(muted["status"], "inconclusive")
+        self.assertFalse(any(window["confident"] for window in muted["windows"]))
+
+    def test_near_silent_tail_cannot_outrank_a_real_match(self):
+        rng = np.random.default_rng(619)
+        length = 2 * RATE
+        voice = rng.normal(0, .12, length).astype(np.float32)
+        audible = voice + rng.normal(0, .007, length)
+        rendered = np.concatenate((audible, voice * 1e-10)).astype(np.float32)
+
+        lag, confidence = local_match(voice, rendered, 0, length, length)
+
+        self.assertEqual(lag, 0)
+        self.assertGreater(confidence, .99)
+
+    def test_quiet_but_measurable_match_is_retained_after_a_loud_window(self):
+        rng = np.random.default_rng(902)
+        length = 2 * RATE
+        voice = rng.normal(0, .12, length).astype(np.float32)
+        rendered = np.concatenate((rng.normal(0, .4, length), voice * .001)).astype(np.float32)
+
+        lag, confidence = local_match(voice, rendered, 0, length, length)
+
+        self.assertEqual(lag, length)
+        self.assertGreater(confidence, .99)
 
     def test_caption_presence_and_correct_text_do_not_hide_late_timing(self):
         words = [{"word": "昭君出塞。", "start": .7, "end": 2.5}]

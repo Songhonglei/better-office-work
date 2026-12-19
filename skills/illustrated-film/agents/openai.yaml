@@ -1,0 +1,4 @@
+interface:
+  display_name: "有声连环画"
+  short_description: "制作多角色有声连环画，检查画面抖动并局部修复同图重影"
+  default_prompt: "使用 $illustrated-film 把这本连环画做成《鲁公女》同声线的视频，沿用已有选稿和配音，制作本地成片。"
