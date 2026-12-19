@@ -47,7 +47,7 @@ Token Plan 视频、情感旁白、实测字幕对齐、本机混音渲染与音
 | [zhihu-yanghao](./skills/zhihu-yanghao/) | 知乎选题、回答、想法与折叠巡检。按账号状态、写作门禁和当次授权执行。 |
 | [imagegen-batch](./skills/imagegen-batch/) | 批量生图：防同名覆盖 + 量水印而非猜 + 相框感后期加白边 + 人物「标识包」防塌脸；附 `白纸速写`/`水墨文艺风` 两套命名风格配方 |
 | [lianhuanhua-book](./skills/lianhuanhua-book/) | 连环画制作与审图：原生横版、角色和道具连续性、本机 ComfyUI 逐页出图、批注、返工影响预览与单页续跑、静态阅读器、导出已审选稿（v1.6.2） |
-| [illustrated-film](./skills/illustrated-film/) | 将已审连环画交给 Better Open Montage，可选多角色配音（多人配音），支持独立音色预检、实测字幕、分场渲染、抖动检查与同图重影修复（v1.2.0） |
+| [illustrated-film](./skills/illustrated-film/) | 将已审连环画交给 Better Open Montage，可选多角色配音（多人配音），支持独立音色预检、实测字幕、分场渲染、自动消除同图叠化重影并保留人物特写（v1.3.0） |
 | [mp-article-to-xhs](./skills/mp-article-to-xhs/) | 公众号文章转小红书图文，支持链接、标题和热度选题，校验配图与风格字体，默认存草稿。 |
 | [doubao-newmedia-writing](./skills/doubao-newmedia-writing/) | 中文新媒体写作：先定创作类型（小红书图文 / 公众号文章 / 3 分钟短视频分镜 / 复合方案），再交付可编辑的本地 Markdown + HTML，含配图落位与发布前检查 |
 | [history-short-video](./skills/history-short-video/) | 把历史话题写成 60 秒或 3 分钟短视频脚本，附事实核查、史料出处和画面建议（v1.0.0）。 |

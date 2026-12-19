@@ -14,6 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from lib import illustrated_audio as audio
+from lib import illustrated_camera as camera
 from lib.illustrated_audio import FPS, load, save, sha, request
 from lib.narration_quality import validate_production_narration
 from scripts.verify_media_sync import normalized_text
@@ -201,6 +202,8 @@ def validate(plan, pictures):
             if (
                 type(shot["page"]) is not int
                 or type(shot.get("motion_lock", False)) is not bool
+                or type(shot.get("camera_move", False)) is not bool
+                or type(shot.get("dissolve", True)) is not bool
                 or shot["page"] not in pictures
                 or shot.get("effect")
                 not in (
@@ -213,7 +216,13 @@ def validate(plan, pictures):
                 raise ValueError(f"Invalid shot: {shot}")
             if i == 0 and set(shot) & {"cue", "offset", "after"}:
                 raise ValueError("First shot starts at scene boundary")
-            pairs = ["focus"] if "focus" in shot else []
+            if shot.get("camera_move") and (
+                not i or not camera.eligible(scene["shots"][i - 1], shot)
+            ):
+                raise ValueError("Invalid same-page camera move")
+            if "move_seconds" in shot:
+                number(shot["move_seconds"], 0.4, 6)
+            pairs = [key for key in ("focus", "end_focus") if key in shot]
             if shot.get("effect") in ("lamp", "sword"):
                 pairs.append("point")
             if shot.get("effect") == "sword":
@@ -397,9 +406,19 @@ def render(book, plan, pictures, args, *, repair=None):
         dest / "project.json",
         dict(title=plan["title"], pipeline_type="cinematic", narration_required=True),
     )
-    save(dest / "plan.json", plan)
     save(dest / "book.json", book)
     dry, timeline, takes = audio.timeline(plan, Path("speech"), dest)
+    automatic = not repair and getattr(args, "motion_mode", "auto") == "auto"
+    changes = []
+    if automatic:
+        original = plan
+        plan, changes = motion.prepare(plan, timeline)
+        if changes:
+            save(dest / "plan_before_motion.json", original)
+            print(
+                f"Replaced {len(changes)} same-page dissolves with continuous camera moves"
+            )
+    save(dest / "plan.json", plan)
     audio.mix(dry, timeline, plan, dest)
     if repair:
         source, before, changed = repair
@@ -455,7 +474,12 @@ def render(book, plan, pictures, args, *, repair=None):
         timeline,
         range(1, len(timeline) + 1),
         sync["inputs"]["video"]["sha256"],
+        pictures=pictures,
     )
+    report["mode"] = "selected" if repair else ("auto" if automatic else "check")
+    report["automatic_changes"] = changes
+    if changes:
+        report["original_plan_sha256"] = sha(dest / "plan_before_motion.json")
     if repair:
         selected = [row["scene"] for row in before["scenes"]]
         remaining = sum(
@@ -505,7 +529,19 @@ def review_motion(args):
     source = revision_dir(args.revision)
     if args.cmd == "motion-fix" and not (args.scene or args.at):
         raise ValueError("Select scenes to repair with --at or --scene")
-    plan, report = motion.review_revision(source, args.scene, args.at)
+    # A detached edition may have no local book. Only compare pixels to
+    # the original source when the working images match the snapshot.
+    reference = None
+    manifest = Path("book/book.json")
+    if (
+        manifest.exists()
+        and (source / "book.json").exists()
+        and load(manifest) == load(source / "book.json")
+    ):
+        reference = images(load(manifest))
+    plan, report = motion.review_revision(
+        source, args.scene, args.at, pictures=reference
+    )
     if args.cmd == "motion-check":
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return
@@ -513,7 +549,9 @@ def review_motion(args):
     if book != load(Path("book/book.json")):
         raise ValueError("Working book differs from the source revision")
     pictures = images(book)
-    fixed, changed = motion.repair(plan, report)
+    fixed, changed = motion.repair(
+        plan, report, load(source / "timeline.json")["scenes"]
+    )
     validate(fixed, pictures)
     render(book, fixed, pictures, args, repair=(source, report, changed))
 
@@ -540,7 +578,14 @@ def main():
     choice.add_argument("--import-dir", type=Path)
     voice.add_argument("--env-file", type=Path)
     voice.add_argument("--scene", type=int, action="append")
-    sub.add_parser("render").add_argument("--revision", required=True)
+    export = sub.add_parser("render")
+    export.add_argument("--revision", required=True)
+    export.add_argument(
+        "--motion-mode",
+        choices=("auto", "check"),
+        default="auto",
+        help="Auto converts eligible same-page dissolves into camera moves. Check keeps the authored plan.",
+    )
     for name, help_text in (
         (
             "motion-check",
