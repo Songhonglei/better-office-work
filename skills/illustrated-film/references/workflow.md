@@ -45,7 +45,7 @@ P="$M/projects/episode-01"
 - 同章相邻场景共用一个 MP4 章节。右侧短题签，左侧 3:2 插图，底部单行字幕。先检查书页和裁切，必要时另选构图。`shots` 第一张从场首开始，后续用递增的 `cue`，从本场第 1 条字幕起跨行计数。`after` 改用字幕结束时刻，`offset` 是秒差。`focus` 是水平和垂直裁切比例，0 靠左或上，1 靠右或下。`zoom` 起止为 1–4。可关 `dissolve`。`effect` 可用 rain、lamp（需原图比例坐标 point）、sword（需 point 和 to）。`sounds` 支持雨声 rain、剑声 sword、两声敲门 knock。对照画面定位，不必每场都用。
 - `before` 场首停顿默认 0.32 秒，首场 0.7。`pause` 句后默认 0.26。用全角 `｜` 划分字幕，每段含标点至多 25 字，保持完整语意。`tempo` 是后期速度，N 默认 1.18，其他 1.08，程序会按实测字速限制提速。情绪段先留气口。`direction` 追加演绎提示。只有文案、声线、语速、音高、演绎、seed 等合成请求变化才换录音。移动字幕分隔线、换画面和改停顿可复用原音。
 
-同页连续对白按说话人和动作设计不同的取景。默认渲染会把同页叠化改成连续运镜，保留原有的全景、特写和回景。使用 `end_focus` 指定结束焦点，`move_seconds` 调整入镜时长。需要保持原分镜时用 `--motion-mode check`。按[抖动检查与修复](../../../better-open-montage/skills/core/illustrated-motion.md)复核最终画面的 motion.json，需要时按时间码局部重渲染，分别记录选中场景与全片的复核结果。
+同页连续对白按说话人和动作设计不同的取景。查原图，在特写的 `keep_in_frame` 内标出要同时保留的主体范围，使用原图左、上、右、下四个比例坐标，给发髻、下巴或指尖留边。默认渲染会把同页叠化改成连续运镜，保留原有的全景、特写和回景。使用 `end_focus` 指定结束焦点，`move_seconds` 调整入镜时长。需要保持原分镜时用 `--motion-mode check`。按[抖动检查与修复](../../../better-open-montage/skills/core/illustrated-motion.md)复核最终画面的 `motion.json`、同页跨场衔接和 `motion-frames/` 里的四帧对照图，需要时按时间码局部重渲染，分别记录选中场景与全片的复核结果。
 
 ## 录音、验收和修订
 
