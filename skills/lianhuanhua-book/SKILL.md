@@ -1,6 +1,8 @@
 ---
 name: lianhuanhua-book
 description: 将故事改编为可翻读的连环画、图文书和系列插图。支持分镜、角色定妆、跨页连续性、逐页审图、候选稿修订和静态阅读器，也可为有声连环画视频导出已审选稿。可导入任意出图工具的成图，也可通过可用的 ComfyUI 工作流生成。
+metadata:
+  version: "1.6.3"
 ---
 
 # 连环画故事书
@@ -32,6 +34,8 @@ description: 将故事改编为可翻读的连环画、图文书和系列插图�
 - 明确选择 GPT Image 时，可试用 ComfyUI Partner Node，云端处理提示词和参考图。先离线预览，再检查本地节点与价格，取得该页的付费授权后提交。该入口目前为实验功能，适配范围、预算单位和按原任务号续跑的方法见专用说明。 [GPT Image Partner Node](references/gpt-image.md)
 
 ## 审图、修订和交付
+
+- 为有声版或续集准备原画时，按[动作、人物和空间](references/continuity.md#动作人物和空间)核实上一页状态、受力点和下一页结果。导出后抽查 book.json 的 review_rules。动画成片另做动态复核。
 
 - 逐页用 `progress.py ... checklist --page N` 对照分镜、参考图和相邻页。记录可见证据，包括人物视线对象、肢体方向、道具支点和空间关系。关键受伤场面按基调交代动作和伤势线索。未观察到的细节记为待核。通过后用 `approve --checks-file` 记录审核，需要修正时用 `reject` 并留下原因。
 - 修改共用或单页规则后，预览影响范围。保留原始生成图及历史版本，只为受影响页制作候选。固定机位、背景和人物姿态的局部修订可走本地 ComfyUI 蒙版；整页构图或动作链变化走整页候选。复审并对照局部后，用 `approve --version <候选> --select` 更新正式选稿。超时从保存的任务号续跑。 [审图工作台](references/review-workbench.md) · [续作和归档](references/pipeline.md)

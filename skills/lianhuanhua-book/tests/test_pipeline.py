@@ -75,6 +75,29 @@ class Pipeline(unittest.TestCase):
         for i in range(len(self.story["pages"])):
             progress.review(self.story,i,"approved","synthetic test; not an actual visual judgment")
 
+    def test_export_resolves_only_applicable_rules(self):
+        self.story["continuity"] = {
+            "pin": {"pages": [1, 2], "rule": "silver"},
+            "hat": "felt",
+        }
+        self.story["pages"][1].update(track={"hat": "tilted"}, checks={"grip": "left"})
+        self.save_story()
+        self.fill_processed()
+        for page in self.story["pages"]:
+            rules = common.visual_checks(self.story, page)
+            notes = {key: dict(status="pass", note="test observation") for key in rules}
+            progress.review(self.story, page["no"], "approved", "fixture", notes)
+        out = self.root.parent / "checked"
+        self.cli("export_film", "--book", str(self.root), "--slug", self.slug, "--out", str(out))
+        pages = json.loads((out / "book.json").read_text())["pages"]
+        self.assertEqual(pages[1]["checks"], {"grip": "left"})
+        self.assertIn("tilted", pages[1]["review_rules"]["hat"])
+        self.assertIn("pin", pages[2]["review_rules"])
+        self.assertNotIn("hat", pages[2]["review_rules"])
+        self.assertNotIn("pin", pages[3]["review_rules"])
+        for page, source in zip(pages, self.story["pages"]):
+            self.assertEqual(page["review_rules"], common.visual_checks(self.story, source))
+
     def test_film_export_requires_current_approved_selection(self):
         out = self.root.parent / "edition"
         args = ("export_film", "--book", str(self.root), "--slug", self.slug, "--out", str(out))

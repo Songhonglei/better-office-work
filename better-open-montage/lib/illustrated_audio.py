@@ -86,6 +86,42 @@ def request(voices, line):
     }
 
 
+def scene_request(plan, scene, line):
+    """Apply an optional scene performance without changing the speaker's voice."""
+    name = line.get("performance", scene.get("performance"))
+    if name is None:
+        return request(plan["voices"], line)
+    performances = plan.get("performances", {})
+    if (
+        not isinstance(performances, dict)
+        or not isinstance(name, str)
+        or name not in performances
+    ):
+        raise ValueError(f"Unknown performance {name!r}")
+    profile = performances[name]
+    if not isinstance(profile, dict):
+        raise ValueError(f"Performance {name!r} must be an object")
+    directions = profile.get("speakers", {})
+    if not isinstance(directions, dict) or any(
+        role not in plan["voices"] or not isinstance(text, str)
+        for role, text in directions.items()
+    ):
+        raise ValueError(f"Performance {name!r} speakers must map known roles to text")
+    parts = (
+        profile.get("instruction", ""),
+        directions.get(line["role"], ""),
+        line.get("direction", ""),
+    )
+    if any(not isinstance(part, str) for part in parts):
+        raise ValueError(f"Performance {name!r} instructions must be text")
+    direction = "\n".join(part.strip() for part in parts if part.strip())
+    if not direction:
+        return request(plan["voices"], line)
+    payload = request(plan["voices"], {**line, "direction": ""})
+    payload["input"]["instruction"] += "\n" + direction
+    return payload
+
+
 FILES = {
     "request": "request.json",
     "synthesis": "tts.json",
@@ -303,7 +339,7 @@ def timeline(plan, cache, dest):
             np.zeros(round(scene.get("before", 0.7 if not idx else 0.32) * RATE), "f")
         )
         for line in scene["lines"]:
-            folder = get_take(cache, request(plan["voices"], line))
+            folder = get_take(cache, scene_request(plan, scene, line))
             audio, phrases = prepare(folder, line)
             target = dest / "takes" / folder.name
             if not target.exists():

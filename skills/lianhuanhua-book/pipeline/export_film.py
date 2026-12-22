@@ -57,6 +57,9 @@ def export(book, slug, dest):
             for k in ("no", "kind", "title", "caption", "scene", "who", "checks")
         }
         row.update(
+            # Include the exact rules used to approve this image, including
+            # scoped continuity and per-page track overrides. Keep checks local.
+            review_rules=common.visual_checks(story, page),
             image=image.as_posix(),
             sha256=version["image_sha256"],
             version=version["id"],
