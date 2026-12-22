@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 from lib import illustrated_audio as audio
 from lib import illustrated_camera as camera
 from lib import illustrated_framing as framing
-from lib.illustrated_audio import FPS, load, save, sha, request
+from lib.illustrated_audio import FPS, load, save, sha
 from lib.narration_quality import validate_production_narration
 from scripts.verify_media_sync import normalized_text
 
@@ -54,6 +54,33 @@ def split_cues(text):
             part = part[stop:]
         result.append(part)
     return "｜".join(result)
+
+
+def attach_checks(book, plan, timeline=None):
+    """Rebuild derived fields after reordering, splitting, or replacing shots."""
+    pages = {p["no"]: p for p in book["pages"]}
+    tasks = []
+    for index, scene in enumerate(plan["scenes"]):
+        if timeline is not None:
+            timing = timeline[index]
+            starts = camera.boundaries(scene["shots"], timing)
+        for j, shot in enumerate(scene["shots"]):
+            p = pages[shot["page"]]
+            rules = p.get("review_rules", p.get("checks")) or {}
+            if not isinstance(rules, dict):
+                raise ValueError(f"Invalid review rules for page {p['no']}")
+            shot.pop("checks", None)
+            if rules:
+                shot["checks"] = dict(rules)
+            item = dict(scene=index + 1, shot=j + 1, page=p["no"],
+                        version=p.get("version"), image_sha256=p.get("sha256"),
+                        coverage="resolved" if "review_rules" in p else "legacy_local_only",
+                        checks=rules, status="pending" if rules else "unverified")
+            if timeline is not None:
+                item.update(start_frame=timing["start"] + starts[j],
+                            end_exclusive=timing["start"] + starts[j + 1])
+            tasks.append(item)
+    return tasks
 
 
 def initial(book, narration=None, *, multi_voice=False):
@@ -121,6 +148,7 @@ def initial(book, narration=None, *, multi_voice=False):
     )
     if multi_voice:
         plan["multi_voice"] = True
+    attach_checks(book, plan)
     return plan
 
 
@@ -184,7 +212,7 @@ def validate(plan, pictures):
         plate(plan, scene)
         total = 0
         for line_no, line in enumerate(scene["lines"], 1):
-            spec = request(plan["voices"], line)["input"]
+            spec = audio.scene_request(plan, scene, line)["input"]
             roles.add(line["role"])
             if not spec["instruction"].strip() or not spec["voice"].strip():
                 raise ValueError("Choose a voice and performance direction")
@@ -269,7 +297,7 @@ def speech(plan, args):
         if args.scene and i not in args.scene:
             continue
         for j, line in enumerate(scene["lines"], 1):
-            payload = request(plan["voices"], line)
+            payload = audio.scene_request(plan, scene, line)
             key = audio.digest(payload)
             cache = Path("speech")
             folder = cache / key
@@ -401,9 +429,8 @@ def render(book, plan, pictures, args, *, repair=None):
         raise ValueError(f"Preserve existing {dest}; choose a new revision")
     for scene in plan["scenes"]:
         for line in scene["lines"]:
-            audio.timings(
-                audio.get_take(Path("speech"), request(plan["voices"], line)), line
-            )
+            payload = audio.scene_request(plan, scene, line)
+            audio.timings(audio.get_take(Path("speech"), payload), line)
     dest.mkdir(parents=True)
     save(
         dest / "project.json",
@@ -419,6 +446,7 @@ def render(book, plan, pictures, args, *, repair=None):
         if changes:
             save(dest / "plan_before_motion.json", original)
             print(f"Applied {len(changes)} camera and framing adjustments")
+    checklist = attach_checks(book, plan, timeline)
     save(dest / "plan.json", plan)
     audio.mix(dry, timeline, plan, dest)
     if repair:
@@ -501,6 +529,12 @@ def render(book, plan, pictures, args, *, repair=None):
             f"Selected scenes {selected}: {before['finding_count']} -> {remaining} findings"
         )
     save(dest / "motion.json", report)
+    save(dest / "visual_review.json", dict(
+        schema="illustrated-review/v1", fps=FPS, status="pending",
+        panel=[panels.X, panels.Y, panels.A, panels.B],
+        video_sha256=sync["inputs"]["video"]["sha256"],
+        plan_sha256=sha(dest / "plan.json"), shots=checklist,
+    ))
     print(
         f"Full film: {report['status']} ({report['finding_count']} findings). See {dest}/motion.json"
     )
@@ -520,6 +554,7 @@ def render(book, plan, pictures, args, *, repair=None):
                 sha256=sha(dest / "motion.json"),
             ),
             visual_review_required=True,
+            visual_review_sha256=sha(dest / "visual_review.json"),
         ),
     )
     print((dest / "film.mp4").resolve())

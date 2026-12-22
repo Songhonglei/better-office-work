@@ -1,4 +1,4 @@
-# lianhuanhua-book v1.6.2
+# lianhuanhua-book v1.6.3
 
 已有书转视频可用 [导出已审选稿](SKILL.md#已有书转连环画视频)，由 illustrated-film 续做。
 

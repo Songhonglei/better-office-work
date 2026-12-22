@@ -108,6 +108,36 @@ def test_only_request_changes_invalidate_speech():
         assert req != audio.request(audio.PRESETS, line | change)
 
 
+def test_scene_performance_keeps_voice_and_changes_only_affected_requests():
+    plan = {
+        "voices": audio.PRESETS,
+        "performances": {
+            "close": {"instruction": "靠近。", "speakers": {"L": "起句轻。", "Z": "先等她说完。"}},
+            "after": {"instruction": "慢慢放松。"},
+        },
+    }
+    scene = {"performance": "close"}
+    line = {"role": "L", "text": "等一下。", "direction": "重读等。"}
+    base = audio.request(plan["voices"], line)
+    selected = audio.scene_request(plan, scene, line)
+    assert selected["input"]["voice"] == base["input"]["voice"]
+    assert selected["input"]["instruction"].endswith("\n靠近。\n起句轻。\n重读等。")
+    assert audio.digest(selected) != audio.digest(base)
+    assert audio.scene_request(plan, {}, line) == base
+    assert audio.scene_request(plan, scene, {**line, "performance": None}) == base
+    override = audio.scene_request(plan, scene, {**line, "performance": "after"})
+    assert override["input"]["instruction"].endswith("\n慢慢放松。\n重读等。")
+
+
+def test_scene_performance_rejects_unknown_profiles_and_roles():
+    plan = {"voices": audio.PRESETS, "performances": {"bad": {"speakers": {"missing": "放轻。"}}}}
+    line = {"role": "N", "text": "走吧。"}
+    with pytest.raises(ValueError, match="Unknown performance"):
+        audio.scene_request(plan, {"performance": "unlisted"}, line)
+    with pytest.raises(ValueError, match="known roles"):
+        audio.scene_request(plan, {"performance": "bad"}, line)
+
+
 def test_cache_import_tampering_and_interrupted_operation(tmp_path):
     req = audio.request(audio.PRESETS, dict(role="N", text="窗棂"))
     src, cache = tmp_path / "src", tmp_path / "speech"

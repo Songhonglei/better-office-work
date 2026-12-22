@@ -26,7 +26,7 @@ P="$M/projects/episode-01"
 
 普通模式沿用《鲁公女》男旁白和《牛郎织女》牛郎的录音参数。N 和 Z 均用 `qwen-audio-3.0-tts-plus` 的 `longanlufeng`，rate 0.91、pitch 0.92。N 沉静讲述，Z 自然对话。普通模式新增男角色可复制 Z，再按人物调整演绎提示。用户指定其他声线时只改对应角色。既有项目继续读取原 `plan.json`。
 
-需要听出不同人物时，按[多角色配音](multi-voice.md)分配独立音色。该模式允许在导入稿中直接用人物名作角色 ID。
+需要听出不同人物时，按[多角色配音](multi-voice.md)分配独立音色。该模式允许在导入稿中直接用人物名作角色 ID。对峙、亲密和余韵等跨场演法用[分场表演](scene-performance.md)配置，场与角色可分别给提示，也可再给单句补充演法。
 
 以下是一场戏的示例。
 
@@ -47,6 +47,10 @@ P="$M/projects/episode-01"
 
 同页连续对白按说话人和动作设计不同的取景。查原图，在特写的 `keep_in_frame` 内标出要同时保留的主体范围，使用原图左、上、右、下四个比例坐标，给发髻、下巴或指尖留边。默认渲染会把同页叠化改成连续运镜，保留原有的全景、特写和回景。使用 `end_focus` 指定结束焦点，`move_seconds` 调整入镜时长。需要保持原分镜时用 `--motion-mode check`。按[抖动检查与修复](../../../better-open-montage/skills/core/illustrated-motion.md)复核最终画面的 `motion.json`、同页跨场衔接和 `motion-frames/` 里的四帧对照图，需要时按时间码局部重渲染，分别记录选中场景与全片的复核结果。
 
+## 口型设计与复测
+
+有可见对白时，按[对白口型与配音检查](dialogue-rhythm.md)把分场演法、听到的重音和气口写入口型清单。以实际语速定张合次数，以角色相对音量与情绪定峰值幅度。先用驱动轨预检，调整后再从导出视频重测。两次都检查标注覆盖范围。自定义口型渲染需独立执行该检查。
+
 ## 录音、验收和修订
 
 ```bash
@@ -62,3 +66,7 @@ P="$M/projects/episode-01"
 对照原音、合成时间戳和独立 ASR。发音错则修稿重录。确属识别同音字且已听清，才在对应行写 `checked_asr`（识别全文）或 `checked_tts`（等长的规范化实测全文）。不得批量放行。`render` 全程离线，以解码采样数、词时间和后期变速重算时间线，在 30 fps 对齐场界，复用未改的场景，混音与字幕重新验收。任何修订另取 `--revision v2` 等新名字。
 
 `edit/renders/v1/` 内检查 film.mp4、film.srt、sync.json、quality_report.json，与 plan.json、book.json、timeline.json 对照。缺报告即未通过。目视确认字幕语意、画面动作、人物一致、情节完整和尾音，再按需用 [发布层](../../video-multi-release/references/illustrated.md)。仅在本机保存音频、原图和请求记录。
+
+## 书稿检查项与成片
+
+起稿自动继承逐页 review_rules，旧包回退到 checks。镜头里的 checks 为派生字段，编辑分镜时在书稿维护原规则，另用事件文件补充动态要求。渲染按最终镜头页码重新绑定，保存 visual_review.json，含图像指纹、版次、帧区间、覆盖范围和待审项。quality_report.json 的 passed 仅表示技术验收。参照[成片动作与时间复核](delivery-review.md)补充人工验收记录。
