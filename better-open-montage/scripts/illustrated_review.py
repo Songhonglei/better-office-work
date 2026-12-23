@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import itertools
 
 from lib.illustrated_audio import sha
+from lib.illustrated_jitter import background_shift, hard_jumps, register
 from lib.illustrated_motion import parse_time
 
 
@@ -209,6 +210,8 @@ def scan(path, pts, end, rect, regions, cuts):
     ]
     delta = []
     thumbs = []
+    matrices = []
+    anchors = {}
     measurements = []
     for r in regions:
         u, v, a, b = r["box"]
@@ -221,7 +224,7 @@ def scan(path, pts, end, rect, regions, cuts):
         box = [round(t * s) for t, s in zip(r["box"], [width, height, width, height])]
         if min(box[2:]) < 8:
             raise ValueError("Review box too small")
-        measurements.append((r, box, []))
+        measurements.append((r, box, [], []))
     prev = None
     with sp.Popen(cmd, stdout=sp.PIPE) as p:
         try:
@@ -231,11 +234,19 @@ def scan(path, pts, end, rect, regions, cuts):
                 )
                 if prev is not None:
                     delta.append(float(cv2.absdiff(prev, frame).mean()))
+                    # Declared cuts can include a jump within the very same take.
+                    matrices.append(register(prev, frame))
                 thumbs.append(
                     cv2.resize(frame, (24, 16), interpolation=cv2.INTER_AREA).flatten()
                 )
-                for r, box, vals in measurements:
+                for k, (r, box, vals, shifts) in enumerate(measurements):
                     if r["start"] <= t < r["end"]:
+                        if r.get("static_background"):
+                            if k not in anchors or i in cuts:
+                                anchors[k] = frame
+                            else:
+                                shift = background_shift(anchors[k], frame, box)
+                                shifts.append((float(t), shift))
                         vals.append(
                             (
                                 float(t),
@@ -251,7 +262,7 @@ def scan(path, pts, end, rect, regions, cuts):
             p.kill()
             raise
     boxes = []
-    for r, box, vals in measurements:
+    for r, box, vals, shifts in measurements:
         scores = [v for _, v, _ in vals]
         baseline = float(np.median(scores)) if scores else 0
         boxes.append(
@@ -264,6 +275,20 @@ def scan(path, pts, end, rect, regions, cuts):
                 review="manual",
             )
         )
+        if r.get("static_background"):
+            valid = [(t, d) for t, d in shifts if d is not None]
+            boxes[-1]["background"] = {
+                "review_width": width,
+                "tracked": len(valid),
+                "pairs": len(shifts),
+                "review": "manual"
+                if valid and len(valid) >= len(shifts) / 2
+                else "unverified",
+                "p95_px": float(np.percentile([d for _, d in valid], 95))
+                if valid
+                else None,
+                "candidates": [t for t, d in valid if d > 0.75],
+            }
     delta = np.array(delta)
     low = delta < 0.26
     for n in cuts:
@@ -277,6 +302,7 @@ def scan(path, pts, end, rect, regions, cuts):
     return {
         "low_motion": runs(low, pts, 0.85),
         "jump_candidates": jumps,
+        "hard_jitter": hard_jumps(matrices, pts, cuts, width, height),
         "similar_windows": repeats(pts, thumbs, end, cuts=cuts),
         "regions": boxes,
     }
@@ -310,7 +336,15 @@ def evidence(path, out, rows, rect):
     if not frames:
         return
     x, y, w, h = rect
-    expr = "+".join(f"eq(n\\,{i})" for i in frames)
+
+    # FFmpeg limits expression depth. Balance large sets of evidence frames.
+    def select(lo, hi):
+        if hi - lo == 1:
+            return f"eq(n\\,{frames[lo]})"
+        mid = (lo + hi) // 2
+        return f"({select(lo, mid)}+{select(mid, hi)})"
+
+    expr = select(0, len(frames))
     sp.run(
         [
             "ffmpeg",
@@ -351,6 +385,7 @@ def html_report(report):
     ]
     for label, key in [
         ("近静止区间", "low_motion"),
+        ("同景硬抖动（含已标切点）", "hard_jitter"),
         ("跳变候选", "jump_candidates"),
         ("相似片段", "similar_windows"),
         ("局部稳定性", "regions"),
@@ -474,6 +509,25 @@ def review(path, out, cfg, times=()):
         audio_review="pending",
         **scan(path, pts, end, rect, cfg.get("regions", []), cuts),
     )
+    # Cap extra thumbnails only. Keep all numeric findings in review.json.
+    for item in report["hard_jitter"]["candidates"][:24]:
+        i = item["frame"]
+        rows.extend(
+            event_rows(
+                [
+                    {
+                        "name": "硬抖动复核"
+                        + (" · 已标切点" if item["declared_cut"] else ""),
+                        "before": pts[i - 1],
+                        "contact": pts[i],
+                        "after": pts[min(i + 1, len(pts) - 1)],
+                        "expected": "核对是否为有意换景。看背景、主体与画幅是否同时突移。",
+                    }
+                ],
+                pts,
+                end,
+            )
+        )
     evidence(path, out, rows, rect)
     if sha(path) != fingerprint:
         raise ValueError("Video changed during review")
