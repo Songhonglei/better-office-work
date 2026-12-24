@@ -2,7 +2,7 @@
 name: video-multi-release
 description: "当用户需要制作中文口播或混剪视频、配音、字幕与封面、将连环画成片打包为三平台封面和文案，或向小红书、视频号和抖音分发视频时使用。"
 metadata:
-  version: "1.8.13"
+  version: "1.9.0"
   bins: [ffmpeg, ffprobe, python3, node, npm, npx, ego-browser]
   python_optional: [PIL]
   displayName: 口播视频制作与多平台发布
@@ -43,7 +43,17 @@ metadata:
 
 ## 上传与发布
 
+**敏感作品只允许「仅自己可见」**。先检查实际成片、封面、配音字幕、文案及历史审核结果。即使用户确认发原版、继续发布、三端同步或定时发布，也必须在每个平台提交前选中并重新读回「仅自己可见」。没有入口、状态不明、权限回退或只能选好友时停止该平台，不得先公开再转私密。手动操作、脚本、恢复草稿、换片、重发同样执行。私密投稿仍可能触发审核及账号处罚，不用它试探已被禁止的内容。
+
+按[敏感内容与可见范围](references/release-behavior.md#visibility)由助手传入 `CONTENT_RISK=sensitive`。风险未排除或未判定按 `uncertain`，同样仅限本人。只有经复核的普通作品才用 `standard` 走常规流程。发布后逐平台核对作品实际权限，单列审核结果。
+
+**优先上传验收通过的最终原片**（默认 `MAX_VIDEO_MB=0`）。上传失败先查网络、超时和后台记录。仅在原片重试仍失败或平台明确限额时，为受影响的平台单独制作副本。1080p 视频目标码率 **6–8 Mbps**，保留原分辨率、帧率、时长和原音轨，不覆盖母版。按[上传画质与复核](references/release-behavior.md#upload-quality)验收，逐平台记录实际使用版本。
+
+**抖音、视频号、小红书默认关联「上海市」**。用户明确指定其他地点或不显示位置时按当次要求执行。先用 `MODE=stage` 填表，再由助手在各平台编辑页[选择并核实发布位置](references/release-behavior.md#release-city)，按授权保存或发布。换片、换封面、恢复草稿及续跑后重新核实，逐平台记录位置。
+
 1. 明确设置 `PLATFORMS`，只操作指定平台。`MODE=stage` 会上传并填表，`draft` 保存草稿（抖音退回 stage）。`publish` 和 `FINISH=1` 都需要明确发布授权。详见[发布行为](references/release-behavior.md)和[平台规格](references/platform-specs.md)。
 2. 替换线上作品须有删除和重发授权。先按[替换流程](references/replace-published-video.md)记录旧稿全部参数、封面和平台差异，确认材料齐全再操作。
-3. 按[发布后核验](workflow-details.md#verify)回查后台，逐平台记录账号、素材版本、执行模式和实际结果。仅填表、已存草稿、已发布、待核实分别报告。短信验证交给本人处理，状态未知先回查，禁止直接重发。
-4. 失败查[错误码](references/error-handling.md)、[重跑条件](workflow-details.md#errors)及[平台问题](references/platform-pitfalls.md)。`xhs.mjs`、`channels.mjs` 和 `douyin.mjs` 分别处理三个平台，界面基线见 [UI 锚点](references/platform-ui-anchors.json)。
+3. 保存草稿或发布前，在每个平台的实际封面预览中逐张检查已选图片、裁切和缩略图。核对书名和文案清楚，关键人物未被裁掉或被界面遮挡，抖音的横竖两栏分别显示正确封面。自定义封面回退到视频首帧时，先修正并复核。
+4. 对用户的原创作品，在提供入口且作品符合平台条件时选中「原创声明」或「声明原创」，并回读选中状态。按作品实际情况另查 AI 内容标注。平台没有入口或限制勾选时，记录具体情况。现有脚本直接提交前若无法完成这两项核对，先用 `MODE=stage` 填表，再在对应平台页面选中声明、确认封面，按授权保存草稿或发布。
+5. 按[发布后核验](workflow-details.md#verify)回查后台，逐平台记录账号、素材版本、执行模式和实际结果。仅填表、已存草稿、已发布、待核实分别报告。短信验证交给本人处理，状态未知先回查，禁止直接重发。
+6. 失败查[错误码](references/error-handling.md)、[重跑条件](workflow-details.md#errors)及[平台问题](references/platform-pitfalls.md)。`xhs.mjs`、`channels.mjs` 和 `douyin.mjs` 分别处理三个平台，界面基线见 [UI 锚点](references/platform-ui-anchors.json)。

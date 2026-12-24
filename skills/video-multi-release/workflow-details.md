@@ -58,6 +58,8 @@ python3 scripts/produce.py --project /path/to/project --status
 
 ## 硬边界（先看这条）
 
+先按[内容风险与可见范围](references/release-behavior.md#visibility)判定本版 `CONTENT_RISK`。下文所有上传、草稿、发布、验证、人工接管和续跑示例均受此约束。敏感或风险未排除的作品只能在提交前设置并核实仅自己可见，不支持则停止。确认发布原版不改变权限要求。
+
 **抖音大多能全自动，但短信验证是概率性触发。** 2026-11-07 起实测可直接发布成功；
 一旦命中短信二次验证（平台级真人校验，任何自动化都绕不过），会以 exit 75 中止并保留现场。
 所以抖音默认 `MODE=stage`：把视频传好、标题描述话题填好停在那里，先人工确认再发。
@@ -183,9 +185,9 @@ python3 $SKILL/scripts/mix_audio.py \
   --out out/final.mp4
 
 # 6) 发布
-#    体积超过 MAX_VIDEO_MB（默认 40）会自动转 final_web.mp4 再发，按 TARGET_VIDEO_MB
-#    反推码率、转完复查、超限二次压；MAX_VIDEO_MB=0 关闭。
-#    首帧纯黑且没传 COVER 会强告警。视频号 78MB 原件必超 160 秒，别手工跟它较劲。
+#    默认 MAX_VIDEO_MB=0 上传原片。1080p 备用副本按 6–8 Mbps 单独制作并验收。
+#    仅在明确指定体积限制时启用按大小转码，见 references/release-behavior.md#upload-quality。
+#    首帧纯黑且没传 COVER 会强告警。
 #    现场已填好被中断：SPACE_ID=<id> FINISH=1 MODE=publish 只补封面+发布+核验，不重传。
 PLATFORMS=xhs,channels,douyin \
 VIDEO=$PWD/out/final.mp4 \

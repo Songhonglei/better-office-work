@@ -419,7 +419,7 @@ async function main() {
     if (st.failed) {
       await fail('upload', 'E_UPLOAD_FAILED', EXIT.UPLOAD,
         '页面报上传失败，不要继续点发布', { progress: st.progress },
-        ['检查视频格式与体积', '压到 25MB 以内再重跑'])
+        ['检查视频格式与体积', '先查网络和上传状态，优先重试原片'])
     }
     // 至少轮询 4 轮：刚投递完页面可能还没渲染出「上传中」，第一轮就判完成会重现假成功。
     if (!st.busy && i >= 3) {
@@ -434,7 +434,7 @@ async function main() {
     await fail('upload', 'E_UPLOAD_NOT_FINISHED', EXIT.UPLOAD,
       '等不到上传完成信号，此时点发布会「假成功」', {},
       ['不要点发布；确认页面里已无「已上传 xx/xx MB」「取消上传」',
-       '视频过大先压到 25MB 以内再重跑（视频号也一样）'])
+       '检查网络和平台限额，必要时按上传指引制作副本'])
   }
   }
 
@@ -523,6 +523,7 @@ async function main() {
     log('封面: ' + r + (r.indexOf('ok') === 0 ? '' : '（未生效，发布前可人工设置）'))
   }
 
+  await requireAudience(true)
   if (CFG.mode === 'stage' || CFG.mode === 'draft') {
     // release.sh 承诺「draft 在抖音退化为 stage」。旧实现没这个分支，
     // 会一路走到底真的点「发布」——草稿模式发出正片是最危险的静默行为。
@@ -535,6 +536,10 @@ async function main() {
     console.log('space    : ' + TASK.id)
     console.log('takeover : ego-browser nodejs -e "await claimTaskSpace(' + TASK.id + ')"')
     console.log('')
+    if (CFG.contentRisk !== 'standard') {
+      console.log('仅限自己可见，提交前重新核实权限。不支持时停止。')
+      return
+    }
     console.log('下一步由人完成：')
     console.log('  1. 滚到页面底部点「发布」')
     console.log('  2. 会弹出短信验证码，输入手机收到的 6 位数字')
@@ -562,7 +567,7 @@ async function main() {
     await fail('submit', 'E_PRECHECK_FAILED', EXIT.FORM,
       '发布前平台自检未通过，此时点发布会假成功',
       { coverState: coverState, tail: precheck.tail },
-      ['看页面尾部红字，补齐后再点发布', '封面问题可用 FINISH=1 续跑补封面再发'])
+      ['看页面尾部红字，补齐后重新核实可见范围再发布', '封面问题可用 FINISH=1 续跑补封面再发'])
   }
   log(precheck && precheck.ok ? '发布前自检通过' : '⚠ 未等到「检测通过」文案，继续发布但风险升高')
 
@@ -593,7 +598,7 @@ async function main() {
     await fail('submit', 'E_PUBLISH_BTN_DISABLED', EXIT.FORM,
       '发布按钮是禁用的，点了也不会提交', { tail: box.tail },
       ['看页面尾部有没有未通过的校验（封面 / 必填项 / 原创声明）',
-       '补齐后接管手动点发布'])
+       '补齐后重新核实可见范围，未确认不得提交'])
   }
   // 视口检查只在 CDP 兜底路径才需要：选择器点击不受视口高度影响。
   // 优先选择器点击：长页面里 CDP 坐标即使 scrollIntoView 也可能落到视口外，
@@ -607,6 +612,7 @@ async function main() {
   })()`)
   var clickedBy = null
   if (pubSel) {
+    await requireAudience()
     try {
       await click(pubSel, { label: 'publish' })
       clickedBy = 'selector'
@@ -623,6 +629,7 @@ async function main() {
     }
     await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y, button: 'none' })
     await wait(0.2)
+    await requireAudience()
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: box.x, y: box.y, button: 'left', clickCount: 1 })
     await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: box.x, y: box.y, button: 'left', clickCount: 1 })
     clickedBy = 'cdp'
@@ -720,11 +727,11 @@ async function main() {
       '页面已跳转但作品列表里没找到新增作品（多半是上传没完成就点了发布）',
       { workCountBefore: baselineCount, workCountAfter: count, coverState: coverState, clickedBy: clickedBy },
       ['不要立即重发，先刷新作品列表确认',
-       '若确实没发出，用 25MB 以内的压缩版重跑',
+       '若确认未发出，优先重试原片，必要时按上传指引制作副本',
        '现场已保留，可接管继续补'])
   }
 
-  console.log('\n=== OK (published) ===')
+  console.log(CFG.contentRisk === 'standard' ? '\n=== OK (published) ===' : '\n=== OK (submitted_pending_visibility) ===')
   console.log('url      : ' + info2.url)
   console.log('work_count: ' + count + (baselineCount === null ? '' : ' (before ' + baselineCount + ')'))
   console.log('verified : ' + (baselineCount === null ? 'title' : 'count+1'))

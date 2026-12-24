@@ -460,6 +460,7 @@ async function main() {
     }
   }
 
+  await requireAudience(true)
   if (CFG.mode === 'stage') {
     console.log('\n=== OK (stage) ===')
     console.log('内容已就绪，未提交。')
@@ -469,8 +470,12 @@ async function main() {
   }
 
   // 提交：穿透 closed Shadow DOM 直接调宿主方法
+  await requireAudience()
   const action = CFG.mode === 'draft' ? '_onSave' : '_onPublish'
   const r = await js(`((mode) => {
+    if (${CFG.contentRisk !== 'standard'} && (${inspectAudience.toString()})('xhs', 'read') !== 'self') {
+      return { error: 'E_SELF_ONLY_UNVERIFIED' }
+    }
     const host = document.querySelector('${SEL.publishHost}')
     if (!host) return { error: 'E_NO_PUBLISH_HOST' }
     if (mode === 'draft') {
@@ -485,10 +490,15 @@ async function main() {
     return { triggered: true }
   })(${JSON.stringify(CFG.mode)})`)
 
+  if (r.error === 'E_SELF_ONLY_UNVERIFIED') {
+    await fail('visibility', r.error, 41, '提交前权限发生变化，已停止', r,
+      ['重新核实该作品仅自己可见，权限不明时不得提交'])
+    return
+  }
   if (r.error) {
     await fail('submit', r.error, EXIT.SUBMIT, '提交按钮不可用', r,
       ['按钮 disabled 通常是必填项没填完（标题/正文/封面）',
-       '接管后看哪个字段标红，修好后可直接在该页手动点发布'])
+       '接管后看哪个字段标红，修好后必须重新核实可见范围才能发布'])
   }
   log('已触发 ' + action + '() ' + elapsed())
   await wait(6)
@@ -517,7 +527,7 @@ async function main() {
     await fail('verify', 'E_PUBLISH_UNCONFIRMED', EXIT.VERIFY, '点了发布但页面没跳转', {},
       ['不要立即重发，先去笔记管理确认是否已发出', '接管看是否有校验提示'])
   }
-  console.log('\n=== OK (published) ===')
+  console.log(CFG.contentRisk === 'standard' ? '\n=== OK (published) ===' : '\n=== OK (submitted_pending_visibility) ===')
   console.log('url      : ' + (await pageInfo()).url)
   console.log('cover    : ' + coverState)
   console.log('space    : ' + TASK.id)
