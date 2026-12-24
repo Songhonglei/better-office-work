@@ -8,6 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 from gen_covers import DEFAULT_SIZES, build_sheet
 from production_common import file_hash, read_json, write_json
 from release_receipt import validate
+from visibility import resolve
 
 SIZES = {key: (w, h) for key, _, w, h, _ in DEFAULT_SIZES}
 SIZES["9x16"] = (1080, 1920)
@@ -135,6 +136,8 @@ def package(config_path, out, edition=None, sync=None):
     video, report = verified_inputs(edition, sync)
     config = read_json(config_path)
     forms = {p: check_copy(p, config["copy"][p]) for p in LAYOUTS}
+    risk = resolve(video, video, config.get("content_risk", "uncertain"),
+                   "\n".join([config["title"], str(config["copy"])]))
     covers = out / "covers"
     out.mkdir(parents=True, exist_ok=False)
     covers.mkdir()
@@ -151,6 +154,7 @@ def package(config_path, out, edition=None, sync=None):
         form = forms[platform]
         form.update(
             VIDEO=str(video),
+            CONTENT_RISK=risk,
             MAX_VIDEO_MB="0",
             COVER=str(covers / f"{platform}_3x4.jpg"),
         )

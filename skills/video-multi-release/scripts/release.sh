@@ -14,7 +14,7 @@
 #     bash release.sh
 #
 # 新增可选项:
-#   MAX_VIDEO_MB=40     视频超过该体积自动转码 final_web.mp4 再发（0 = 关闭）
+#   MAX_VIDEO_MB=0      默认上传原片，显式指定正数才按体积转码
 #   TARGET_VIDEO_MB     转码目标体积（默认等于 MAX_VIDEO_MB，超限自动二次压）
 #   RESUME=1            复用已填好的编辑页现场，跳过 reload 与重复上传
 #   FINISH=1 + SPACE_ID=N  现场续跑：不重传不重填，只补封面 + 发布 + 核验
@@ -279,10 +279,11 @@ except Exception:
   rm -f "$FIRST_FRAME"
 fi
 
+SOURCE_VIDEO="$VIDEO"
 # ── 视频体积前置检查 + 压缩闭环 ─────────────────────────────────
 # 实测视频号上传 78MB 在 160 秒超时，压到 25MB 后 18 秒完成。
 # 超阈值就转 final_web.mp4：按目标体积+时长反推码率，转完复查，仍超限二次压。
-MAX_VIDEO_MB="${MAX_VIDEO_MB:-40}"
+MAX_VIDEO_MB="${MAX_VIDEO_MB:-0}"
 TARGET_VIDEO_MB="${TARGET_VIDEO_MB:-$MAX_VIDEO_MB}"
 
 size_mb() { python3 -c "import os,sys; print(round(os.path.getsize(sys.argv[1])/1048576, 1))" "$1"; }
@@ -346,6 +347,17 @@ if [ "$MAX_VIDEO_MB" != "0" ] && [ "$VIDEO_MB" -gt "$MAX_VIDEO_MB" ] 2>/dev/null
   VIDEO="$WEB_VIDEO"
   echo "  实际发布文件: $(basename "$VIDEO")  $(size_mb "$VIDEO")MB"
 fi
+
+# Resolve on both files so a derivative cannot lose its protection.
+RISK=$(CONTENT_RISK="${CONTENT_RISK:-uncertain}" RELEASE_COPY="$COPY_HAYSTACK" \
+  python3 "$SCRIPTS_DIR/visibility.py" "$SOURCE_VIDEO" "$VIDEO") \
+  || usage_fail "E_CONTENT_RISK" "无法判定可见范围，停止上传" "检查 CONTENT_RISK 和本机私密作品标记"
+case "$RISK" in
+  standard) echo "内容已复核，沿用普通发布流程" ;;
+  sensitive|uncertain) echo "内容风险 $RISK，仅允许自己可见。私密上传仍可能触发审核。" ;;
+  *) usage_fail "E_CONTENT_RISK" "无有效风险判定" "停止上传" ;;
+esac
+[ -s "$SCRIPTS_DIR/visibility.mjs" ] || usage_fail "E_VISIBILITY_HELPER" "缺少可见范围检查程序" "恢复 visibility.mjs"
 
 # 字数前置校验：能在启动浏览器之前发现的问题，不要留到浏览器里
 TITLE_LEN=$(python3 -c "import sys; print(len(sys.argv[1]))" "$TITLE")
@@ -436,6 +448,7 @@ exp = acc.get('expected') or {}
 names = exp.get(plat) or exp.get('default') or []
 print(json.dumps({
     'platform': sys.argv[1],
+    'contentRisk': sys.argv[15],
     'video': sys.argv[2],
     'title': sys.argv[3],
     'desc': sys.argv[4],
@@ -454,7 +467,7 @@ print(json.dumps({
         'id': (acc.get('ids') or {}).get(plat),
     },
 }, ensure_ascii=False))
-" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME" "$FINISH" "$ACCOUNTS_JSON")
+" "$platform" "$VIDEO" "$TITLE" "$DESC" "$TOPICS_JSON" "$MODE" "$KEEP_ON_FAIL" "$COVER" "$COVER_H" "$HOT_JSON" "$SPACE_ID" "$RESUME" "$FINISH" "$ACCOUNTS_JSON" "$RISK")
 
   MJS="$SCRIPTS_DIR/${platform}.mjs"
   if [ ! -f "$MJS" ]; then
@@ -472,7 +485,7 @@ print(json.dumps({
   set +e
   {
     printf 'const PARAMS = %s;\n' "$PARAMS_JSON"
-    cat "$MJS"
+    cat "$SCRIPTS_DIR/visibility.mjs" "$MJS"
   } | ego-browser nodejs 2>&1 | tee "$EGO_OUT"
   RC_PIPE=("${PIPESTATUS[@]}")
   set -e
@@ -489,6 +502,7 @@ print(json.dumps({
   P_VF=$(grep -E '^verified : ' "$EGO_OUT" | tail -1 | sed 's/^verified : //' || true)
   P_MISS=$(grep -E '^topics_missing: ' "$EGO_OUT" | tail -1 | sed 's/^topics_missing: //' || true)
   P_COVER=$(grep -E '^cover    : ' "$EGO_OUT" | tail -1 | sed 's/^cover    : //' || true)
+  AUDIENCE_CHECKED=$(grep -c '^audience_checked: self$' "$EGO_OUT" || true)
   rm -f "$EGO_OUT"
 
   if [ -n "$RC_BLOCK" ]; then
@@ -506,13 +520,28 @@ print(json.dumps({
     EXIT_CODE=90
   fi
 
-  python3 "$SCRIPTS_DIR/release_receipt.py" record --video "$VIDEO" \
+  if [ "$RISK" != standard ] && [ "$EXIT_CODE" -eq 0 ]; then
+    if [ "$AUDIENCE_CHECKED" -eq 0 ] || [ "$P_STATE" = published ] ||
+       { [ "$MODE" = publish ] && { [ "$AUDIENCE_CHECKED" -lt 2 ] || [ "$P_STATE" != submitted_pending_visibility ]; }; }; then
+      echo "  ⚠ 可见范围缺少核验记录，先回查后台，禁止重发"
+      EXIT_CODE=41
+      P_STATE=visibility_unconfirmed
+    elif [ "$P_STATE" = submitted_pending_visibility ]; then
+      echo "  提交前已核实仅自己可见。请回查该作品实际权限，未确认前不要重发。"
+    fi
+  fi
+  python3 "$SCRIPTS_DIR/release_receipt.py" record --risk "$RISK" --audience-checks "$AUDIENCE_CHECKED" \
+     --video "$VIDEO" \
     --platform "$platform" --mode "$MODE" --state "${P_STATE:-failed}" \
     --exit "$EXIT_CODE" --url "${P_URL:-}" \
     || echo "  ⚠ 发布结果写入失败，请保留本次日志 $LOG"
 
   if [ "$EXIT_CODE" -eq 0 ]; then
-    SUMMARY="$SUMMARY\n  $platform  ✅ ${P_STATE:-已确认}"
+    if [ "$P_STATE" = submitted_pending_visibility ]; then
+      SUMMARY="$SUMMARY\n  $platform  已提交，后台可见范围待核实"
+    else
+      SUMMARY="$SUMMARY\n  $platform  ✅ ${P_STATE:-已确认}"
+    fi
     [ -n "$P_URL" ] && SUMMARY="$SUMMARY  ${P_URL}"
     [ -n "$P_VF" ] && SUMMARY="$SUMMARY  核验=${P_VF}"
     [ -n "$P_MISS" ] && SUMMARY="$SUMMARY  未挂话题=${P_MISS}"

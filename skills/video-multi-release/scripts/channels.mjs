@@ -291,6 +291,7 @@ async function clickByText(text) {
   }
   if (box.disabled) return 'disabled'
 
+  await requireAudience()
   await clickBox(box)
   return 'clicked'
 }
@@ -547,10 +548,11 @@ async function main() {
   }
 
   // 收尾
+  await requireAudience(true)
   if (CFG.mode === 'stage') {
     log('stage 模式：内容已就绪，不做提交')
     console.log('\n=== OK (stage) ===')
-    console.log('space    : ' + TASK.id + '（页面已保留，可手动检查后发表）')
+    console.log('space    : ' + TASK.id + '（页面已保留，提交前须再次核对可见范围）')
     console.log('takeover : ego-browser nodejs -e "await claimTaskSpace(' + TASK.id + ')"')
     return
   }
@@ -608,7 +610,7 @@ async function main() {
       console.log('verify_warning: 作品列表未检索到标题，需人工确认')
     }
 
-    console.log('\n=== OK (published) ===')
+    console.log(CFG.contentRisk === 'standard' ? '\n=== OK (published) ===' : '\n=== OK (submitted_pending_visibility) ===')
     console.log('url      : ' + info3.url)
     console.log('verified : ' + (verified ? 'yes' : 'manual'))
     console.log('cover    : ' + coverState)

@@ -51,6 +51,8 @@ def main():
     ap.add_argument('--platform')
     ap.add_argument('--mode')
     ap.add_argument('--state')
+    ap.add_argument('--risk', choices=['standard', 'uncertain', 'sensitive'])
+    ap.add_argument('--audience-checks', type=int, default=0)
     ap.add_argument('--exit', type=int, default=0)
     ap.add_argument('--url', default='')
     a = ap.parse_args()
@@ -61,6 +63,10 @@ def main():
         row = {'time': time.time(), 'platform': a.platform, 'mode': a.mode,
                'state': a.state, 'exit': a.exit, 'url': a.url,
                'video': str(video), 'video_sha256': file_hash(video)}
+        if a.risk:
+            row.update(content_risk=a.risk,
+                       required_visibility='self' if a.risk != 'standard' else 'default',
+                       editor_self_checks=a.audience_checks)
         with (video.parent / 'publish_log.jsonl').open('a', encoding='utf-8') as f:
             f.write(json.dumps(row, ensure_ascii=False) + '\n')
 

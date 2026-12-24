@@ -1,4 +1,4 @@
-# video-multi-release v1.8.13
+# video-multi-release v1.9.0
 
 [连环画成片转三平台封面与文案](references/illustrated.md) 支持离线准备，上传另行授权。
 
@@ -40,6 +40,8 @@ bash scripts/onboard.sh --verify # 真调一次 TTS 验证密钥
 ```bash
 bash "$SKILL/scripts/rebuild.sh" "$PWD"
 ```
+
+上传前先按[敏感内容与可见范围](references/release-behavior.md#visibility)判定 `CONTENT_RISK`，敏感或未判定作品只允许「仅自己可见」，提交前无法核实则停止。
 
 仅在允许上传到对应账号后执行下例。`stage` 会上传文件并填表。`publish` 和 `FINISH=1` 需要明确的发布授权，提交后[核对管理后台](workflow-details.md#verify)。
 

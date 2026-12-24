@@ -147,7 +147,7 @@
 | 现象 | 先查 | 别急着做的 |
 |---|---|---|
 | 按钮灰 / 点不动 | 表单必填项、短标题非法字符（视频号逗号）、封面是否就绪 | 换网络、重装依赖 |
-| 上传卡 0% | 文件体积（视频号 78MB 必超时）、文件能否本地播放 | 反复重试（删后重传会永久卡 0%） |
+| 上传卡 0% | 网络、登录态、文件能否本地播放及平台限额，参照[上传画质与复核](release-behavior.md#upload-quality) | 反复重试（删后重传会永久卡 0%） |
 | 点了发布没反应 | 按钮是否在视口内、`scrollIntoView` 后是否重取坐标 | 判定「平台拒发」 |
 | 报未登录但其实刚扫码 | 是否裸跑（无 `SPACE_ID`/`RESUME`）触发 `Page.reload` | 再次重跑（login 态撑不过 reload） |
 | 内容填了又没了 | 是否在提交前刷新过页面（抖音刷新即清空） | 反复重填 |
@@ -170,3 +170,9 @@ ego-browser nodejs -e "await completeTaskSpace(12, { keep: false })"
 ```
 
 清理后**不要再清一次**——空间没了登录态一起没，得重新扫码。
+
+## 可见范围错误
+
+- `E_CONTENT_RISK` 或 `E_VISIBILITY_HELPER`（10）表示参数、风险记录或检查脚本异常。修复后重新判定，不能改填普通内容来放行。
+- `E_SELF_ONLY_UNVERIFIED`（41）表示提交前无法确认仅本人可见。保留现场，不能手动跳过或改用其他权限。平台没有相应入口时停止该平台。
+- `visibility_unconfirmed` 或 `submitted_pending_visibility` 必须先回查当前作品的实际权限，禁止直接重发。详见[可见范围](release-behavior.md#visibility)。
