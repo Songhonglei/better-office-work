@@ -12,5 +12,5 @@
 ```
 
 4. 看 `covers/_check/covers.png` 与 `small.png`，再看原图。抖音主封面 3:4、横封面 4:3，小红书 3:4，视频号 3:4。另备抖音、视频号 9:16 和分享卡 16:9。确认人脸、书名、完整字形、缩略图辨识度及平台遮挡。更换底图或文案重出新版。封面比例不改变母版画幅。
-5. `upload.json` 仅含本地路径、指纹、分平台环境字段，不含发布指令。只做封面就交付图片与复核图。获得对应操作授权后，按 [发布流程](../workflow-details.md#platforms) 核对平台、账号、AI 声明、视频、文案与封面。复查指纹，每次只将 `platforms` 下选定平台的字段作为环境变量传给 `bash scripts/release.sh`，另指定获准的 MODE。禁止 eval。`MAX_VIDEO_MB=0` 保留已验收母版，如需副本，按[上传画质与复核](release-behavior.md#upload-quality)单独转码并重验，更新对应平台的视频路径与指纹。
+5. `upload.json` 仅含本地路径、指纹、分平台环境字段，不含发布指令。只做封面就交付图片与复核图。获得对应操作授权后，按 [发布流程](../workflow-details.md#platforms) 和 [原创声明要求](../SKILL.md#上传与发布) 核对平台、账号、原创声明、AI 标注、视频、文案与封面。复查指纹，每次只将 `platforms` 下选定平台的字段作为环境变量传给 `bash scripts/release.sh`，另指定获准的 MODE。禁止 eval。`MAX_VIDEO_MB=0` 保留已验收母版，如需副本，按[上传画质与复核](release-behavior.md#upload-quality)单独转码并重验，更新对应平台的视频路径与指纹。
 6. stage 已经上传。上传、草稿、发布分别记录。特别核对小红书自定义封面是否真正生效，失败时保留现场，避免重复上传或把默认首帧当成定制成功。逐平台回读状态和作品链接。
