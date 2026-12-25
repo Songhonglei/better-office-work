@@ -65,7 +65,7 @@ P="$M/projects/episode-01"
 
 对照原音、合成时间戳和独立 ASR。发音错则修稿重录。确属识别同音字且已听清，才在对应行写 `checked_asr`（识别全文）或 `checked_tts`（等长的规范化实测全文）。不得批量放行。`render` 全程离线，以解码采样数、词时间和后期变速重算时间线，在 30 fps 对齐场界，复用未改的场景，混音与字幕重新验收。任何修订另取 `--revision v2` 等新名字。
 
-`edit/renders/v1/` 内检查 film.mp4、film.srt、sync.json、quality_report.json，与 plan.json、book.json、timeline.json 对照。缺报告即未通过。目视确认字幕语意、画面动作、人物一致、情节完整和尾音，再按需用 [发布层](../../video-multi-release/references/illustrated.md)。仅在本机保存音频、原图和请求记录。
+`edit/renders/v1/` 内检查 film.mp4、film.srt、sync.json、quality_report.json，与 plan.json、book.json、timeline.json 对照。缺报告即未通过。按[对白口型与配音检查](dialogue-rhythm.md)把 dialogue-template.json 另存并补齐，用[成片复核](delivery-review.md)同时生成 review.json 和 dialogue-review.json，核对各段实测起止和异常。目视确认字幕语意、画面动作、人物一致、情节完整和尾音，再按需用 [发布层](../../video-multi-release/references/illustrated.md)。仅在本机保存音频、原图和请求记录。
 
 ## 书稿检查项与成片
 

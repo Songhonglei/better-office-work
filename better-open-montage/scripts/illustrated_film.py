@@ -437,7 +437,8 @@ def render(book, plan, pictures, args, *, repair=None):
         dict(title=plan["title"], pipeline_type="cinematic", narration_required=True),
     )
     save(dest / "book.json", book)
-    dry, timeline, takes = audio.timeline(plan, Path("speech"), dest)
+    dialogue = []
+    dry, timeline, takes = audio.timeline(plan, Path("speech"), dest, dialogue=dialogue)
     automatic = not repair and getattr(args, "motion_mode", "auto") == "auto"
     changes = []
     if automatic:
@@ -529,7 +530,22 @@ def render(book, plan, pictures, args, *, repair=None):
             f"Selected scenes {selected}: {before['finding_count']} -> {remaining} findings"
         )
     save(dest / "motion.json", report)
+    save(
+        dest / "dialogue-template.json",
+        dict(
+            fps=FPS,
+            video_sha256=sync["inputs"]["video"]["sha256"],
+            source="pending",
+            tracks={},
+            visibility=[],
+            cues=[
+                dict(row, kind="narration" if row["role"] == "N" else "pending")
+                for row in dialogue
+            ],
+        ),
+    )
     save(dest / "visual_review.json", dict(
+        dialogue_required=True, dialogue_takes=dialogue, dry_sha256=sha(dest / "dry.wav"),
         schema="illustrated-review/v1", fps=FPS, status="pending",
         panel=[panels.X, panels.Y, panels.A, panels.B],
         video_sha256=sync["inputs"]["video"]["sha256"],
@@ -553,9 +569,14 @@ def render(book, plan, pictures, args, *, repair=None):
                 findings=report["finding_count"],
                 sha256=sha(dest / "motion.json"),
             ),
+            dialogue_review_required=True,
+            dialogue_template_sha256=sha(dest / "dialogue-template.json"),
             visual_review_required=True,
             visual_review_sha256=sha(dest / "visual_review.json"),
         ),
+    )
+    print(
+        "Dialogue pending: complete dialogue-template.json and run illustrated_review.py --delivery"
     )
     print((dest / "film.mp4").resolve())
 

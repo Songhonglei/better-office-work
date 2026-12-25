@@ -67,6 +67,95 @@ def speech_ranges(power, fps, pause):
     return groups
 
 
+def measure_edges(track, start, end, margin, fps):
+    """Compare half-open intervals. Follow an open mouth beyond both cue edges."""
+    active = np.flatnonzero(track[start:end] >= 0.16)
+    if not active.size:
+        return None, ["missing_open"]
+    first, stop = start + int(active[0]), start + int(active[-1]) + 1
+    while first and track[first - 1] >= 0.16:
+        first -= 1
+    while stop < len(track) and track[stop] >= 0.16:
+        stop += 1
+    errors = [first - start, stop - end]
+    flags = []
+    for error, edge in zip(errors, ("open", "close")):
+        if abs(error) > margin:
+            flags.append(("early_" if error < 0 else "late_") + edge)
+    return {
+        "movement": [first, stop],
+        "delta_frames": errors,
+        "delta_ms": [round(d * 1000 / fps, 2) for d in errors],
+    }, flags
+
+
+def visibility_issues(data, tracks, frames):
+    """Require a shot inventory independent of who is talking, also in silence."""
+    spans = data.get("visibility")
+    if not spans:
+        return [{"code": "missing_visibility", "start": 0, "end": frames}]
+    issues = []
+    visible = {}
+    last = 0
+    for span in spans:
+        a, b, roles = span["start"], span["end"], span["roles"]
+        if (
+            type(a) is not int
+            or type(b) is not int
+            or a != last
+            or not a < b <= frames
+            or not isinstance(roles, list)
+            or not all(isinstance(r, str) and r.strip() for r in roles)
+            or len(set(roles)) != len(roles)
+        ):
+            raise ValueError(
+                "Expected contiguous visibility intervals with unique roles"
+            )
+        last = b
+        for role in roles:
+            if role not in visible:
+                visible[role] = np.zeros(frames, bool)
+            visible[role][a:b] = True
+            if role not in tracks or not np.isfinite(tracks[role][a:b]).all():
+                issues.append(
+                    {
+                        "code": "missing_visible_track",
+                        "role": role,
+                        "start": a,
+                        "end": b,
+                    }
+                )
+    if last != frames:
+        issues.append({"code": "missing_visibility", "start": last, "end": frames})
+    for role, signal in tracks.items():
+        for a, b in runs(
+            np.isfinite(signal) & ~visible.get(role, np.zeros(frames, bool))
+        ):
+            issues.append(
+                {"code": "undeclared_track", "role": role, "start": a, "end": b}
+            )
+    for cue in data["cues"]:
+        a, b, role = cue["start"], cue["end"], cue["role"]
+        if cue["kind"] == "visible":
+            if role not in visible or not visible[role][a:b].all():
+                issues.append(
+                    {"code": "speaker_not_visible", "role": role, "start": a, "end": b}
+                )
+        elif (
+            cue["kind"] in ("offscreen", "occluded")
+            and role in visible
+            and visible[role][a:b].any()
+        ):
+            issues.append(
+                {"code": "conflicting_visibility", "role": role, "start": a, "end": b}
+            )
+        elif not str(cue.get("reason") or "").strip():
+            issues.append(
+                {"code": "missing_skip_reason", "role": role, "start": a, "end": b}
+            )
+    return issues
+
+
 def audit(
     data,
     samples,
@@ -78,6 +167,7 @@ def audit(
     tolerance=0.16,
     *,
     require_expression=False,
+    delivery=False,
 ):
     if not (0 < low <= high < fps / 2 and 0 < pause < 2 and 0 < tolerance < 1):
         raise ValueError("Invalid rhythm parameters")
@@ -110,7 +200,12 @@ def audit(
     allowed = {role: np.zeros(frames, bool) for role in tracks}
     talking = np.zeros(frames, bool)
     covered = np.zeros(frames, bool)
-    margin = round(tolerance * fps)
+    # Limit edge error separately from stress matching and gesture counting.
+    margin = math.floor(min(0.08, tolerance) * fps + 1e-9)
+    if delivery:
+        require_expression = True
+        if data["source"] != "measured":
+            issues.append({"code": "unmeasured_delivery", "start": 0, "end": frames})
     last = 0
     for index, cue in enumerate(data["cues"], 1):
         start, end, role = cue["start"], cue["end"], cue["role"]
@@ -138,6 +233,9 @@ def audit(
                     "code": "no_voice",
                 }
             )
+        # A pause can be too short to split the rhythm count but still require
+        # a close and a fresh onset. Check the two sides independently.
+        parts = speech_ranges(power[start:end], fps, min(0.18, pause))
         for a, b in groups:
             a, b = start + a, start + b
             talking[a:b] = True
@@ -154,6 +252,7 @@ def audit(
                 "end": b,
                 "seconds": round(a / fps, 3),
                 "expected": bounds,
+                "edges": [],
                 "peaks": [],
                 "flags": [],
             }
@@ -161,7 +260,6 @@ def audit(
             if role not in tracks:
                 row["flags"].append("no_track")
                 continue
-            allowed[role][max(0, a - margin) : b + margin] = True
             signal = tracks[role][a:b]
             if not np.isfinite(signal).all():
                 row["flags"].append("incomplete_visibility")
@@ -170,29 +268,41 @@ def audit(
             peaks = [a + i - 1 for i in beats(np.r_[0.0, signal])]
             row["peaks"] = peaks
             flags = row["flags"]
-            opened = np.flatnonzero(signal >= 0.16)
-            if not opened.size or np.ptp(signal) < 0.08:
+            for left, right in parts:
+                left, right = start + left, start + right
+                if not a <= left < right <= b:
+                    continue
+                allowed[role][max(0, left - margin) : right + margin] = True
+                measured, flags_at_edge = measure_edges(
+                    tracks[role], left, right, margin, fps
+                )
+                row["edges"].append(
+                    dict(audio=[left, right], **(measured or {}), flags=flags_at_edge)
+                )
+                flags.extend(f for f in flags_at_edge if f not in flags)
+            if not np.any(signal >= 0.16) or np.ptp(signal) < 0.08:
                 flags.append("static_or_held")
             else:
                 if len(peaks) < bounds[0]:
                     flags.append("too_sparse")
                 if len(peaks) > bounds[1]:
                     flags.append("too_dense")
-                if opened[0] > margin:
-                    flags.append("late_open")
-                if len(signal) - 1 - opened[-1] > margin:
-                    flags.append("early_close")
+    if delivery:
+        issues.extend(visibility_issues(data, tracks, frames))
     # An omitted cue must not disappear just because its role was never declared.
-    for a, b in speech_ranges(power, fps, pause):
+    # Do not count the silent gap between two labelled recordings as unassigned audio.
+    for a, b in speech_ranges(power, fps, 0 if delivery else pause):
         for start, stop in runs(~covered[a:b]):
-            if (stop - start) / fps >= tolerance:
+            if delivery or (stop - start) / fps >= tolerance:
                 issues.append(
                     {"start": a + start, "end": a + stop, "code": "unmapped_audio"}
                 )
     # Ignore tiny lip movements and allow anticipation and release at phrase edges.
     for role, signal in tracks.items():
-        for a, b in runs((signal >= 0.18) & ~allowed[role]):
-            if b - a >= max(2, math.ceil(0.10 * fps)):
+        for a, b in runs((signal >= (0.16 if delivery else 0.18)) & ~allowed[role]):
+            if b - a >= (
+                max(2, margin + 1) if delivery else max(2, math.ceil(0.10 * fps))
+            ):
                 code = "listener_motion" if talking[a:b].any() else "open_in_pause"
                 issues.append(
                     {
@@ -216,6 +326,7 @@ def audit(
     return {
         "status": status,
         "source": data["source"],
+        "delivery": delivery,
         "fps": fps,
         "frames": frames,
         "thresholds": {
@@ -223,6 +334,8 @@ def audit(
             "high": high,
             "pause": pause,
             "tolerance": tolerance,
+            "edge_frames": margin,
+            "edge_pause": min(0.18, pause),
         },
         "groups": rows,
         "expression": expression,
@@ -262,6 +375,45 @@ def check_lines(cues, voice, mix, fps):
     return results
 
 
+def verify(video, voice_path, manifest, **options):
+    inputs = {
+        name: file_receipt(path)
+        for name, path in (
+            ("video", video),
+            ("voice", voice_path),
+            ("manifest", manifest),
+        )
+    }
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    if data["video_sha256"] != inputs["video"]["sha256"]:
+        raise ValueError("Stale mouth tracks for this video")
+    duration, fps = probe_video(video)
+    voice, mix = decode_audio(voice_path), decode_audio(video)
+    report = audit(
+        data,
+        voice,
+        fps,
+        round(duration * fps),
+        **options,
+    )
+    report["cues"] = data["cues"]
+    report["inputs"] = inputs
+    report["audio"] = check_waveform(voice, mix, 1 / fps)
+    report["line_audio"] = check_lines(data["cues"], voice, mix, fps)
+    if any(row["status"] != "pass" for row in report["line_audio"]):
+        report["status"] = "review"
+    if abs(len(mix) / RATE - duration) > 1 / fps:
+        report["audio"]["status"] = "fail"
+        report["audio"]["issues"].append("Audio and video duration mismatch")
+    if report["audio"]["status"] != "pass":
+        report["status"] = "review"
+    if any(
+        file_receipt(Path(v["path"]))["sha256"] != v["sha256"] for v in inputs.values()
+    ):
+        raise ValueError("Dialogue inputs changed during review")
+    return report
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for arg in ("video", "voice", "manifest", "output"):
@@ -278,37 +430,23 @@ def main():
         action="store_true",
         help="Flag visible cues without an expression direction",
     )
-    args = cli.parse_args()
-    data = json.loads(args.manifest.read_text(encoding="utf-8"))
-    inputs = {
-        name: file_receipt(getattr(args, name))
-        for name in ("video", "voice", "manifest")
-    }
-    if data["video_sha256"] != inputs["video"]["sha256"]:
-        raise ValueError("Stale mouth tracks for this video")
-    duration, fps = probe_video(args.video)
-    voice, mix = decode_audio(args.voice), decode_audio(args.video)
-    report = audit(
-        data,
-        voice,
-        fps,
-        round(duration * fps),
-        args.low,
-        args.high,
-        args.pause,
-        args.tolerance,
-        require_expression=args.require_expression,
+    cli.add_argument(
+        "--delivery",
+        action="store_true",
+        help="Require measured tracks, expression and full visibility coverage",
     )
-    report["inputs"] = inputs
-    report["audio"] = check_waveform(voice, mix, 1 / fps)
-    report["line_audio"] = check_lines(data["cues"], voice, mix, fps)
-    if any(row["status"] != "pass" for row in report["line_audio"]):
-        report["status"] = "review"
-    if abs(len(mix) / RATE - duration) > 1 / fps:
-        report["audio"]["status"] = "fail"
-        report["audio"]["issues"].append("Audio and video duration mismatch")
-    if report["audio"]["status"] != "pass":
-        report["status"] = "review"
+    args = cli.parse_args()
+    report = verify(
+        args.video,
+        args.voice,
+        args.manifest,
+        low=args.low,
+        high=args.high,
+        pause=args.pause,
+        tolerance=args.tolerance,
+        require_expression=args.require_expression,
+        delivery=args.delivery,
+    )
     with args.output.open("x", encoding="utf-8") as out:
         json.dump(report, out, ensure_ascii=False, indent=2)
     print(

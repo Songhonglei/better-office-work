@@ -149,3 +149,59 @@ def test_end_rounding_is_explicit_and_never_adds_coverage():
         review.duration_audit([segment], 2.95)
     with pytest.raises(ValueError):
         review.duration_audit([{**segment, "start": 3.001}], 3)
+
+
+def test_delivery_requires_current_inputs_and_matching_roles(monkeypatch):
+    from scripts import verify_dialogue_rhythm as rhythm
+
+    pts = np.arange(90) / 30
+    cfg = {
+        "dry_sha256": "dry",
+        "dialogue_takes": [{"role": "A", "start": 3, "end": 72}],
+    }
+    with pytest.raises(ValueError, match="--voice"):
+        review.dialogue_review(None, cfg, pts, None, None)
+    result = {
+        "frames": 90,
+        "fps": 30,
+        "inputs": {"voice": {"sha256": "dry"}},
+        "cues": [
+            {"start": 3, "end": 35, "role": "A", "kind": "visible"},
+            {"start": 35, "end": 72, "role": "A", "kind": "occluded"},
+        ],
+    }
+
+    def verify(*args, delivery):
+        assert delivery
+        return result
+
+    monkeypatch.setattr(rhythm, "verify", verify)
+    assert review.dialogue_review(None, cfg, pts, "voice", "manifest") == result
+    with pytest.raises(ValueError, match="Variable frame"):
+        review.dialogue_review(None, cfg, pts + 0.01, "voice", "manifest")
+    with pytest.raises(ValueError, match="stem"):
+        review.dialogue_review(
+            None, dict(cfg, dry_sha256="old"), pts, "voice", "manifest"
+        )
+    result["cues"][1]["role"] = "B"
+    with pytest.raises(ValueError, match="reassigned"):
+        review.dialogue_review(None, cfg, pts, "voice", "manifest")
+
+
+@pytest.mark.parametrize("name", ["N", "旁白"])
+def test_narrator_takes_accept_both_standard_and_external_role_ids(monkeypatch, name):
+    from scripts import verify_dialogue_rhythm as rhythm
+
+    take = {"role": name, "start": 0, "end": 30}
+    result = {
+        "frames": 30,
+        "fps": 30,
+        "inputs": {"voice": {"sha256": "voice"}},
+        "cues": [{**take, "kind": "narration"}],
+    }
+    monkeypatch.setattr(rhythm, "verify", lambda *a, **kw: result)
+    cfg = {"dialogue_takes": [take]}
+    assert (
+        review.dialogue_review(None, cfg, np.arange(30) / 30, "voice", "manifest")
+        == result
+    )

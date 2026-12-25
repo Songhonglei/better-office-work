@@ -1,4 +1,4 @@
-"""Timing regressions for the optional illustrated-dialogue checker."""
+"""Timing regressions for the illustrated-dialogue checker."""
 
 import unittest
 
@@ -190,3 +190,143 @@ class RhythmTests(unittest.TestCase):
             self.cue["expression"] = {"delivery": "normal", **bad}
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 self.check()
+
+
+class BoundaryTests(unittest.TestCase):
+    def setUp(self):
+        self.fps = 28
+        self.n = 112
+        self.voice = np.zeros(RATE * 4)
+        self.track = [0.0] * self.n
+        self.data = {
+            "fps": 28,
+            "source": "measured",
+            "tracks": {"A": self.track},
+            "visibility": [{"start": 0, "end": self.n, "roles": ["A"]}],
+            "cues": [
+                {
+                    "start": 26,
+                    "end": 44,
+                    "role": "A",
+                    "kind": "visible",
+                    "expression": {"delivery": "normal"},
+                }
+            ],
+        }
+        self.speech(26, 44)
+        self.track[26:44] = [
+            0.22,
+            0.38,
+            0.5,
+            0.4,
+            0.3,
+            0.2,
+            0.1,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.2,
+            0.3,
+            0.41,
+            0.5,
+            0.39,
+            0.22,
+        ]
+
+    def speech(self, a, b):
+        self.voice[round(a * RATE / 28) : round(b * RATE / 28)] = 0.1
+
+    def check(self):
+        return audit(self.data, self.voice, 28, self.n, delivery=True)
+
+    def test_look_outside_both_edges_even_when_peak_count_is_correct(self):
+        self.assertEqual(self.check()["status"], "clear")
+        self.track[23:26] = [0.2] * 3
+        self.track[44:47] = [0.22] * 3
+        row = self.check()["groups"][0]
+        self.assertEqual(row["flags"], ["early_open", "late_close"])
+        edge = row["edges"][0]
+        self.assertEqual(edge["movement"], [23, 47])
+        self.assertEqual(edge["delta_frames"], [-3, 3])
+        self.assertEqual(edge["delta_ms"], [-107.14, 107.14])
+        self.track[23] = self.track[46] = 0.0
+        self.assertEqual(self.check()["status"], "clear")
+
+    def test_late_and_early_by_three_frames(self):
+        self.track[26:29] = self.track[41:44] = [0.0] * 3
+        self.assertEqual(
+            self.check()["groups"][0]["edges"][0]["flags"], ["late_open", "early_close"]
+        )
+
+    def test_missing_close_inside_short_pause_without_altering_rhythm_count(self):
+        self.voice[round(32 * RATE / 28) : round(38 * RATE / 28)] = 0
+        self.track[32:38] = [0.24] * 6
+        r = self.check()
+        self.assertEqual(len(r["groups"]), 1)
+        left, right = r["groups"][0]["edges"]
+        self.assertIn("late_close", left["flags"])
+        self.assertIn("early_open", right["flags"])
+
+    def test_silent_listener_and_missing_padding_are_not_a_pass(self):
+        self.data["visibility"][0]["roles"].append("listener")
+        self.assertIn(
+            "missing_visible_track", {i["code"] for i in self.check()["findings"]}
+        )
+        self.data["tracks"]["listener"] = [0.0] * self.n
+        self.data["tracks"]["listener"][30:35] = [0.4] * 5
+        self.track[45] = None
+        self.assertEqual(
+            {i["code"] for i in self.check()["findings"]},
+            {"missing_visible_track", "listener_motion"},
+        )
+
+    def test_delivery_blocks_drive_missing_inventory_and_omitted_short_voice(self):
+        self.data["source"] = "drive"
+        self.data.pop("visibility")
+        self.speech(90, 93)
+        self.assertEqual(
+            {i["code"] for i in self.check()["findings"]},
+            {"unmeasured_delivery", "missing_visibility", "unmapped_audio"},
+        )
+
+    def test_offscreen_needs_reason_and_narration_still_checks_faces(self):
+        cue = self.data["cues"][0]
+        cue.update(kind="offscreen", role="B")
+        self.assertIn(
+            "missing_skip_reason", {i["code"] for i in self.check()["findings"]}
+        )
+        cue["reason"] = "背身"
+        self.assertEqual(self.check()["status"], "review")
+        self.track[:] = [0.0] * self.n
+        self.assertEqual(self.check()["status"], "not_applicable")
+
+    def test_breath_and_three_phrases_must_each_have_their_own_release(self):
+        self.data["cues"][0].update(
+            start=0, end=112, expression={"delivery": "normal", "breaths": [[4, 10]]}
+        )
+        for a, b in [(4, 10), (64, 74), (87, 98)]:
+            self.speech(a, b)
+            self.track[a:b] = [0.17] + [0.27 if a == 4 else 0.5] * (b - a - 2) + [0.17]
+        r = self.check()
+        self.assertEqual(r["status"], "clear")
+        self.assertEqual(len(r["groups"]), 4)
+        self.track[:] = [0.5] * self.n
+        r = self.check()
+        self.assertEqual(r["status"], "review")
+        self.assertTrue(all("late_close" in g["flags"] for g in r["groups"]))
+
+    def test_visible_speaker_cannot_be_skipped_as_offscreen(self):
+        self.data["cues"][0].update(kind="offscreen", reason="背身")
+        self.track[:] = [0.0] * self.n
+        self.assertIn(
+            "conflicting_visibility", {i["code"] for i in self.check()["findings"]}
+        )
+
+    def test_unassigned_silence_between_takes_is_not_omitted_speech(self):
+        self.speech(50, 63)
+        self.data["cues"].append(
+            {"role": "B", "kind": "offscreen", "reason": "背影", "start": 50, "end": 63}
+        )
+        self.assertEqual(self.check()["status"], "clear")
