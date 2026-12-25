@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import itertools
 
 from lib.illustrated_audio import sha
+from lib.illustrated_detail import check_crops
 from lib.illustrated_jitter import background_shift, hard_jumps, register
 from lib.illustrated_motion import parse_time
 
@@ -397,6 +398,12 @@ def html_report(report):
             + html.escape(json.dumps(report[key], ensure_ascii=False, indent=2))
             + "</pre></details>"
         )
+    for face in report.get("face_crops", []):
+        title = html.escape(face["name"])
+        flags = html.escape(", ".join(face["flags"]) or "人工复看")
+        doc.append(f'<h3>{title} · {face["start"]:.3f}s · {face["scale"]:.2f}× · {flags}</h3>')
+        for file in face["previews"]:
+            doc.append(f'<a href="{file}"><img style="width:auto;max-width:100%" src="{file}"></a>')
     for row in report["events"]:
         doc.append(
             "<h2>" + html.escape(row["name"]) + "</h2>" + html.escape(row["expected"])
@@ -504,6 +511,7 @@ def review(path, out, cfg, times=()):
         panel=rect,
         events=rows,
         coverage=coverage,
+        face_crops=check_crops(path, pts, rect, cfg.get("face_crops", []), out),
         geometry=geometry(cfg.get("geometry", []), pts, end),
         visual_review="pending",
         audio_review="pending",
