@@ -384,6 +384,11 @@ def html_report(report):
         "<h1>成片复核 · " + html.escape(report["file"]) + "</h1>",
         "<p>按动作前、接触、结果依次查看。时间为当前成片显示秒数，帧号从零开始。自动检测只提供线索。</p>",
     ]
+    status = report.get("dialogue_status", "pending")
+    if status == "pending":
+        doc.append("<p>口型待核对。本次只检查画面，不能作为对白验收。</p>")
+    else:
+        doc.append(f'<p>口型检查 {html.escape(status)} · <a href="dialogue-review.json">逐段开口和收口偏差</a> · 仍需带声复看。</p>')
     for label, key in [
         ("近静止区间", "low_motion"),
         ("同景硬抖动（含已标切点）", "hard_jitter"),
@@ -447,11 +452,50 @@ def geometry(samples, pts, end):
     return result
 
 
-def review(path, out, cfg, times=()):
+def dialogue_review(path, cfg, pts, voice, manifest):
+    from scripts.verify_dialogue_rhythm import verify
+
+    if voice is None or manifest is None:
+        raise ValueError("Delivery requires --voice and --manifest for dialogue review")
+    report = verify(path, voice, manifest, delivery=True)
+    if (
+        len(pts) != report["frames"]
+        or np.max(np.abs(pts * report["fps"] - np.arange(len(pts)))) > 0.05
+    ):
+        raise ValueError(
+            "Variable frame timing: provide a verified CFR edition for lip review"
+        )
+    if (
+        cfg.get("dry_sha256", report["inputs"]["voice"]["sha256"])
+        != report["inputs"]["voice"]["sha256"]
+    ):
+        raise ValueError("Wrong voice stem for this edition")
+    # Compare with the render's independent take list, allowing visibility cuts.
+    for take in cfg.get("dialogue_takes", []):
+        a, b = take["start"], take["end"]
+        matches = [c for c in report["cues"] if c["start"] < b and c["end"] > a]
+        if (
+            not matches
+            or any(c["role"] != take["role"] for c in matches)
+            or any(
+                c["kind"] == "narration" and take["role"] not in ("N", "旁白")
+                for c in matches
+            )
+        ):
+            raise ValueError(f"Missing or reassigned voice take at frame {a}")
+    return report
+
+
+def review(path, out, cfg, times=(), *, delivery=False, voice=None, manifest=None):
     pts, end, stream, chapters = probe(path)
     fingerprint = sha(path)
     if cfg.get("video_sha256", fingerprint) != fingerprint:
         raise ValueError("Stale review configuration: video changed")
+    dialogue = None
+    if delivery:
+        dialogue = dialogue_review(path, cfg, pts, voice, manifest)
+        if dialogue["inputs"]["video"]["sha256"] != fingerprint:
+            raise ValueError("Video changed during dialogue review")
     width, height = stream["width"], stream["height"]
     rect = cfg.get("panel", [0, 0, width, height])
     x, y, w, h = rect
@@ -503,7 +547,12 @@ def review(path, out, cfg, times=()):
     rows = event_rows(events, pts, end)
     coverage = duration_audit(cfg.get("segments"), end)
     out.mkdir(parents=True, exist_ok=False)
+    if dialogue:
+        (out / "dialogue-review.json").write_text(
+            json.dumps(dialogue, ensure_ascii=False, indent=2, allow_nan=False)
+        )
     report = dict(
+        dialogue_status=dialogue["status"] if dialogue else "pending",
         file=path.name,
         video_sha256=fingerprint,
         frames=len(pts),
@@ -553,13 +602,38 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--config", type=Path)
     parser.add_argument("--time", action="append", default=[])
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--delivery",
+        action="store_true",
+        help="Run strict dialogue checks with the visual review",
+    )
+    mode.add_argument(
+        "--draft",
+        action="store_true",
+        help="Visual diagnostics only, leaves dialogue pending",
+    )
+    parser.add_argument("--voice", type=Path)
+    parser.add_argument("--manifest", type=Path)
     args = parser.parse_args()
     try:
-        review(
+        cfg = json.loads(args.config.read_text()) if args.config else {}
+        if args.draft and (args.voice or args.manifest):
+            parser.error("--draft cannot ignore supplied dialogue inputs")
+        delivery = not args.draft and bool(
+            args.delivery or args.voice or args.manifest or cfg.get("dialogue_required")
+        )
+        report = review(
             args.video,
             args.out,
-            json.loads(args.config.read_text()) if args.config else {},
+            cfg,
             args.time,
+            delivery=delivery,
+            voice=args.voice,
+            manifest=args.manifest,
         )
+        print("dialogue", report["dialogue_status"])
+        if report["dialogue_status"] == "review":
+            raise SystemExit(1)
     except (ValueError, KeyError, OSError, sp.CalledProcessError) as exc:
         parser.error(str(exc))

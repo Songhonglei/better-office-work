@@ -5,11 +5,14 @@
 ```bash
 PY="$HOME/.local/share/illustrated-film/venv/bin/python"
 REVIEW="$PWD/better-open-montage/scripts/illustrated_review.py"
-"$PY" "$REVIEW" "$REV/film.mp4" --config "$REV/visual_review.json" --out "$PROOF"
-"$PY" "$REVIEW" "$EDIT" --config "$EVENTS" --time 02:12 --time 02:22 --out "$OTHER_PROOF"
+"$PY" "$REVIEW" "$REV/film.mp4" --config "$REV/visual_review.json" --delivery \
+  --voice "$REV/dry.wav" --manifest "$REV/mouth-tracks.json" --out "$PROOF"
+"$PY" "$REVIEW" "$EDIT" --draft --config "$EVENTS" --time 02:12 --time 02:22 --out "$OTHER_PROOF"
 ```
 
-第一行命令用于标准渲染成片，逐镜导出首中末帧供复核。第二行用于外部或变速成片。仅有 MP4 时可省略 --config，默认检查全帧。时间从解码画面的首帧算起，帧号从 0 起。非零画音起点先换算到同一时基。不要把旧版快照交给新版视频。若只有旧时间码，必须先核对是否保留所有帧，再按帧号映射或使用剪辑表。
+第一条复核命令用于交付，先按[口型清单](dialogue-rhythm.md)填好录音和可见嘴部。新渲染的配置默认联查口型，核对视频、干声和原始角色。外部剪辑用新版配置、干声及清单，显式加 `--delivery`。生成 `dialogue-review.json` 和 `review.json`，检查首页的口型状态。发现问题返回 1，缺输入或版本错配返回 2。任何非零结果均需处理。`clear` 仅表示实测未触发异常，`not_applicable` 须逐条确认确无可见对白，均需带声复看。
+
+第二条命令仅用于画面诊断，`dialogue_status` 为 `pending`，不能作为口型交付凭证。仅有 MP4 时可省略 --config，默认检查全帧。时间从首帧算起，帧号从 0 开始。口型联查适用恒定帧率、画音同零点的成片。变帧率版按实际显示时间另做逐段复核，勿用平均帧率套算。重剪、换声或提速后重建时间线和实测轨。
 
 ## 画面稳定性
 

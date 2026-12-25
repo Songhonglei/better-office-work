@@ -189,3 +189,32 @@ def test_scene_local_cues_reject_time_outside_scene():
     assert audio.cue_time(scene, dict(cue=1, after=True)) == 0.5
     with pytest.raises(ValueError):
         audio.cue_time(scene, dict(cue=1, offset=-1))
+
+
+def test_dialogue_inventory_uses_whole_take_with_pause_not_caption_bounds(
+    tmp_path, monkeypatch
+):
+    import numpy as np
+
+    source = tmp_path / "take"
+    source.mkdir()
+    for f in audio.FILES.values():
+        (source / f).write_bytes(b"fixture")
+    monkeypatch.setattr(audio, "get_take", lambda *a: source)
+    monkeypatch.setattr(audio, "scene_request", lambda *a: {})
+    monkeypatch.setattr(
+        audio,
+        "prepare",
+        lambda folder, line: (
+            np.zeros(10 * audio.TICK, dtype="f"),
+            [(line["text"], audio.TICK, 7 * audio.TICK)],
+        ),
+    )
+    lines = [{"role": r, "text": r, "pause": 0.2} for r in ("N", "A")]
+    plan = {"scenes": [{"before": 0.1, "lines": lines}], "tail": 0}
+    inventory = []
+    audio.timeline(plan, tmp_path, tmp_path, dialogue=inventory)
+    assert inventory == [
+        {"role": "N", "text": "N", "start": 3, "end": 13},
+        {"role": "A", "text": "A", "start": 19, "end": 29},
+    ]

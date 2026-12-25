@@ -323,7 +323,7 @@ def srt_time(seconds):
     return f"{n // 3600000:02}:{n // 60000 % 60:02}:{n // 1000 % 60:02},{n % 1000:03}"
 
 
-def timeline(plan, cache, dest):
+def timeline(plan, cache, dest, *, dialogue=None):
     chunks, scenes, cues, takes = [], [], [], []
     clock = 0
 
@@ -365,6 +365,17 @@ def timeline(plan, cache, dest):
                         text=text,
                         first=math.ceil((a - start) / TICK),
                         last=math.ceil((b - start) / TICK),
+                    )
+                )
+            if dialogue is not None:
+                # Record takes, not caption fragments. Preserve the measured silence
+                # within each take and round shared boundaries identically.
+                dialogue.append(
+                    dict(
+                        start=round(clock / TICK),
+                        end=round((clock + len(audio)) / TICK),
+                        role=line["role"],
+                        text=line["text"],
                     )
                 )
             append(audio)
