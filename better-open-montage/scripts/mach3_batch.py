@@ -21,7 +21,7 @@ from scripts.narration_revision import atomic_json, digest, project_root, read
 from scripts.verify_media_sync import probe_video
 from tools.video.mach3_metal_video import MacH3MetalVideo
 
-FIELDS = {"prompt", "duration", "resolution", "aspect_ratio", "width", "height", "mode", "seed"}
+FIELDS = {"reference_image_path", "operation", "steps", "prompt", "duration", "resolution", "aspect_ratio", "width", "height", "mode", "seed"}
 SAFE_ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\Z")
 
 
@@ -49,8 +49,7 @@ class Batch:
                 raise ValueError("Another command is updating this batch") from exc
             yield
 
-    @staticmethod
-    def _request(values):
+    def _request(self, values):
         if set(values) - FIELDS:
             raise ValueError(f"Unsupported MacH3 request fields: {sorted(set(values) - FIELDS)}")
         if not isinstance(values.get("prompt"), str) or not values["prompt"].strip():
@@ -58,21 +57,30 @@ class Batch:
         request = {"duration": 5, "seed": 42, **values}
         if type(request["seed"]) is not int or not 0 <= request["seed"] < 2**63:
             raise ValueError("MacH3 seed must be a nonnegative integer below 2**63")
+        if request.get("reference_image_path"):
+            path = project_path(self.project, request["reference_image_path"])
+            request.update(reference_image_path=str(path), reference_sha256=digest(path))
+            request.setdefault("operation", "image_to_video")
         MacH3MetalVideo.build_workflow(request)
         return request
+
+    def validate_plan(self, plan):
+        """Validate and fingerprint without reserving files or contacting ComfyUI."""
+        shots = {}
+        for entry in plan["shots"]:
+            shot_id = self._id(entry["id"])
+            if shot_id in shots:
+                raise ValueError(f"Duplicate shot ID: {shot_id}")
+            shots[shot_id] = {"request": self._request(entry["request"]), "attempts": []}
+        if not shots:
+            raise ValueError("Add at least one shot to the batch")
+        return shots
 
     def initialize(self, plan):
         with self._locked():
             if self.state.exists():
                 raise ValueError("Batch already exists. Use status to continue it.")
-            shots = {}
-            for entry in plan["shots"]:
-                shot_id = self._id(entry["id"])
-                if shot_id in shots:
-                    raise ValueError(f"Duplicate shot ID: {shot_id}")
-                shots[shot_id] = {"request": self._request(entry["request"]), "attempts": []}
-            if not shots:
-                raise ValueError("Add at least one shot to the batch")
+            shots = self.validate_plan(plan)
             model = {"version": 1, "batch_id": self.batch_id, "shots": shots}
             atomic_json(self.state, model)
             return self._summary(model)
@@ -164,7 +172,9 @@ class Batch:
             if not existing.get("prompt_id"):
                 raise ValueError("The adopted job record must have a saved prompt ID")
             workflow = MacH3MetalVideo.build_workflow(shot["request"])
-            for node in ("1", "2", "3", "4"):
+            if set(existing["workflow"]) != set(workflow):
+                raise ValueError("Adopted graph differs from the planned shot")
+            for node in workflow:
                 expected = workflow[node]
                 actual = existing["workflow"][node]
                 if (expected["class_type"] != actual["class_type"] or
@@ -222,7 +232,12 @@ class Batch:
                         raise ValueError("Retry requires a confirmed execution failure or an explicitly rejected collected take")
                     request = {**current["request"], "seed": (current["request"]["seed"] + 1) % 2**63,
                                **(adjustments or {})}
-                    self._submit(model, name, shot, self._request(request), queue)
+                    pinned = request.pop("reference_sha256", None)
+                    request = self._request(request)
+                    if (pinned and "reference_image_path" not in (adjustments or {})
+                            and request.get("reference_sha256") != pinned):
+                        raise ValueError("First frame changed. Explicitly select its replacement before retry")
+                    self._submit(model, name, shot, request, queue)
             return self._summary(model)
 
     def _summary(self, model):

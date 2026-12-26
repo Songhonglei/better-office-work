@@ -304,6 +304,7 @@ class VideoSelector(BaseTool):
             "job_action": {"type": "string", "enum": ["run", "submit", "status", "resume"], "description": "MacH3 job lifecycle; defaults to run."},
             "queue_when_busy": {"type": "boolean", "description": "Explicitly enqueue MacH3 behind current ComfyUI work."},
             "resume_prompt_id": {"type": "string", "description": "Resume an existing ComfyUI task without resubmitting."},
+            "steps": {"type": "integer", "minimum": 2, "maximum": 100, "description": "Optional MacH3 Metal sampling steps."},
             "width": {"type": "integer", "description": "Optional explicit local workflow width."},
             "height": {"type": "integer", "description": "Optional explicit local workflow height."},
             "audio": {"type": "boolean", "description": "Wan3 native audio toggle; independent TTS may require false."},

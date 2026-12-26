@@ -185,7 +185,7 @@ Atelier 可用 `narration_revision.py props --project <project> --plan <plan.jso
 
 | 选择 | 精确工具名 | 当前接入范围 | 调用与计时 |
 |---|---|---|---|
-| 本地 MacH3 Metal | `mach3_metal_video` | MiniMax-H3 / h3.c，T2V，base8步或turbo6步，原生音频 | 已配置 ComfyUI 的 H3c 节点；0.25至15秒、24fps、17帧网格，必须实测返回长度 |
+| 本地 MacH3 Metal | `mach3_metal_video` | MiniMax-H3 / h3.c，T2V 与首帧 I2V，默认 base 8 步或 turbo 6 步，原生音频 | 已配置 ComfyUI 的 H3c 节点；0.25至15秒、24fps、17帧网格，必须实测返回长度 |
 | Token Plan Wan3 | `token_plan_wan3_video` | `wan3.0-video` 文生视频，多镜头 | 保留已有套餐客户端；2至30整数秒、480P/720P/1080P，异步任务需继续查询和下载 |
 
 本地模型与权重保留在原安装位置，不导入本仓库。依赖为 requirements.txt、
@@ -211,7 +211,7 @@ registry.get('video_selector').execute({
 ```
 
 Turbo分支需要本机已安装Turbo LoRA，不自动下载。
-MacH3当前适配器只暴露文生视频，底层支持的首尾帧、参考及续拍尚未作为该入口开放。
+MacH3 首帧图生视频使用 `operation="image_to_video"` 和 `reference_image_path`，传本地单张 PNG、JPEG 或 WebP。支持 `steps`（整数 2 至 100）。先查服务的 `image_to_video` 能力，首帧仅上传至配置的 ComfyUI。尾帧、多参考及续拍仍走专门工作流。
 需要角色一致性时，可用已安装节点的原生工作流验证参考图或续拍，再决定是否批量生成。
 
 Wan3的 `status` / `download` 操作直接调用 `registry.get('token_plan_wan3_video')`，
@@ -349,6 +349,8 @@ python scripts/documentary.py render --project "$PROJECT" --plan "$FRAME_PLAN" -
 SRT、镜头和最终视频使用同一套整帧边界。镜头片段按素材字节、裁切、解码区间、视觉规格和烧录字幕缓存。最终只混入一次 AAC 音频，并核查视频帧数、音轨时长及输入哈希。导出旁附 `master.timeline.json`，记录帧区间、缓存命中和成片哈希。对片头、字幕切换、镜头交界和最后一秒抽帧复查。
 
 ### MacH3 批次与成片验收
+
+首帧批次可在 request 内加 `operation`、工程内的 `reference_image_path`、宽高和步数，初始化时锁定图片摘要。见[分辨率试镜及首帧示例](../../skills/illustrated-film/references/production.md)与[逐镜跟踪及口型](../../skills/illustrated-film/references/face-performance.md)。
 
 批次计划用 `{"shots":[{"id":"hall","request":{"prompt":"...","duration":3.25,"mode":"turbo","seed":42}}]}`。逐镜头记录执行状态、实际视频时长和审核意见。能从服务拿到开始时间时报告排队时长。
 

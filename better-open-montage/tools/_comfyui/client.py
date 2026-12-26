@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import mimetypes
 import os
 import random
 import time
@@ -567,7 +568,7 @@ class ComfyUIClient:
         with open(local_path, "rb") as f:
             resp = requests.post(
                 f"{self.server_url}/upload/image",
-                files={"image": (name, f, "image/png")},
+                files={"image": (name, f, mimetypes.guess_type(name)[0] or "image/png")},
                 timeout=30,
             )
         resp.raise_for_status()
