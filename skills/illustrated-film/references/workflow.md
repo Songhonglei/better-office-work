@@ -20,6 +20,8 @@ P="$M/projects/episode-01"
 01 L 快走，天一黑就迟了。
 ```
 
+含图生视频时，先读[模型分工与原生分辨率试镜](production.md)。已有连续视频镜头用[人脸跟踪、口型驱动和局部增强](face-performance.md)处理。下文的标准渲染示例用于原画运镜。
+
 ## 只编辑数据
 
 `edit/plan.json` 的 `title` 为片名，`font` 指向中文字体文件，`score` 控制本地生成的轻音乐，`tail` 是尾留白秒数，默认 2.5。`voices` 保留初始化的 N 旁白、L 女声、Z 男角色，可扩展。每个角色有 `voice/rate/pitch/instruction`，可补 `reason`。

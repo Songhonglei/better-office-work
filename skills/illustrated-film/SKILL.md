@@ -1,18 +1,20 @@
 ---
 name: illustrated-film
-description: 将已审连环画、小人书或故事书制成有声连环画视频，适合“像鲁公女一样”“聂小倩同款”“聊斋连环画”、同声线续作、只改片头片尾、按场景重剪、人物局部聚焦、构图保护、同图跨场衔接、检查和修复画面硬抖动、突然缩放、窗格晃动与同图叠化重影。可按要求启用多角色配音、多人配音，让旁白和不同人物的声音容易辨认。可检查并修复裁切放大后持续模糊的人脸、听者误开口、人物提前出场和配音错位、可见人物口型节奏、停顿和开口幅度，按角色相对音量、情绪与重音调整口型，按实际时间复核提速成片、动作与音效、人物比例、近静止和重复镜头。用 better-open-montage 渲染并验收，按需交给 video-multi-release 做封面。
+description: "把已审连环画制作成有声视频，支持同声线续作、多角色与情绪配音、MacH3 首帧图生视频和分辨率试镜、人脸跟踪与口型驱动、运镜修复、口型与同步验收。"
 metadata:
-  version: "1.10.0"
+  version: "1.12.0"
 ---
 
 # 有声连环画
 
 1. 找到本 Skill 的真实目录，向上两级定位 better-office-work 仓库。读取 [操作与数据示例](references/workflow.md)。用同一检出的 `better-open-montage`，按其 `AGENTS.md`、`docs/local-workflow.md` 与 cinematic 的研究、方案、费用、分镜及验收流程工作，采用 `extensions.custom_scripts`。独立 CLI 不会自动写入导演工作台的阶段状态。
 2. 先复用已有项目。只有故事时，用 `lianhuanhua-book` 制作并审核。已有书时，确认书名、版次、页数、关键情节和改编声明，导出已审包。已有 `plan.json` 时从该工作目录续做。已有成片只要封面时，直接交给 `video-multi-release`。
+   - 先分清原画运镜、图生动作和已有成片复核。含生成动作或指定生成占比时，按[工程分工与分辨率试镜](references/production.md)选择流程，先试关键镜头，再按镜头选档。
 3. 选配音模式。用户明确说“多角色配音”“多人配音”“不同人物的声音要能区分”等时，按[多角色配音](references/multi-voice.md)执行，新建项目用 `init --multi-voice`。旁白和男女角色分别选声。需要同一角色在对峙、亲密、事后余韵中改变演法时，按[分场表演](references/scene-performance.md)配置 `performances`，并在场或单句指定 `performance`。普通配音、故事里有多人或明确说“不要多人配音”都不触发多角色模式。默认新项目男旁白和男角色沿用《鲁公女》男旁白、牛郎同款 `longanlufeng`。续作保留已有模式和选声，用户本次明确要求的调整优先。
 4. 新项目用 `illustrated_film.py init` 起稿，可直接读旧旁白文本。逐场改 `plan.json`，沿用通用程序。开头让人听见一件反常的事，关键处留动作和反应，收尾从一个具体的选择谈人情。按 [剪辑与构图经验](references/story.md) 核对。时长随叙事调整。
 5. 用 `speech` 离线预检。首次试音含开头、转折、结尾。仅在云端语音调用已获授权时用 `--online`。听查识别差异，尤其是人名和否定词。改一处只补相应录音。
-6. 分镜先标全景、说话人特写、反应和回景。查看原图，为容易被裁掉的脸、手和道具填写 `keep_in_frame`。用 `render --revision` 保存新版，默认把同页叠化转为连续运镜，保留每个特写。按[抖动检查与修复](../../better-open-montage/skills/core/illustrated-motion.md)复核 `motion.json` 和 `motion-frames/` 的取景对照图，确认说话人的脸、动作及停留时间。仅同版标准 30 fps 快照可用 motion-check 和 motion-fix 另存，适用于同图重影、跳位及主体越界。用户反馈硬抖、回弹、突然变焦或背景晃动时，先按[硬抖动检查与局部修复](references/hard-jitter.md)核对成片时间和整段运镜。
+6. 分镜先标全景、说话人特写、反应和回景。查看原图，为容易被裁掉的脸、手和道具填写 `keep_in_frame`。原画运镜用 `render --revision` 保存新版，默认把同页叠化转为连续运镜，保留每个特写。生成视频按项目原剪辑另存，保留镜头来源。按[抖动检查与修复](../../better-open-montage/skills/core/illustrated-motion.md)复核 `motion.json` 和 `motion-frames/` 的取景对照图，确认说话人的脸、动作及停留时间。仅同版标准 30 fps 快照可用 motion-check 和 motion-fix 另存，适用于同图重影、跳位及主体越界。用户反馈硬抖、回弹、突然变焦或背景晃动时，先按[硬抖动检查与局部修复](references/hard-jitter.md)核对成片时间和整段运镜。
+   - 首帧图生视频优先用项目已选的本地 MacH3 批次入口。含可见对白的连续视频镜头按[人脸跟踪、口型驱动和局部增强](references/face-performance.md)先看跟踪图，再按定稿干声逐镜输出并复测。
    - 裁切人脸、放大特写或反馈脸糊时，按[原尺寸人脸检查及局部修复](references/face-detail.md)标注实际取景像素，检查整段持续模糊与瞬间失焦，按需另存修复并复测。
 7. 每版成片都做[对白口型与配音检查](references/dialogue-rhythm.md)。按最终取景登记整片可见嘴部，包括旁白、静默和听者。按实际干声逐句核对发声人、开口、换气、停顿、收口、切镜和人物出场。预检启用 `--require-expression`，按同角色音量、情绪、重音和侧脸可见性设计张合和下颌运动。用导出画面重测。看不到、听不到或缺轨的部分单列，禁止用字幕、驱动数据或技术验收代替口型复核。
 8. 按[成片动作与时间复核](references/delivery-review.md)读取 visual_review.json。最终运行 `illustrated_review.py --delivery`，同时提供成片、干声和实测口型清单。缺证据、未通过或只查画面时保留待复核状态，定位返修后另存复测。外部剪辑、提速版、可变帧率或自定义画幅直接用 illustrated_review.py 读取实际显示时间。必查 hard_jitter 和切点两侧。窗格等静物单独标 static_background。变速、重剪后重新核对，逐项记录人工判定。
