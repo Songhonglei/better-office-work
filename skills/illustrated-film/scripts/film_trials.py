@@ -1,7 +1,8 @@
-"""Offline MacH3 shot and batch variants for illustrated-film."""
+"""Offline shot variants, dialogue auditions and request checks for illustrated-film."""
 
 import argparse
 import copy
+import subprocess
 import sys
 from pathlib import Path
 
@@ -80,6 +81,68 @@ def batch(args):
     print(f"{len(rows)} validated requests. No jobs submitted.")
 
 
+def lines(plan):
+    for i, scene in enumerate(plan["scenes"], 1):
+        for j, line in enumerate(scene["lines"], 1):
+            yield f"{i}.{j}", scene, line
+
+
+def listen(args):
+    plan = audio.load(args.work / "plan.json")
+    items = {k: (scene, line) for k, scene, line in lines(plan)}
+    if len(set(args.line)) != len(args.line):
+        raise ValueError("Repeated scene.line")
+    samples, notes = [], []
+    for key in args.line:
+        if key not in items:
+            raise ValueError(f"Unknown scene.line {key} (both start at 1)")
+        scene, line = items[key]
+        request = audio.scene_request(plan, scene, line)
+        folder = audio.get_take(args.work / "speech", request, online=False)
+        original = audio.pcm(folder / "voice.wav")
+        edited, _ = audio.prepare(folder, line)
+        samples.append((key, original, edited))
+        notes.append(dict(line=key, role=line["role"], request=folder.name,
+                          input=request["input"], original_s=len(original) / audio.RATE,
+                          prepared_s=len(edited) / audio.RATE, listening="pending"))
+    args.out.mkdir(parents=True, exist_ok=False)
+    for key, original, edited in samples:
+        audio.write_wav(args.out / f"{key}-source.wav", original)
+        audio.write_wav(args.out / f"{key}-prepared.wav", edited)
+    audio.save(args.out / "listening.json", notes)
+    print(f"{len(samples)} pairs, standard preprocessing only. Listening pending.")
+
+
+def audit(args):
+    root = args.revision.resolve()
+    plan = audio.load(root / "plan.json")
+    takes = audio.load(root / "artifacts/production-narration.json")["takes"]
+    planned = list(lines(plan))
+    if not planned or len(planned) != len(takes):
+        raise ValueError(f"Plan lines={len(planned)}, recorded takes={len(takes)}. Check order first.")
+    errors = 0
+    for (key, scene, line), take in zip(planned, takes):
+        path = (root / take["request"]).resolve()
+        if not path.is_relative_to(root) or path.name != "request.json":
+            raise ValueError(f"Invalid local request path at {key}")
+        expected = audio.scene_request(plan, scene, line)
+        actual = audio.load(path)
+        if expected == actual and line["role"] == take["role"]:
+            continue
+        errors += 1
+        left, right = expected["input"], actual["input"]
+        fields = sorted(k for k in left.keys() | right.keys()
+                        if k not in left or k not in right or left[k] != right[k])
+        if expected.get("model") != actual.get("model"):
+            fields.append("model")
+        if line["role"] != take["role"]:
+            fields.append("role")
+        print(key, line["role"], ",".join(fields) or "request",
+              audio.digest(expected), "->", audio.digest(actual))
+    print(f"{len(takes)} requests, {errors} differences. No audio or listening verdict.")
+    return 1 if errors else 0
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(required=True)
@@ -94,10 +157,18 @@ def main():
     b.add_argument("--size", action="append", required=True, metavar="WxH")
     b.add_argument("--out", type=Path, required=True)
     b.set_defaults(run=batch)
+    a = sub.add_parser("listen", help="compare selected cached takes with standard processing")
+    a.add_argument("--work", type=Path, required=True)
+    a.add_argument("--line", action="append", required=True, metavar="SCENE.LINE")
+    a.add_argument("--out", type=Path, required=True)
+    a.set_defaults(run=listen)
+    c = sub.add_parser("audit", help="compare revision plan and recorded speech requests in order")
+    c.add_argument("--revision", type=Path, required=True)
+    c.set_defaults(run=audit)
     args = cli.parse_args()
     try:
         return args.run(args)
-    except (OSError, KeyError, ValueError, TypeError, AttributeError) as exc:
+    except (OSError, KeyError, ValueError, TypeError, AttributeError, subprocess.CalledProcessError) as exc:
         cli.error(str(exc))
 
 
