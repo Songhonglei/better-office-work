@@ -2,22 +2,22 @@
 name: illustrated-film
 description: "把已审连环画制作成有声视频，支持同声线续作、多角色与情绪配音、MacH3 首帧图生视频和分辨率试镜、人脸跟踪与口型驱动、运镜修复、口型与同步验收。"
 metadata:
-  version: "1.12.0"
+  version: "1.12.2"
 ---
 
 # 有声连环画
 
-1. 找到本 Skill 的真实目录，向上两级定位 better-office-work 仓库。读取 [操作与数据示例](references/workflow.md)。用同一检出的 `better-open-montage`，按其 `AGENTS.md`、`docs/local-workflow.md` 与 cinematic 的研究、方案、费用、分镜及验收流程工作，采用 `extensions.custom_scripts`。独立 CLI 不会自动写入导演工作台的阶段状态。
+1. 找到本 Skill 的真实目录，向上两级定位 better-office-work 仓库。按当前阶段查[操作与数据示例](references/workflow.md)。用同一检出的 `better-open-montage`，按其 `AGENTS.md`、`docs/local-workflow.md` 对应章节与 cinematic 的研究、方案、费用、分镜及验收流程工作，采用 `extensions.custom_scripts`。独立 CLI 不会自动写入导演工作台的阶段状态。
 2. 先复用已有项目。只有故事时，用 `lianhuanhua-book` 制作并审核。已有书时，确认书名、版次、页数、关键情节和改编声明，导出已审包。已有 `plan.json` 时从该工作目录续做。已有成片只要封面时，直接交给 `video-multi-release`。
    - 先分清原画运镜、图生动作和已有成片复核。含生成动作或指定生成占比时，按[工程分工与分辨率试镜](references/production.md)选择流程，先试关键镜头，再按镜头选档。
-3. 选配音模式。用户明确说“多角色配音”“多人配音”“不同人物的声音要能区分”等时，按[多角色配音](references/multi-voice.md)执行，新建项目用 `init --multi-voice`。旁白和男女角色分别选声。需要同一角色在对峙、亲密、事后余韵中改变演法时，按[分场表演](references/scene-performance.md)配置 `performances`，并在场或单句指定 `performance`。普通配音、故事里有多人或明确说“不要多人配音”都不触发多角色模式。默认新项目男旁白和男角色沿用《鲁公女》男旁白、牛郎同款 `longanlufeng`。续作保留已有模式和选声，用户本次明确要求的调整优先。
+3. 选配音模式。用户明确说“多角色配音”“多人配音”“不同人物的声音要能区分”“按角色分别试听”等时，按[多角色配音](references/multi-voice.md)执行，新建项目用 `init --multi-voice`。旁白和男女角色分别选声。要求自然口语、年龄变化、情绪转折或同一角色跨场改变演法时，按[分场表演](references/scene-performance.md)配置 `performances`，并在场或单句指定 `performance`。普通配音、故事里有多人或明确说“不要多人配音”都不触发多角色模式。普通模式新项目男旁白和男角色沿用《鲁公女》男旁白、牛郎同款 `longanlufeng`。续作保留已有模式和选声，用户本次明确要求的调整优先。
 4. 新项目用 `illustrated_film.py init` 起稿，可直接读旧旁白文本。逐场改 `plan.json`，沿用通用程序。开头让人听见一件反常的事，关键处留动作和反应，收尾从一个具体的选择谈人情。按 [剪辑与构图经验](references/story.md) 核对。时长随叙事调整。
-5. 用 `speech` 离线预检。首次试音含开头、转折、结尾。仅在云端语音调用已获授权时用 `--online`。听查识别差异，尤其是人名和否定词。改一处只补相应录音。
+5. 用 `speech` 离线预检。仅在云端语音调用已获授权时用 `--online`，按[试音范围](references/workflow.md#试音范围)执行。首次试音含开头、转折、结尾。多角色覆盖所有出声者，重点句连听原音和片速。用户要求先听后配时，按已确认范围继续，未确认前停在样音。听查识别差异，尤其是人名和否定词。改一处只补相应录音。
 6. 分镜先标全景、说话人特写、反应和回景。查看原图，为容易被裁掉的脸、手和道具填写 `keep_in_frame`。原画运镜用 `render --revision` 保存新版，默认把同页叠化转为连续运镜，保留每个特写。生成视频按项目原剪辑另存，保留镜头来源。按[抖动检查与修复](../../better-open-montage/skills/core/illustrated-motion.md)复核 `motion.json` 和 `motion-frames/` 的取景对照图，确认说话人的脸、动作及停留时间。仅同版标准 30 fps 快照可用 motion-check 和 motion-fix 另存，适用于同图重影、跳位及主体越界。用户反馈硬抖、回弹、突然变焦或背景晃动时，先按[硬抖动检查与局部修复](references/hard-jitter.md)核对成片时间和整段运镜。
-   - 首帧图生视频优先用项目已选的本地 MacH3 批次入口。含可见对白的连续视频镜头按[人脸跟踪、口型驱动和局部增强](references/face-performance.md)先看跟踪图，再按定稿干声逐镜输出并复测。
+   - 首帧图生视频优先用项目已选的本地 MacH3 批次入口。连环画视频的可见对白默认用[人脸跟踪、口型驱动和局部增强](references/face-performance.md)中的本地局部唇形方案。先看跟踪图，再按定稿干声逐镜输出并复测。LatentSync 等替代模型单独试镜，测试结果不自动替换默认方案。
    - 裁切人脸、放大特写或反馈脸糊时，按[原尺寸人脸检查及局部修复](references/face-detail.md)标注实际取景像素，检查整段持续模糊与瞬间失焦，按需另存修复并复测。
 7. 每版成片都做[对白口型与配音检查](references/dialogue-rhythm.md)。按最终取景登记整片可见嘴部，包括旁白、静默和听者。按实际干声逐句核对发声人、开口、换气、停顿、收口、切镜和人物出场。预检启用 `--require-expression`，按同角色音量、情绪、重音和侧脸可见性设计张合和下颌运动。用导出画面重测。看不到、听不到或缺轨的部分单列，禁止用字幕、驱动数据或技术验收代替口型复核。
 8. 按[成片动作与时间复核](references/delivery-review.md)读取 visual_review.json。最终运行 `illustrated_review.py --delivery`，同时提供成片、干声和实测口型清单。缺证据、未通过或只查画面时保留待复核状态，定位返修后另存复测。外部剪辑、提速版、可变帧率或自定义画幅直接用 illustrated_review.py 读取实际显示时间。必查 hard_jitter 和切点两侧。窗格等静物单独标 static_background。变速、重剪后重新核对，逐项记录人工判定。
-9. 检查同步报告和逐帧字幕，抽看片头、转折、动作、尾声和章节边界，听人声、换气、音乐及余音。保留旧版。交付 MP4、SRT、验收结果和未完成的复核项。需要封面或发布材料时交出该版整个目录。上传、存草稿、发布各按用户授权范围执行。
+9. 分批配音、跨年龄换声或合并项目时，按[录音请求核对](references/scene-performance.md#录音请求核对)比对定稿与实际录音。检查同步报告和逐帧字幕，抽看片头、转折、动作、尾声和章节边界，听人声、换气、音乐及余音。保留旧版。交付 MP4、SRT、验收结果和未完成的复核项。需要封面或发布材料时交出该版整个目录。上传、存草稿、发布各按用户授权范围执行。
 10. 发布交接前逐版检查原画、动作中间帧、片尾、封面、配音、字幕、文案及历史审核记录。涉及裸露、性暗示较强的亲密动作、血腥暴力或其他可能违反平台规则的内容，在发布配置写 `content_risk: sensitive`。风险待核实写 `uncertain`。两者均只允许本人可见。不能凭文件名「公开版」、用户确认发布原版或其他平台通过就降低风险。只有复核为普通内容才写 `standard`。按 [video-multi-release 的可见范围规则](../video-multi-release/references/release-behavior.md#visibility) 在提交前设置并回读「仅自己可见」，不支持或无法核实就停止，禁止先公开后修改。私密仍可能被审核。
 11. 发布时遵循 [原创声明要求](../video-multi-release/SKILL.md#上传与发布)。符合条件的原创作品，有入口必须勾选并回读。加入合集、换片、换封面或恢复草稿后再次核实。有可用入口却无法确认选中时，暂停该平台提交。逐平台报告原创声明和 AI 标注状态。

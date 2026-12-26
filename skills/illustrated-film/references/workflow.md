@@ -1,12 +1,12 @@
 # 从选稿到成片
 
-安装时保留仓库结构，可将 `skills/illustrated-film` 链接到本机 Skills 目录。下例在仓库根目录运行。需要 Python 3.10+、FFmpeg（含 libx264）、ffprobe 和中文字体。首次创建独立环境并安装 `better-open-montage/requirements-illustrated.txt`，已有环境可直接复用。
+安装时保留仓库结构，可将 `skills/illustrated-film` 链接到本机 Skills 目录。下例在仓库根目录运行，按用户指定目录设置 FILM_PROJECT，续作先核对已有计划与选稿，不重复初始化。需要 Python 3.10+、FFmpeg（含 libx264）、ffprobe 和中文字体。首次创建独立环境并安装 `better-open-montage/requirements-illustrated.txt`，已有环境可直接复用。
 
 ```bash
-PY="$HOME/.local/share/illustrated-film/venv/bin/python"
+PY="${FILM_PYTHON:-$HOME/.local/share/illustrated-film/venv/bin/python}"
 M="$PWD/better-open-montage"
 F="$M/scripts/illustrated_film.py"
-P="$M/projects/episode-01"
+P="${FILM_PROJECT:?}"
 "$PY" skills/lianhuanhua-book/pipeline/export_film.py \
   --book "$BOOK_PROJECT" --slug "$SLUG" --out "$P/edition"
 "$PY" "$F" --work "$P/edit" init --book "$P/edition" --narration "$P/narration.txt"
@@ -20,7 +20,7 @@ P="$M/projects/episode-01"
 01 L 快走，天一黑就迟了。
 ```
 
-含图生视频时，先读[模型分工与原生分辨率试镜](production.md)。已有连续视频镜头用[人脸跟踪、口型驱动和局部增强](face-performance.md)处理。下文的标准渲染示例用于原画运镜。
+含图生视频时，先读[模型分工与原生分辨率试镜](production.md)。已有连续视频镜头用[人脸跟踪、口型驱动和局部增强](face-performance.md)处理。下文的标准渲染示例用于原画运镜。情绪试听和分批录音核对见[分场表演](scene-performance.md)。
 
 ## 只编辑数据
 
@@ -53,12 +53,30 @@ P="$M/projects/episode-01"
 
 有可见对白时，按[对白口型与配音检查](dialogue-rhythm.md)把分场演法、听到的重音和气口写入口型清单。以实际语速定张合次数，以角色相对音量与情绪定峰值幅度。先用驱动轨预检，调整后再从导出视频重测。两次都检查标注覆盖范围。自定义口型渲染需独立执行该检查。
 
+## 试音范围
+
+默认离线预检。仅在用户已授权云端语音调用时，按授权范围使用 `--online`。已配置密钥或套餐不代表已授权。
+
+- 试音可按授权范围选取代表句，进行声线比选、必要的局部补试和同一套餐的 ASR 核词。只提交样句、演绎提示、合成参数和核词所需样音。原书、插图和密钥留在本机。
+- 先做离线预检，复用已核验的录音。若一场中还有非试听台词，按[分场表演](scene-performance.md#原声和片速连听)另存仅含样句的计划。套餐不可用时报告原因，不自动转按量付费或换服务。
+- 用户要求先听后配时，交付样音后等选声确认。全片录音、视频生成和发布仍按各自的授权范围执行。
+
 ## 录音、验收和修订
 
 ```bash
 "$PY" "$F" --work "$P/edit" speech
-# 已有授权才运行下面两行，会调用 Token Plan 语音合成和识别
+```
+
+以下命令会调用千问套餐合成和识别。仅在已获试音授权且需要新录或补录样句时运行。
+
+```bash
+# 每个 --scene 会处理该场全部台词
 "$PY" "$F" --work "$P/edit" speech --online --scene 1
+```
+
+如果只获准试音或用户要先听后配，到此交付样音。仅在已有全片授权且指定的选声确认已完成后继续。已有配音齐全时跳过在线命令。
+
+```bash
 "$PY" "$F" --work "$P/edit" speech --online
 "$PY" "$F" --work "$P/edit" render --revision v1
 ```
