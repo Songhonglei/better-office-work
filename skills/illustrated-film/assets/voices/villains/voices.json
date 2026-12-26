@@ -1,0 +1,106 @@
+{
+  "title": "《席方平》定稿男反派试音",
+  "model": "qwen-audio-3.0-tts-plus",
+  "voices": {
+    "羊某": {
+      "voice": "qwen-audio-3.0-tts-plus-longquexuanyu",
+      "rate": 1.035,
+      "pitch": 0.965,
+      "instruction": "五十多岁男财主，油猾精明，鼻音重，嗓子细中带沙。市井口语，跟狱卒当面抬杠，先急后得意，字有吞吐，别拿腔朗读。用生活里的口气对人说话，只说台词。",
+      "reason": "拿自己没进牢门当挡箭牌。先抢白，再反咬一口。",
+      "catalog": "龙鹊萱羽"
+    },
+    "城隍": {
+      "voice": "qwen-audio-3.0-tts-plus-longchengtaolian",
+      "rate": 1.03,
+      "pitch": 0.92,
+      "instruction": "四五十岁，阴阳怪气的昏官，尖酸刻薄，市井男声，有点沙哑，嘲讽的鼻音，压低声音，别喊，不要戏剧朗诵。只说台词。",
+      "reason": "收了好处，连状纸也懒得多看。",
+      "catalog": "龙澄桃莲"
+    },
+    "郡司": {
+      "voice": "qwen-audio-3.0-tts-plus-longyanhongqin",
+      "rate": 1.06,
+      "pitch": 0.94,
+      "instruction": "不怀好意的男师爷，说话油腔滑调，讥诮，捏着细嗓子阴阳怪气地耳语，尾音轻，口语化。只说台词。",
+      "reason": "把案子推回原处，还觉得自己出了个好主意。",
+      "catalog": "龙焱虹琴"
+    },
+    "冥王": {
+      "voice": "qwen-audio-3.0-tts-plus-longchuanyingyue",
+      "rate": 1.02,
+      "pitch": 0.91,
+      "instruction": "阴险的男冥王，五十多岁，嗓音有沙粒感。像个老江湖，笑里藏刀，懒懒地歪在椅子上，咬字松，话黏着说，走近了才听得清。用生活里的口气对人说话，只说台词。",
+      "reason": "接状时随口应付，逼供时压低嗓子，许诺时又哄起人来。",
+      "catalog": "龙川樱玥"
+    }
+  },
+  "samples": [
+    {
+      "role": "羊某",
+      "style": "抢白反咬",
+      "source": "21-羊某.mp3",
+      "sha256": "d3526f4e3bdf51f6222534c4df44943fc3de9da097a4bb4748795e27473f646f",
+      "text": "胡说！你倒说说，｜我几时进过牢门哪？",
+      "direction": "胡说！抢着出声，带点恼羞成怒，接着装委屈，重读我，进过牢门哪一溜儿说完。",
+      "seed": 524801,
+      "tempo": 1.05,
+      "performance": ""
+    },
+    {
+      "role": "城隍",
+      "style": "拖腔撵人",
+      "source": "04-城隍.mp3",
+      "sha256": "95c0386e5963c65c3b0f612a27649cfddcaaddfed2220031280757960e139e8a",
+      "text": "空口无凭……退堂。",
+      "direction": "你刚收了钱，斜眼冷笑，鼻子里哼出一声。空口无凭四个字拖着懒劲儿，毫不在乎。退堂只对手边人低声说，轻而快。",
+      "seed": 810709,
+      "tempo": 1.055,
+      "performance": ""
+    },
+    {
+      "role": "郡司",
+      "style": "嗤笑推诿",
+      "source": "05-郡司.mp3",
+      "sha256": "9c7d89cffd82e4822fd11e2fd6d94e87861a45760dc1fbdbfa4e45d9488334ca",
+      "text": "这还不简单？｜发回原处复审就是了。",
+      "direction": "先憋不住嗤笑，坏笑着背过脸，贴在下属耳朵边小声说。前半句挖苦，后半句说得又快又轻，一肚子坏水。",
+      "seed": 981512,
+      "tempo": 1.035,
+      "performance": ""
+    },
+    {
+      "role": "冥王",
+      "style": "敷衍",
+      "source": "07-冥王.mp3",
+      "sha256": "9ea3aab88efaf44684b9284d19aab5a9a7a70224625adefafce1249294341fcc",
+      "text": "行啊，把郡司城隍都拘来，｜当面对质嘛。",
+      "direction": "老谋深算的地头蛇，瞧不起底下的人。头两个字哄小孩似的，含混点，接着一口气吩咐过去，末尾轻轻往下压。",
+      "seed": 981514,
+      "tempo": 1.08,
+      "performance": ""
+    },
+    {
+      "role": "冥王",
+      "style": "威吓",
+      "source": "10-冥王.mp3",
+      "sha256": "60afe8e235c5bce300dea33ff6891c1582ae97e3f82a13de0ba52790b52fcb4d",
+      "text": "怎么，还敢告吗？",
+      "direction": "压着嗓子在犯人耳旁冷不丁问一句。轻得吓人，带出一丝讥诮。",
+      "seed": 524790,
+      "tempo": 1.02,
+      "performance": "知道对方怕了，凑近一点，故意逗他。"
+    },
+    {
+      "role": "冥王",
+      "style": "哄骗",
+      "source": "14-冥王.mp3",
+      "sha256": "43518a2ee0f11813c831be74879a067a28b6883ddfbb4a663bb8302e59f0bece",
+      "text": "你爹的冤哪，我早替他伸了。｜这会儿啊，他都投到富贵人家去啦。",
+      "direction": "眯着眼睛，假意跟人交心，骗他赶紧回家。早字带出一丝得意，后面连着说，富贵人家带笑，咬字随便些。",
+      "seed": 524794,
+      "tempo": 1.055,
+      "performance": ""
+    }
+  ]
+}
