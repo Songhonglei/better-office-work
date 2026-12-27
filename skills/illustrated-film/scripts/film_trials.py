@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import film_recordings
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "better-open-montage"))
 from lib import illustrated_audio as audio
 
@@ -116,7 +118,10 @@ def listen(args):
 def audit(args):
     root = args.revision.resolve()
     plan = audio.load(root / "plan.json")
-    takes = audio.load(root / "artifacts/production-narration.json")["takes"]
+    index = film_recordings.narration(root)
+    if not index:
+        raise ValueError("No standard or legacy production-narration.json")
+    takes = audio.load(index)["takes"]
     planned = list(lines(plan))
     if not planned or len(planned) != len(takes):
         raise ValueError(f"Plan lines={len(planned)}, recorded takes={len(takes)}. Check order first.")
@@ -139,7 +144,11 @@ def audit(args):
             fields.append("role")
         print(key, line["role"], ",".join(fields) or "request",
               audio.digest(expected), "->", audio.digest(actual))
-    print(f"{len(takes)} requests, {errors} differences. No audio or listening verdict.")
+    if not errors and any("audio" in take for take in takes):
+        print("Recording integrity:", film_recordings.audit_takes(root,index,takes))
+    else:
+        print("Request comparison only. Audio not checked.")
+    print(f"{len(takes)} requests, {errors} differences. No listening verdict.")
     return 1 if errors else 0
 
 

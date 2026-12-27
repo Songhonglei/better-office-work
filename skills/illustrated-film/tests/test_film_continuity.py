@@ -327,3 +327,26 @@ class Continuity(unittest.TestCase):
             "96:64:1:1",
             code=2,
         )
+
+    def test_restored_track_is_not_an_original(self):
+        self.native()
+        self.wav("restored-voice.wav", 72000)
+        f = self.root / "restored-voice.wav"
+        self.check("--dry", f, "--dry-source", "original", code=2)
+        self.check("--dry", f)
+        doc = read(self.out / "audit.json")
+        self.assertEqual(doc["voice"]["file"], f.name)
+        self.assertEqual(doc["voice"]["source"], "restored")
+        self.assertEqual(doc["voice"]["sha256"], doc["sha256"]["dry.wav"])
+        self.assertTrue(any("Recovered" in text for text in doc["limitations"]))
+
+    def test_track_declarations_and_missing(self):
+        self.native()
+        self.check("--dry-source", "original", code=2)
+        self.check()
+        self.assertEqual(read(self.out / "audit.json")["voice"]["source"], "missing")
+        self.wav("dry.wav", 72000)
+        for source in ("unknown", "original", "processed", "restored"):
+            self.out = self.root / source
+            self.check(*([] if source == "unknown" else ["--dry-source", source]))
+            self.assertEqual(read(self.out / "audit.json")["voice"]["source"], source)

@@ -137,6 +137,7 @@ def check(args):
         "Preview needs --events, --bed and an explicit --curve together",
     )
     t = Timing(args.root, args.rate, args.manifest, args.base)
+    voice = dict(file=None, source="missing", sha256=None)
     for name, path in (
         ("film.mp4", args.media),
         ("film.srt", args.srt),
@@ -155,7 +156,18 @@ def check(args):
                 require(
                     count == round(t.frames * t.rate / t.fps), "Dry length mismatch"
                 )
+                actual = path.resolve(strict=True).name
+                restored = "restored-voice.wav" in {path.name.casefold(), actual.casefold()}
+                source = args.dry_source or ("restored" if restored else "unknown")
+                require(not restored or source == "restored", "Restored voice cannot be relabelled")
+                voice = dict(file=actual, source=source, sha256=t.hashes[name],
+                             basis="declared" if args.dry_source else "filename" if restored else "unspecified")
+                if source == "restored":
+                    t.pending.append("Recovered voice for timing only. Original recording unavailable for this track.")
+                elif source == "unknown":
+                    t.pending.append("Voice provenance unverified. Do not treat this as an original recording.")
                 args.dry = path
+    require(not args.dry_source or args.dry, "--dry-source requires an available audio track")
     if not t.expected.get("film.mp4") and not args.manifest:
         t.pending.append("No original video hash binding. Verify source manually.")
     windows = list(t.windows(args.guard))
@@ -177,6 +189,7 @@ def check(args):
         guard_s=args.guard,
         events=len(clips) if args.events else None,
         curve=args.curve,
+        voice=voice,
         timing="checked",
         human_review="pending",
         limitations=t.pending,
@@ -208,6 +221,8 @@ def main(argv=None):
     p.add_argument("out", type=Path)
     for k in ("media", "srt", "dry", "events", "bed", "manifest", "base"):
         p.add_argument("--" + k, type=Path)
+    p.add_argument("--dry-source", choices=("original", "processed", "restored", "unknown"),
+                   help="Origin of the supplied track. Unspecified tracks are unverified.")
     p.add_argument("--guard", type=float, default=0.1, help="Speech margin in seconds")
     p.add_argument("--rate", type=int, default=48000, help="Editing sample rate")
     p.add_argument(
@@ -221,8 +236,8 @@ def main(argv=None):
         "--frames", required=True, help="Comma-separated increasing frame numbers"
     )
     p.add_argument("--crop", help="width:height:x:y")
-    p.add_argument("--width", type=int, default=380)
-    p.add_argument("--cols", type=int, default=3)
+    p.add_argument("--width", type=int, default=380, help="Tile width 64..1280 px (default 380)")
+    p.add_argument("--cols", type=int, default=3, help="Columns 1..10 (default 3)")
     p.set_defaults(run=layers.frames)
     p = sub.add_parser(
         "compare", help="Check protected compressed streams, packet timing and SRT"
@@ -245,6 +260,7 @@ def main(argv=None):
         KeyError,
         IndexError,
         TypeError,
+        AttributeError,
         ArithmeticError,
         subprocess.CalledProcessError,
     ) as e:
