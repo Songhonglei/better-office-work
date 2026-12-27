@@ -125,25 +125,17 @@ def validate(spec, meta, draft=False):
             require(text(s["goal"]), "State the visible or audible fix for each shot")
 
 
-def scope_key(shots):
-    return signature(
-        [
-            {
-                k: s[k]
-                for k in (
-                    "id",
-                    "frames",
-                    "goal",
-                    "issue",
-                    "models",
-                    "pilot",
-                    "exceptions",
-                    "methods",
-                )
-            }
-            for s in shots
-        ]
-    )
+def scope_key(spec):
+    """Bind approval to the inspected region without freezing later production receipts."""
+    common = ("id", "frames", "goal", "issue", "models", "pilot", "exceptions", "methods")
+    measured = ("native_crop", "has_face", "faces", "dialogue", "speakers")
+    rows = []
+    for shot in spec["shots"]:
+        row = {k: shot[k] for k in common}
+        if shot["pilot"]:
+            row.update({k: shot.get(k) for k in measured})
+        rows.append(row)
+    return signature({"panel": spec["panel"], "shots": rows})
 
 
 def approval(path, scope, before):
@@ -223,7 +215,7 @@ def preflight(args):
         print("blocked", json.dumps(errors, ensure_ascii=False))
         return 1
     if args.pilot_report:
-        approval(args.pilot_report, scope_key(shots), spec["before_sha256"])
+        approval(args.pilot_report, scope_key(spec), spec["before_sha256"])
     if trial and not args.pilot_report:
         print("pilot_only", [s["id"] for s in shots if s["pilot"]])
         return 3
@@ -432,7 +424,12 @@ def checks(args):
     trial = needs_trial(shots)
     active = [s for s in shots if not args.pilot or s["pilot"]]
     require(active, "No pilot shots selected")
-    scope = scope_key(shots)
+    scope = scope_key(spec)
+    # Validate even an optional pilot before expensive frame comparison.
+    pilot = None
+    if args.pilot_report:
+        pilot = digest(args.pilot_report)
+        prev = approval(args.pilot_report, scope, hashes[0])
     errors, pending = [], []
     evidence = strict_review(root, spec, hashes[1], active)
     if any(s.get("dialogue") for s in active) and not meta["audio"]:
@@ -502,25 +499,22 @@ def checks(args):
         errors.append("no_decoded_change")
     if hashes[0] == hashes[1] and (not srt or srt[0] == srt[1]):
         errors.append("no_change")
-    pilot = None
-    if trial and not args.pilot:
-        if not args.pilot_report:
-            pending.append("approved_pilot")
-        else:
-            prev = approval(args.pilot_report, scope, hashes[0])
-            pilot = digest(args.pilot_report)
-            for s, row in zip(active, rows):
-                if s["pilot"]:
-                    old = next((p for p in prev["shots"] if p["id"] == s["id"]), None)
-                    if (
-                        not old
-                        or any(
-                            old[k] != row[k]
-                            for k in ("picture_sha256", "audio_sha256", "srt_sha256")
-                        )
-                        or pilot_assets(old) != pilot_assets(row)
-                    ):
-                        errors.append("pilot_changed:" + s["id"])
+    if trial and not args.pilot and not args.pilot_report:
+        pending.append("approved_pilot")
+    if args.pilot_report:
+        require(pilot == digest(args.pilot_report), "Pilot changed during review")
+        for s, row in zip(active, rows):
+            if s["pilot"]:
+                old = next((p for p in prev["shots"] if p["id"] == s["id"]), None)
+                if (
+                    not old
+                    or any(
+                        old[k] != row[k]
+                        for k in ("picture_sha256", "audio_sha256", "srt_sha256")
+                    )
+                    or pilot_assets(old) != pilot_assets(row)
+                ):
+                    errors.append("pilot_changed:" + s["id"])
     require([digest(p) for p in files] == hashes, "Media changed during review")
     report = {
         "phase": "pilot" if args.pilot else "full",
@@ -613,6 +607,9 @@ def main(argv=None):
     check.add_argument("--decisions", type=Path)
     check.add_argument("--context", type=float, default=1.5)
     check.set_defaults(run=checks)
+    from revision_merge import register
+
+    register(sub)
     args = parser.parse_args(argv)
     try:
         if args.run is checks:

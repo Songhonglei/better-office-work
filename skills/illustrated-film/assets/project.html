@@ -1,0 +1,122 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>__TITLE__ · 有声连环画</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f1e7;color:#362b21;font:15px/1.6 -apple-system,"PingFang SC",sans-serif;--red:#8b3726;--line:#cfc0aa;--muted:#76644d}article{max-width:1260px;margin:auto;padding:24px 34px 56px}h1,h2,h3,b{font-family:"Songti SC","STSong",serif}h1,h2,h3,p{margin:0}h1{font-size:40px;letter-spacing:.12em;line-height:1.25}h2{font-size:23px}header,.bar,nav,.actions,.heading,footer{display:flex;align-items:center;gap:18px;flex-wrap:wrap}header,.bar,footer{justify-content:space-between}header{border-bottom:1px solid #967c5e;padding-bottom:16px}b{font-size:19px;letter-spacing:.08em;font-weight:500}.seal{color:#fff3d9;background:var(--red);font:17px/1.03 "Songti SC",serif;padding:5px;outline:1px solid var(--red);outline-offset:2px}a,button{font:inherit;color:var(--red);text-decoration:none;cursor:pointer}a:hover,button:hover{text-decoration:underline}button{border:none;background:none;padding:0}a:focus-visible,button:focus-visible{outline:2px solid var(--red);outline-offset:2px}main{display:grid;grid-template-columns:minmax(0,1fr) 236px;margin:22px 0 12px;gap:26px}video{display:block;width:100%;aspect-ratio:16/9;background:#201813}aside{display:flex;flex-direction:column;justify-content:space-between}aside h2{padding-bottom:8px;border-bottom:1px solid var(--line)}aside button{flex:1;padding:8px 10px;display:flex;align-items:center;gap:13px;color:inherit;border-bottom:1px solid var(--line);text-align:left;font-size:16px}aside button.active{background:#822e1d;color:#fff7e5}time,i{font:13px ui-monospace,monospace;color:var(--muted)}.active time,.active i{color:#f1d5b3}time{margin-left:auto}.bar{margin-bottom:26px;gap:8px}.note,small,footer{color:var(--muted);font-size:14px}.actions{gap:16px}nav{border-bottom:1px solid var(--line);gap:24px;margin-bottom:17px}nav button{padding:6px 0;color:var(--muted);font:600 19px/1.7 "Songti SC",serif;border-bottom:3px solid transparent}nav button.active{border-color:var(--red);color:var(--red)}nav small{margin-left:auto}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 16px}.card{text-align:left;min-width:0;color:inherit}.card img{width:100%;display:block;aspect-ratio:16/9;object-fit:contain;background:#ece4d5;margin-bottom:7px}.raw img{aspect-ratio:3/2}.card div{display:flex;gap:8px;align-items:center}.card:hover img{outline:2px solid var(--red);outline-offset:2px}.voices{grid-template-columns:repeat(3,1fr)}.voice{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-rows:auto 1fr auto;gap:10px}.voice h3{font-size:20px}.voice p{font-size:15px;min-height:52px}.voice a{font-size:13px;float:right;font-weight:400}audio{width:100%;height:38px}dialog{padding:12px;border:none;background:#f6f1e7;color:inherit;width:min(94vw,1120px);max-height:94vh}dialog::backdrop{background:#161108e6}dialog img{display:block;width:100%;max-height:69vh;object-fit:contain;background:#201813}dialog p{padding:8px 2px}dialog .bar{margin:0 0 10px}dialog button{padding:4px}footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--line)}
+@media(max-width:910px){article{padding:18px}main{grid-template-columns:1fr;gap:10px}aside{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}aside h2{display:none}aside button{gap:6px;font-size:14px;padding:9px 5px}aside i{display:none}.grid{grid-template-columns:repeat(3,1fr)}.voices{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:640px){article{padding:14px 12px}h1{font-size:31px}b{font-size:16px}.heading{gap:12px}.actions{gap:12px;font-size:14px}header{gap:10px;padding-bottom:10px}main{margin-top:14px}aside{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 9px}.voices{grid-template-columns:1fr}nav{gap:15px}nav button{font-size:17px}nav small{margin:0 0 8px;width:100%}.card div{font-size:13px;gap:4px;flex-wrap:wrap}.card time{font-size:11px}.card i{display:none}.bar{margin-bottom:16px}.seal{font-size:13px}.note,small{font-size:13px}}
+
+#episodes button{padding:4px 9px;border:1px solid var(--line)}
+#episodes .active{background:var(--red);color:white}
+aside{max-height:min(42vw,550px);overflow:auto}
+main.solo{grid-template-columns:1fr}
+a[download]:not([href]){display:none}
+@media(max-width:910px){aside{max-height:215px}}
+</style></head><body><article>
+<header><div class="heading"><span class="seal">有声<br>画册</span><h1>__TITLE__</h1><b id="episode"></b></div>
+<div class="actions"><a id="movie">打开正片</a><a download id="srt">下载字幕</a><span class="actions" id="links"></span></div></header>
+<div id="episodes" class="actions"></div>
+<main><video controls playsinline preload="metadata"></video><aside></aside></main>
+<div class="bar"><span class="note"></span><div class="actions" id="jumps"></div></div>
+<nav><button>连环画</button><button>原画</button><button>人物声线</button><small></small></nav>
+<section class="grid"></section></article><dialog><div class="bar"><b></b><div class="actions"><button id="prev">上一页</button><button id="next">下一页</button><button id="go">从这里播放</button><button id="close">关闭 ✕</button></div></div><img alt=""><p></p></dialog><script>
+const episodes=__EPISODES__;
+const $=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s));
+const v=$("video"),box=$("dialog"),grid=$("section"),sub=$("#srt");
+const pad=n=>String(n).padStart(2,"0"),clock=t=>pad(Math.floor(t/60))+":"+pad(Math.floor(t%60));
+function add(parent,tag,text,props={}){
+ const el=document.createElement(tag);
+ el.textContent=text;
+ Object.assign(el,props);
+ parent.append(el);
+ return el;
+}
+let episode,mode,index,pages;
+function play(time){
+ if(box.open)box.close();
+ v.currentTime=time;
+ v.play().catch(()=>{});
+ v.scrollIntoView({block:"nearest"});
+}
+function active(){
+ const t=v.currentTime;
+ all("aside button").forEach((el,i)=>{
+  const c=episode.chapters;
+  el.classList.toggle("active",t>=c[i].time&&(!c[i+1]||t<c[i+1].time));
+ });
+}
+function show(i){
+ index=(i+pages.length)%pages.length;
+ const p=pages[index];
+ v.pause();
+ $("dialog b").textContent=p.name+" · "+clock(p.time);
+ $("dialog img").src=mode?p.raw:p.image;
+ $("dialog img").alt=p.name;
+ $("dialog p").textContent=p.caption;
+ if(!box.open)box.showModal();
+}
+$("#prev").onclick=()=>show(index-1);
+$("#next").onclick=()=>show(index+1);
+$("#go").onclick=()=>play(pages[index].time);
+$("#close").onclick=()=>box.close();
+box.onkeydown=e=>{
+ if(e.key==="ArrowLeft")show(index-1);
+ if(e.key==="ArrowRight")show(index+1);
+};
+function tab(n){
+ mode=n;
+ grid.replaceChildren();
+ grid.className="grid "+["","raw","voices"][mode];
+ all("nav button").forEach((b,i)=>b.classList.toggle("active",i===mode));
+ pages=episode.pages.filter(p=>mode!==1||p.raw);
+ if(n===2){
+  $("nav small").textContent=episode.voices.length+" 段试听";
+  for(const x of episode.voices){
+   const cell=add(grid,"div","",{className:"voice"});
+   const title=add(cell,"h3",x.name);
+   if(x.config)add(title,"a","配音参数",{href:x.config});
+   add(cell,"p",x.text);
+   add(cell,"audio","",{controls:true,preload:"none",src:x.clip});
+  }
+  return;
+ }
+ $("nav small").textContent=pages.length+" 页 · 点击翻阅或定位正片";
+ pages.forEach((p,i)=>{
+  const btn=add(grid,"button","",{className:"card",onclick:()=>show(i)});
+  add(btn,"img","",{src:n?p.raw:p.image,alt:p.name,loading:"lazy"});
+  const row=add(btn,"div","");
+  add(row,"i",pad(i));add(row,"span",p.name);add(row,"time",clock(p.time));
+ });
+}
+function select(i){
+ episode=episodes[i];
+ all("#episodes button").forEach((b,j)=>b.classList.toggle("active",j===i));
+ $("#episode").textContent=episode.name.slice(3);
+ v.pause();
+ v.src=episode.video;
+ v.poster=episode.pages[0]?.image||"";
+ $("#movie").href=episode.video;
+ if(sub.href)URL.revokeObjectURL(sub.href);
+ sub.removeAttribute("href");
+ if(episode.srt){
+  sub.href=URL.createObjectURL(new Blob([episode.srt],{type:"application/x-subrip;charset=utf-8"}));
+  sub.download=episode.subtitleName;
+ }
+ $(".note").textContent=[episode.label,clock(Math.round(episode.duration))].filter(Boolean).join("　·　");
+ ["aside","#links","#jumps"].forEach(s=>$(s).replaceChildren());
+ Object.entries(episode.links).forEach(([text,href])=>add($("#links"),"a",text,{href}));
+ $("main").classList.toggle("solo",!episode.chapters.length);
+ $("aside").style.display=episode.chapters.length?"":"none";
+ if(episode.chapters.length)add($("aside"),"h2","章节");
+ episode.chapters.forEach((c,j)=>{
+  const btn=add($("aside"),"button","",{onclick:()=>play(c.time)});
+  add(btn,"i",pad(j+1));add(btn,"span",c.name);add(btn,"time",clock(c.time));
+ });
+ episode.jumps.forEach(p=>add($("#jumps"),"button",p.name+" ↗",{onclick:()=>play(p.time)}));
+ const has=[episode.pages.length,episode.pages.some(p=>p.raw),episode.voices.length];
+ all("nav button").forEach((b,j)=>{b.hidden=!has[j];b.onclick=()=>tab(j)});
+ $("nav").style.display=has.some(Boolean)?"":"none";
+ tab(Math.max(0,has.findIndex(Boolean)));active();
+}
+if(episodes.length>1)episodes.forEach((e,i)=>add($("#episodes"),"button",e.name,{onclick:()=>select(i)}));
+document.addEventListener("play",e=>all("video,audio").forEach(a=>{if(a!==e.target)a.pause()}),true);
+v.ontimeupdate=active;
+select(0);
+</script></body></html>

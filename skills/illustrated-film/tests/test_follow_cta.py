@@ -10,9 +10,17 @@ from follow_cta import prepare, read_text
 
 class Closing(unittest.TestCase):
     def setUp(self):
-        self.plan = {"voices": {"N": {"voice": "original"}}, "scenes": [{"lines": [
-            {"role": "N", "text": "后来呢？", "tempo": 1.07, "seed": 35},
-            {"role": "甲", "text": "回来了。", "pause": 1.5}]}]}
+        self.plan = {
+            "voices": {"N": {"voice": "original"}},
+            "scenes": [
+                {
+                    "lines": [
+                        {"role": "N", "text": "后来呢？", "tempo": 1.07, "seed": 35},
+                        {"role": "甲", "text": "回来了。", "pause": 1.5},
+                    ]
+                }
+            ],
+        }
 
     def test_local_only(self):
         with tempfile.TemporaryDirectory() as d:
@@ -44,3 +52,26 @@ class Closing(unittest.TestCase):
         self.assertEqual(prepare(self.plan, " "), self.plan)
         with self.assertRaises(ValueError):
             prepare(self.plan, "字" * 26)
+
+    def test_invalid_plan_or_preference(self):
+        with self.assertRaisesRegex(ValueError, "末场"):
+            prepare({"scenes": [{"lines": []}]}, "下回见。")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "prefs.json"
+            path.write_text("[]")
+            with self.assertRaises(ValueError):
+                read_text(path)
+
+    def test_closing_does_not_inherit_final_scene_drama(self):
+        self.plan["scenes"][-1]["performance"] = "怒喊"
+        result = prepare(self.plan, "下回见。")
+        scene = result["scenes"][-1]
+        self.assertIsNone(scene["lines"][-1]["performance"])
+        self.assertEqual(scene["performance"], "怒喊")
+        self.assertEqual(prepare(result, "下回见。"), result)
+
+    def test_repeated_markers_need_review(self):
+        a = prepare(self.plan, "下回见。")
+        a["scenes"][0]["lines"][0]["follow_cta"] = True
+        with self.assertRaises(ValueError):
+            prepare(a, "下回见。")

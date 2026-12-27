@@ -417,3 +417,38 @@ class Revision(unittest.TestCase):
         stem.write_bytes(b"new stem")
         with self.assertRaises(ValueError):
             review()
+
+    def test_pilot_locks_region_and_people_but_not_later_jobs(self):
+        self.s.update(issue="framing", methods=["reframe"])
+        self.data["shots"].append(dict(self.s, id="second", frames=[30, 34], pilot=False))
+        self.check(3, "pilot", extra=["--pilot"])
+        notes = self.work / "notes.json"
+        put(notes, decisions(self.work / "pilot"))
+        self.check(0, "approved", extra=["--pilot", "--decisions", notes])
+        proof = ["--pilot-report", self.work / "approved/revision.json"]
+        self.data["shots"][1]["takes"] = [{"job":"later"}]
+        put(self.spec, self.data)
+        self.cli(0, "preflight", self.spec, *proof)
+        self.data["shots"][1]["takes"] = []
+        for field, value in (("panel", [0,0,80,44]), ("native_crop",[40,22]),
+                             ("has_face", True),("dialogue", True),
+                             ("faces", [[1,1,20,20]]*2),
+                             ("speakers", {"B":[[[8,12]],[[8,12]]]})):
+            with self.subTest(field=field):
+                row = self.data if field == "panel" else self.s
+                original = row.copy()
+                row[field] = value
+                put(self.spec,self.data)
+                self.cli(2, "preflight", self.spec, *proof)
+                if field == "panel":
+                    self.check(2,"stale","spill",proof)
+                row.clear()
+                row.update(original)
+
+    def test_optional_pilot_cannot_bypass_scope(self):
+        self.check(3, "trial", extra=["--pilot"])
+        notes = self.work / "notes.json"
+        put(notes, decisions(self.work / "trial"))
+        self.check(0, "approved", extra=["--pilot", "--decisions", notes])
+        self.data["panel"] = [0, 0, 80, 44]
+        self.check(2, "stale", extra=["--pilot-report", self.work / "approved/revision.json"])
